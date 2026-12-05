@@ -115,7 +115,7 @@ class ItakaProvider(BaseProvider):
         )
 
     def _extract_offers_from_html(self, html: str) -> list[dict[str, Any]]:
-        match = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html)
+        match = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.DOTALL)
         if not match:
             logger.error("ITAKA: __NEXT_DATA__ script tag not found in HTML response.")
             raise RuntimeError("ITAKA: __NEXT_DATA__ script tag missing from response HTML.")

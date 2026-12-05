@@ -59,10 +59,18 @@ class RainbowProvider(BaseProvider):
         for s in scripts:
             try:
                 data = json.loads(s.strip())
-                if isinstance(data, dict) and data.get("@type") == "ItemList":
-                    items = data.get("itemListElement", [])
-                    for it in items:
-                        prod = it.get("item", {})
+                # r.pl now wraps nodes in {"@graph": [...]}; also accept a bare node or list.
+                if isinstance(data, dict) and isinstance(data.get("@graph"), list):
+                    nodes = data["@graph"]
+                elif isinstance(data, list):
+                    nodes = data
+                else:
+                    nodes = [data]
+                for node in nodes:
+                    if not (isinstance(node, dict) and node.get("@type") == "ItemList"):
+                        continue
+                    for it in node.get("itemListElement", []):
+                        prod = it.get("item", {}) if isinstance(it, dict) else {}
                         if isinstance(prod, dict) and prod.get("@type") == "Product":
                             raw_offers.append(prod)
             except Exception:

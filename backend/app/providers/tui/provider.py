@@ -40,7 +40,7 @@ COUNTRY_CODE_MAP: dict[str, str] = {
 
 def decode_next_data_payload(html: str) -> dict[str, Any]:
     """Extract and decode __NEXT_DATA__ payload automatically (handles raw JSON and Base64)."""
-    match = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html, re.DOTALL)
+    match = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.DOTALL)
     if not match:
         raise ValueError("Script tag <script id=\"__NEXT_DATA__\"> was not found in HTML response.")
 

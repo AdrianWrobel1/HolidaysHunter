@@ -106,7 +106,7 @@ export default function Home() {
       })
       .catch((err) => {
         console.error('Error fetching offers:', err);
-        setError('Nie udało się połączyć z backendem API. Upewnij się, że backend uruchomiono na http://localhost:8000.');
+        setError('Nie udało się połączyć z backendem API. Upewnij się, że backend jest uruchomiony (domyślnie http://localhost:8010, zobacz start-local.ps1).');
       })
       .finally(() => setLoadingOffers(false));
   }, [queryParams, activeTab]);
