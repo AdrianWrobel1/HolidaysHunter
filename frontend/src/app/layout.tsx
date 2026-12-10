@@ -1,37 +1,38 @@
-import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import { Inter } from 'next/font/google';
+
+import { BottomNav } from '@/components/app/BottomNav';
+import { Providers } from './providers';
+import './globals.css';
 
 const inter = Inter({
-  subsets: ["latin", "latin-ext"],
-  variable: "--font-inter",
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-inter',
 });
 
 export const metadata: Metadata = {
-  title: "HolidaysHunter — Smart Travel Platform",
-  description: "Automatyczny monitor i wyszukiwarka najatrakcyjniejszych ofert wakacyjnych",
-  manifest: "/manifest.json",
-  icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
-  },
+  title: { default: 'HolidaysHunter', template: '%s · HolidaysHunter' },
+  description: 'Okazje na wakacje z Itaki, TUI, Rainbow i Wakacje.pl w jednym miejscu',
+  manifest: '/manifest.json',
+  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  appleWebApp: { capable: true, title: 'HolidaysHunter', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0f19",
-  width: "device-width",
+  themeColor: '#fafaf9',
+  width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pl" suppressHydrationWarning className={`${inter.variable} h-full antialiased dark`}>
-      <body suppressHydrationWarning className="min-h-full flex flex-col bg-[#0b0f19] text-slate-100 selection:bg-indigo-500 selection:text-white font-sans">
-        {children}
+    <html lang="pl" className={`${inter.variable} h-full antialiased`}>
+      <body className="min-h-full font-sans">
+        <Providers>
+          {children}
+          <BottomNav />
+        </Providers>
       </body>
     </html>
   );
