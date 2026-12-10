@@ -23,9 +23,16 @@ services:
     restart: always
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/holidays_hunter
+      APP_PASSWORD: ${APP_PASSWORD:?Ustaw APP_PASSWORD (hasło do aplikacji)}
+      API_TOKEN: ${API_TOKEN:-}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_MODE: ${TELEGRAM_MODE:-auto}
+      TELEGRAM_WEBHOOK_URL: ${TELEGRAM_WEBHOOK_URL:-}
       IMPORT_INTERVAL_MINUTES: ${IMPORT_INTERVAL_MINUTES:-60}
+      IMPORT_COUNTRIES: ${IMPORT_COUNTRIES:-Hiszpania,Grecja,Turcja,Egipt,Bułgaria,Chorwacja,Cypr,Tunezja,Albania}
+      IMPORT_DEPARTURE_CITIES: ${IMPORT_DEPARTURE_CITIES:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -38,7 +45,8 @@ services:
       dockerfile: Dockerfile
     restart: always
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api}
+      # Read at runtime by the /api proxy (src/app/api/[...path]/route.ts).
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
     depends_on:
       - backend
     ports:

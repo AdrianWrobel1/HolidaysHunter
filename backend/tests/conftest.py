@@ -9,6 +9,12 @@ import os
 # NullPool opens a fresh connection per session. Must be set before `app` is imported.
 os.environ.setdefault("HH_DB_NULLPOOL", "1")
 
+# Existing API tests call endpoints without logging in; auth is tested
+# explicitly in tests/test_auth.py. Must run before app.core.config is imported.
+os.environ.setdefault("AUTH_DISABLED", "true")
+os.environ.setdefault("SCHEDULER_ENABLED", "false")
+os.environ.setdefault("TELEGRAM_MODE", "off")
+
 # Never run the suite against the real database: the session start below drops all tables.
 # Tests use "<configured database>_test" (created on demand) unless TEST_DATABASE_URL is set.
 # Importing app.core.config creates the `settings` singleton from the real configuration, so
