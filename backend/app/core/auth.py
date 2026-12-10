@@ -49,7 +49,11 @@ def _secret() -> bytes:
 
 
 def _sign(payload: str) -> str:
-    return hmac.new(_secret(), payload.encode(), hashlib.sha256).hexdigest()
+    # The password is always part of the signed data, so changing APP_PASSWORD
+    # revokes every session even when AUTH_SECRET is set explicitly.
+    password_tag = hashlib.sha256(settings.app_password.encode()).hexdigest()
+    message = f"{payload}|{password_tag}".encode()
+    return hmac.new(_secret(), message, hashlib.sha256).hexdigest()
 
 
 def create_session_token(now: float | None = None) -> str:
@@ -129,9 +133,18 @@ login_rate_limiter = LoginRateLimiter(LOGIN_MAX_FAILURES, LOGIN_WINDOW_SECONDS)
 
 
 def client_key(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """Client address for rate limiting.
+
+    X-Forwarded-For is caller-controlled, so it is used only when
+    TRUSTED_PROXY_HOPS says how many trusted proxies append to it; the entry
+    added by the outermost trusted proxy is taken (counted from the right).
+    """
+    hops = settings.trusted_proxy_hops
+    if hops > 0:
+        forwarded = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",")]
+        forwarded = [p for p in forwarded if p]
+        if len(forwarded) >= hops:
+            return forwarded[-hops]
     return request.client.host if request.client else "unknown"
 
 

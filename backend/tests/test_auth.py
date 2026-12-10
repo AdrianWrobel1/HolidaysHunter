@@ -22,6 +22,7 @@ def auth_settings(monkeypatch):
     monkeypatch.setattr(settings, "api_token", "skrypt-token")
     monkeypatch.setattr(settings, "auth_secret", "")
     monkeypatch.setattr(settings, "auth_cookie_secure", False)
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 0)
     monkeypatch.setattr(auth_module, "login_rate_limiter", LoginRateLimiter(3, 900))
     monkeypatch.setattr("app.api.auth.login_rate_limiter", auth_module.login_rate_limiter)
     return settings
@@ -88,6 +89,28 @@ def test_login_rate_limit(client):
     assert client.post("/api/auth/login", json={"password": "tajne-haslo"}).status_code == 429
 
 
+def test_forwarded_for_cannot_reset_rate_limit(client):
+    for i in range(3):
+        headers = {"X-Forwarded-For": f"10.0.0.{i}"}
+        client.post("/api/auth/login", json={"password": "zle"}, headers=headers)
+    res = client.post(
+        "/api/auth/login", json={"password": "tajne-haslo"}, headers={"X-Forwarded-For": "10.9.9.9"}
+    )
+    assert res.status_code == 429
+
+
+def test_trusted_proxy_hop_uses_proxy_appended_address(monkeypatch):
+    from starlette.requests import Request
+
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 1)
+    scope = {
+        "type": "http",
+        "headers": [(b"x-forwarded-for", b"6.6.6.6, 203.0.113.7")],
+        "client": ("10.0.0.1", 1234),
+    }
+    assert auth_module.client_key(Request(scope)) == "203.0.113.7"
+
+
 def test_missing_password_fails_closed(client, monkeypatch):
     monkeypatch.setattr(settings, "app_password", "")
     assert client.get("/api/offers").status_code == 503
@@ -105,6 +128,14 @@ def test_session_token_expiry_and_tampering(auth_settings):
 
 def test_changing_password_invalidates_sessions(auth_settings, monkeypatch):
     token = create_session_token()
+    monkeypatch.setattr(settings, "app_password", "nowe-haslo")
+    assert not verify_session_token(token)
+
+
+def test_changing_password_invalidates_sessions_with_explicit_secret(auth_settings, monkeypatch):
+    monkeypatch.setattr(settings, "auth_secret", "staly-sekret")
+    token = create_session_token()
+    assert verify_session_token(token)
     monkeypatch.setattr(settings, "app_password", "nowe-haslo")
     assert not verify_session_token(token)
 

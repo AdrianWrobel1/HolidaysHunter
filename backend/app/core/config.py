@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     auth_cookie_name: str = "hh_session"
     # Set to false only for plain-http local development.
     auth_cookie_secure: bool = True
+    # How many trusted reverse proxies append to X-Forwarded-For in front of
+    # the backend (e.g. 1 behind Railway/Vercel). 0 = ignore the header.
+    # Used only to key the login rate limit.
+    trusted_proxy_hops: int = 0
     # Comma-separated list of origins allowed to call the API directly (CORS).
     # Not needed when the frontend proxies /api (the default setup).
     cors_origins: str = "http://localhost:3000"
