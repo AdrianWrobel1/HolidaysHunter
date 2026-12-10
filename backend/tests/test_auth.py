@@ -6,7 +6,12 @@ from fastapi.testclient import TestClient
 
 from app.api.auth import router as auth_router
 from app.core import auth as auth_module
-from app.core.auth import AuthMiddleware, LoginRateLimiter, create_session_token, verify_session_token
+from app.core.auth import (
+    AuthMiddleware,
+    LoginRateLimiter,
+    create_session_token,
+    verify_session_token,
+)
 from app.core.config import settings
 
 
@@ -72,7 +77,8 @@ def test_login_sets_cookie_and_unlocks_api(client):
 
 
 def test_bearer_token_works_for_scripts(client):
-    assert client.get("/api/offers", headers={"Authorization": "Bearer skrypt-token"}).status_code == 200
+    ok = client.get("/api/offers", headers={"Authorization": "Bearer skrypt-token"})
+    assert ok.status_code == 200
     assert client.get("/api/offers", headers={"Authorization": "Bearer zly"}).status_code == 401
 
 

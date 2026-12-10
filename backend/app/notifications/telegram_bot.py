@@ -663,22 +663,15 @@ class TelegramBotListener:
         await self._send_reply(
             chat_id,
             "🔄 <b>Uruchamiam skanowanie okazji z biur podróży...</b>\n"
-            "Pobieram najświeższe dane z Itaka, TUI, Rainbow i Wakacje.pl. "
+            "Pobieram najświeższe dane z Itaka, TUI, Rainbow i Wakacje.pl dla wszystkich "
+            "skonfigurowanych krajów (to może potrwać kilka minut). "
             "Jeśli znajdę nowe super okazje pasujące do Twoich alertów, otrzymasz od razu powiadomienie!"
         )
 
-        from app.models.enums import Provider
-        from app.services.import_service import run_import
+        from app.scheduler.scheduler import run_full_import
 
-        success_providers = []
-        async with async_session_factory() as session:
-            for p in Provider:
-                try:
-                    await run_import(p, session)
-                    success_providers.append(p.value.upper())
-                except Exception as e:
-                    logger.exception("Manual Telegram scan failed for %s", p.value)
-            await session.commit()
+        results = await run_full_import()
+        success_providers = [p.upper() for p, ok in results.items() if ok]
 
         await self._send_reply(
             chat_id,

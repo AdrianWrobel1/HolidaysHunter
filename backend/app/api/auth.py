@@ -23,7 +23,9 @@ async def login(body: LoginRequest, request: Request, response: Response) -> dic
     if settings.auth_disabled:
         return {"authenticated": True}
     if not settings.app_password:
-        raise HTTPException(status_code=503, detail="Brak konfiguracji logowania: ustaw APP_PASSWORD.")
+        raise HTTPException(
+            status_code=503, detail="Brak konfiguracji logowania: ustaw APP_PASSWORD."
+        )
 
     key = client_key(request)
     if login_rate_limiter.is_blocked(key):

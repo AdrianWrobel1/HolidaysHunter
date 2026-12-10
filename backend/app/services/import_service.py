@@ -56,6 +56,7 @@ async def run_import(
     logger.info("[import_service] %s: fetched %d raw offers from provider", provider.value, len(raw_offers))
 
     seen_offer_ids: set[str] = set()
+    seen_countries: set[str] = set()
     new_offers: list[Offer] = []
     updated_offers: list[Offer] = []
     skipped_count = 0
@@ -94,6 +95,8 @@ async def run_import(
 
         normalized_count += 1
         seen_offer_ids.add(normalized.external_id)
+        if normalized.country:
+            seen_countries.add(normalized.country)
 
         existing = await _find_existing_offer(session, normalized)
 
@@ -137,7 +140,8 @@ async def run_import(
     )
 
     reappeared_offers = await _mark_unavailable(
-        session, provider, seen_offer_ids, filter_params=filter_params
+        session, provider, seen_offer_ids, filter_params=filter_params,
+        seen_countries=seen_countries,
     )
 
     await session.flush()
@@ -279,8 +283,13 @@ async def _mark_unavailable(
     provider: Provider,
     seen_ids: set[str],
     filter_params: dict | None = None,
+    seen_countries: set[str] | None = None,
 ) -> list[Offer]:
     """Mark offers not present in this import as unavailable within the import scope.
+
+    The scope is the requested country filter. Without one (e.g. a provider's
+    default listing), it is limited to the countries actually seen in this
+    import, so importing one country never hides offers from other countries.
 
     Also detects offers that reappeared (were unavailable but are now seen).
     Returns list of reappeared offers.
@@ -313,17 +322,33 @@ async def _mark_unavailable(
         Offer.external_id.notin_(seen_ids),
     )
 
-    scope_description = "all"
-    if filter_params and filter_params.get("country"):
-        country_val = filter_params["country"]
-        if isinstance(country_val, list) and country_val:
-            canonical_countries = [normalize_country_name(c) for c in country_val]
-            stmt = stmt.where(Offer.country.in_(canonical_countries))
-            scope_description = f"countries={canonical_countries}"
-        elif isinstance(country_val, str) and country_val:
-            canonical_country = normalize_country_name(country_val)
-            stmt = stmt.where(Offer.country == canonical_country)
-            scope_description = f"country={canonical_country}"
+    requested = (filter_params or {}).get("country")
+    if isinstance(requested, str):
+        requested = [requested]
+    requested_set = {normalize_country_name(c) for c in (requested or []) if c}
+    seen_set = (
+        {normalize_country_name(c) for c in seen_countries} if seen_countries is not None else None
+    )
+
+    if requested_set and seen_set is not None:
+        # Providers may fetch only some of the requested countries; never touch
+        # a requested country we did not actually receive offers for.
+        scope = requested_set & seen_set
+    elif requested_set:
+        scope = requested_set
+    else:
+        scope = seen_set or set()
+
+    if not scope:
+        logger.warning(
+            "[%s] No country scope for this import (requested=%s, seen=%s), "
+            "skipping availability update.",
+            provider.value, sorted(requested_set), sorted(seen_set or []),
+        )
+        return reappeared
+
+    stmt = stmt.where(Offer.country.in_(sorted(scope)))
+    scope_description = f"countries={sorted(scope)}"
 
     logger.debug("[%s] Running unavailability check with scope: %s", provider.value, scope_description)
     
