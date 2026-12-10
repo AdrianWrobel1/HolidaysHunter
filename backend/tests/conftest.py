@@ -3,6 +3,12 @@
 import asyncio
 import os
 
+# Existing API tests call endpoints without logging in; auth is tested
+# explicitly in tests/test_auth.py. Must run before app.core.config is imported.
+os.environ.setdefault("AUTH_DISABLED", "true")
+os.environ.setdefault("SCHEDULER_ENABLED", "false")
+os.environ.setdefault("TELEGRAM_MODE", "off")
+
 # Tests run each async test in its own event loop (pytest-asyncio default). A pooled
 # asyncpg connection is bound to the loop that opened it, so reusing it from another
 # loop fails with "another operation is in progress" / "attached to a different loop".
