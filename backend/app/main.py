@@ -7,11 +7,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.admin import router as admin_router
 from app.api.alerts import router as alerts_router
+from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.api.offers import router as offers_router
 from app.api.profiles import router as profiles_router
 from app.api.qa import router as qa_router
 from app.api.workspace import router as workspace_router
+from app.core.auth import AuthMiddleware, log_auth_configuration
+from app.core.config import settings
 from app.notifications.telegram_bot import telegram_bot_listener
 from app.scheduler.scheduler import start_scheduler, stop_scheduler
 
@@ -21,6 +24,9 @@ logging.basicConfig(
     datefmt="%Y-%m-%d %H:%M:%S",
 )
 
+# httpx logs full request URLs at INFO, which would leak the Telegram bot token into logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 logger = logging.getLogger(__name__)
 
 
@@ -28,6 +34,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan — starts scheduler and telegram bot on startup, stops on shutdown."""
     logger.info("HolidaysHunter backend starting")
+    log_auth_configuration()
     from app.database.base import Base
     from app.database.session import engine
     import app.models  # Ensure all models are loaded
@@ -53,21 +60,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Order matters: the last added middleware runs first. CORS must wrap auth so
+# that 401 responses still carry CORS headers.
+app.add_middleware(AuthMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 app.include_router(health_router)
+app.include_router(auth_router)
 app.include_router(offers_router)
 app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)
 app.include_router(admin_router)
 app.include_router(workspace_router)
-
-
-

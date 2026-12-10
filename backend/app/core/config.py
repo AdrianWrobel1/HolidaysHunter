@@ -1,6 +1,15 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Countries imported by the scheduler when IMPORT_COUNTRIES is not set.
+DEFAULT_IMPORT_COUNTRIES = (
+    "Hiszpania,Grecja,Turcja,Egipt,Bułgaria,Chorwacja,Cypr,Tunezja,Albania"
+)
+
+
+def _split_csv(value: str) -> list[str]:
+    return [item.strip() for item in value.split(",") if item.strip()]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -11,10 +20,47 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/holidays_hunter"
 
+    # --- Auth (single user) -------------------------------------------------
+    # APP_PASSWORD is the only credential. Without it the API stays locked,
+    # unless AUTH_DISABLED=true (local development / tests only).
+    app_password: str = ""
+    # Optional static token for scripts: "Authorization: Bearer <API_TOKEN>".
+    api_token: str = ""
+    # Secret used to sign session cookies. Defaults to a value derived from
+    # APP_PASSWORD, so changing the password logs out every session.
+    auth_secret: str = ""
+    auth_disabled: bool = False
+    auth_session_days: int = 30
+    auth_cookie_name: str = "hh_session"
+    # Set to false only for plain-http local development.
+    auth_cookie_secure: bool = True
+    # Comma-separated list of origins allowed to call the API directly (CORS).
+    # Not needed when the frontend proxies /api (the default setup).
+    cors_origins: str = "http://localhost:3000"
+
+    # --- Telegram -----------------------------------------------------------
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    # "auto" (webhook when TELEGRAM_WEBHOOK_URL is set, otherwise off),
+    # "webhook", "polling" (local development only) or "off".
+    telegram_mode: str = "auto"
+    # Public URL of POST /api/telegram/webhook, e.g.
+    # https://api.example.com/api/telegram/webhook
+    telegram_webhook_url: str = ""
+    # Secret Telegram sends back in X-Telegram-Bot-Api-Secret-Token.
+    # Derived from the bot token when empty.
+    telegram_webhook_secret: str = ""
 
+    # --- Import scheduler ---------------------------------------------------
     import_interval_minutes: int = 60
+    # Comma-separated country names (Polish), e.g. "Hiszpania,Grecja".
+    import_countries: str = DEFAULT_IMPORT_COUNTRIES
+    # Comma-separated departure airports/cities, e.g. "Warszawa,Katowice".
+    # Empty = all airports. Passed to providers as filter_params["departure_city"].
+    import_departure_cities: str = ""
+    # Also import every country used by an active travel profile.
+    import_profile_countries: bool = True
+    scheduler_enabled: bool = True
 
     @field_validator("database_url", mode="before")
     @classmethod
@@ -27,6 +73,24 @@ class Settings(BaseSettings):
             return v.replace("postgresql://", "postgresql+asyncpg://", 1)
         return v
 
+    @property
+    def import_country_list(self) -> list[str]:
+        return _split_csv(self.import_countries)
+
+    @property
+    def import_departure_city_list(self) -> list[str]:
+        return _split_csv(self.import_departure_cities)
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return _split_csv(self.cors_origins)
+
+    @property
+    def resolved_telegram_mode(self) -> str:
+        mode = (self.telegram_mode or "auto").strip().lower()
+        if mode == "auto":
+            return "webhook" if self.telegram_webhook_url else "off"
+        return mode
+
 
 settings = Settings()
-
