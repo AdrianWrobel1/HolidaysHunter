@@ -21,6 +21,11 @@ HEADERS = {
 }
 
 
+def parse_itaka_html(html: str) -> list[dict[str, Any]]:
+    """Extract raw ITAKA offers from a search-results page (no network)."""
+    return ItakaProvider._extract_offers_from_html(html)
+
+
 class ItakaProvider(BaseProvider):
     """Imports offers from ITAKA by fetching search HTML and extracting __NEXT_DATA__."""
 
@@ -39,7 +44,8 @@ class ItakaProvider(BaseProvider):
         signatures = {"supplierObjectId", "participantGroups", "rateId", "hotel", "segments", "offerId", "supplier"}
         return len(keys.intersection(signatures)) >= 1
 
-    def _discover_offer_list(self, next_data: dict[str, Any]) -> list[dict[str, Any]]:
+    @classmethod
+    def _discover_offer_list(cls, next_data: dict[str, Any]) -> list[dict[str, Any]]:
         """Resiliently discover offer collections in __NEXT_DATA__ by inspecting query states and pageProps."""
         page_props = next_data.get("props", {}).get("pageProps", {})
         initial_qs = page_props.get("initialQueryState", {})
@@ -62,14 +68,14 @@ class ItakaProvider(BaseProvider):
                     if isinstance(val, dict):
                         candidate_list = val.get("list")
                         if isinstance(candidate_list, list) and candidate_list:
-                            if self._is_valid_offer_item(candidate_list[0]):
+                            if cls._is_valid_offer_item(candidate_list[0]):
                                 logger.info(
                                     "ITAKA: resilient discovery found %d offers in query[%d].state.data.%s.%s.list",
                                     len(candidate_list), idx, section_key, key,
                                 )
                                 return candidate_list
                     elif isinstance(val, list) and val:
-                        if self._is_valid_offer_item(val[0]):
+                        if cls._is_valid_offer_item(val[0]):
                             logger.info(
                                 "ITAKA: resilient discovery found %d offers in query[%d].state.data.%s.%s",
                                 len(val), idx, section_key, key,
@@ -82,7 +88,7 @@ class ItakaProvider(BaseProvider):
                 return None
             if isinstance(obj, dict):
                 for k, v in obj.items():
-                    if k == "list" and isinstance(v, list) and v and self._is_valid_offer_item(v[0]):
+                    if k == "list" and isinstance(v, list) and v and cls._is_valid_offer_item(v[0]):
                         return v
                     res = _recursive_search_offers(v, depth + 1)
                     if res:
@@ -114,7 +120,8 @@ class ItakaProvider(BaseProvider):
             f"PageProps keys: {available_page_props_keys}, Query count: {len(queries)}"
         )
 
-    def _extract_offers_from_html(self, html: str) -> list[dict[str, Any]]:
+    @classmethod
+    def _extract_offers_from_html(cls, html: str) -> list[dict[str, Any]]:
         match = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html)
         if not match:
             logger.error("ITAKA: __NEXT_DATA__ script tag not found in HTML response.")
@@ -122,7 +129,7 @@ class ItakaProvider(BaseProvider):
 
         try:
             next_data = json.loads(match.group(1))
-            return self._discover_offer_list(next_data)
+            return cls._discover_offer_list(next_data)
         except RuntimeError:
             raise
         except Exception as exc:

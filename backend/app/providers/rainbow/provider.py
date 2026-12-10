@@ -22,6 +22,25 @@ HEADERS = {
 }
 
 
+def parse_rainbow_html(html: str) -> list[dict[str, Any]]:
+    """Extract raw Rainbow offers (Schema.org Products) from a search page (no network)."""
+    scripts = re.findall(
+        r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.DOTALL
+    )
+    raw_offers: list[dict[str, Any]] = []
+    for s in scripts:
+        try:
+            data = json.loads(s.strip())
+        except ValueError:
+            continue
+        if isinstance(data, dict) and data.get("@type") == "ItemList":
+            for it in data.get("itemListElement", []):
+                prod = it.get("item", {})
+                if isinstance(prod, dict) and prod.get("@type") == "Product":
+                    raw_offers.append(prod)
+    return raw_offers
+
+
 class RainbowProvider(BaseProvider):
     """Imports offers from Rainbow (r.pl) by fetching search HTML and extracting Schema.org ItemList."""
 
@@ -53,21 +72,7 @@ class RainbowProvider(BaseProvider):
             logger.error("Rainbow: HTTP request failed for %s: %s", target_url, exc)
             return []
 
-        scripts = re.findall(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.DOTALL)
-        raw_offers: list[dict[str, Any]] = []
-
-        for s in scripts:
-            try:
-                data = json.loads(s.strip())
-                if isinstance(data, dict) and data.get("@type") == "ItemList":
-                    items = data.get("itemListElement", [])
-                    for it in items:
-                        prod = it.get("item", {})
-                        if isinstance(prod, dict) and prod.get("@type") == "Product":
-                            raw_offers.append(prod)
-            except Exception:
-                continue
-
+        raw_offers = parse_rainbow_html(html)
         logger.info("Rainbow: successfully extracted %d offers from application/ld+json.", len(raw_offers))
         return raw_offers
 

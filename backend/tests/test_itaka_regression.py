@@ -55,6 +55,7 @@ class TestItakaRegression:
         with pytest.raises(RuntimeError, match="Failed to discover offer dataset"):
             self.provider._extract_offers_from_html(invalid_json_html)
 
+    @pytest.mark.live
     @pytest.mark.asyncio
     async def test_live_importer_against_production_website(self) -> None:
         """Run ITAKA live importer against production website and verify offer yield and schema integrity."""

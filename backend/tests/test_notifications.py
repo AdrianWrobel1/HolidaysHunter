@@ -1,6 +1,7 @@
 """Tests for the notification system — Telegram channel and notification service."""
 
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -13,6 +14,24 @@ from app.notifications.service import (
     format_alert_message,
 )
 from app.notifications.telegram import TelegramChannel
+from app.notifications.telegram_bot import telegram_bot_listener
+
+
+@contextmanager
+def _configured_listener(client):
+    """TelegramChannel delegates sending to the shared bot listener; configure that one."""
+    with (
+        patch("app.notifications.telegram.settings") as channel_settings,
+        patch("app.notifications.telegram_bot.settings") as bot_settings,
+        patch.object(telegram_bot_listener, "_bot_token", "123:ABC"),
+        patch.object(telegram_bot_listener, "_allowed_chat_id", "456"),
+        patch.object(telegram_bot_listener, "_enabled", True),
+        patch.object(telegram_bot_listener, "_client", client),
+    ):
+        for s in (channel_settings, bot_settings):
+            s.telegram_bot_token = "123:ABC"
+            s.telegram_chat_id = "456"
+        yield
 
 
 def _mock_alert(**overrides):
@@ -127,39 +146,33 @@ class TestTelegramChannel:
 
     @pytest.mark.asyncio
     async def test_send_success(self):
-        with patch("app.notifications.telegram.settings") as mock_settings:
-            mock_settings.telegram_bot_token = "123:ABC"
-            mock_settings.telegram_chat_id = "456"
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_client = AsyncMock()
+        mock_client.post = AsyncMock(return_value=mock_response)
+
+        with _configured_listener(mock_client):
             channel = TelegramChannel()
-
-            mock_response = MagicMock()
-            mock_response.status_code = 200
-            channel._client = AsyncMock()
-            channel._client.post = AsyncMock(return_value=mock_response)
-
             alert = _mock_alert()
             result = await channel.send(alert, "test message")
             assert result is True
 
-            channel._client.post.assert_called_once()
-            call_args = channel._client.post.call_args
+            mock_client.post.assert_called_once()
+            call_args = mock_client.post.call_args
             assert "sendMessage" in call_args[0][0]
             assert call_args[1]["json"]["text"] == "test message"
             assert call_args[1]["json"]["parse_mode"] == "HTML"
 
     @pytest.mark.asyncio
     async def test_send_failure_returns_false(self):
-        with patch("app.notifications.telegram.settings") as mock_settings:
-            mock_settings.telegram_bot_token = "123:ABC"
-            mock_settings.telegram_chat_id = "456"
+        mock_response = MagicMock()
+        mock_response.status_code = 400
+        mock_response.text = "Bad Request"
+        mock_client = AsyncMock()
+        mock_client.post = AsyncMock(return_value=mock_response)
+
+        with _configured_listener(mock_client):
             channel = TelegramChannel()
-
-            mock_response = MagicMock()
-            mock_response.status_code = 400
-            mock_response.text = "Bad Request"
-            channel._client = AsyncMock()
-            channel._client.post = AsyncMock(return_value=mock_response)
-
             alert = _mock_alert()
             result = await channel.send(alert, "test message")
             assert result is False

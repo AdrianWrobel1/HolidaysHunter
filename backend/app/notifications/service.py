@@ -8,6 +8,8 @@ import logging
 from decimal import Decimal
 from typing import Any
 
+from sqlalchemy import select
+
 from app.database.session import async_session_factory
 from app.models.alert_event import AlertEvent
 from app.models.enums import AlertType, TransportType

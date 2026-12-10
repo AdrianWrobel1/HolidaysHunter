@@ -21,6 +21,30 @@ HEADERS = {
 }
 
 
+def parse_wakacje_html(html: str) -> list[dict[str, Any]]:
+    """Extract raw Wakacje.pl offer cards from a search page (no network)."""
+    card_matches = re.findall(
+        r'<a[^>]*href=["\'](https://www\.wakacje\.pl/oferty/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL
+    )
+    if not card_matches:
+        card_matches = [
+            (f"https://www.wakacje.pl{href}", inner)
+            for href, inner in re.findall(
+                r'<a[^>]*href=["\'](/oferty/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL
+            )
+        ]
+
+    raw_offers: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    for href, inner_html in card_matches:
+        if href in seen_urls:
+            continue
+        seen_urls.add(href)
+        text_content = re.sub(r"<[^>]+>", " ", inner_html).strip()
+        raw_offers.append({"href": href, "text": text_content, "inner_html": inner_html[:1000]})
+    return raw_offers
+
+
 class WakacjePlProvider(BaseProvider):
     """Imports offers from Wakacje.pl by fetching HTML and extracting rendered offer cards & hrefs."""
 
@@ -52,41 +76,7 @@ class WakacjePlProvider(BaseProvider):
             logger.error("Wakacje.pl: HTTP request failed for %s: %s", target_url, exc)
             return []
 
-        # Match all offer card hrefs and surrounding link tags
-        # Pattern: <a href="https://www.wakacje.pl/oferty/...">
-        card_matches = re.findall(r'<a[^>]*href=["\'](https://www\.wakacje\.pl/oferty/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL)
-
-        raw_offers: list[dict[str, Any]] = []
-        seen_urls = set()
-
-        for href, inner_html in card_matches:
-            if href in seen_urls:
-                continue
-            seen_urls.add(href)
-            
-            # Clean HTML tags to text
-            text_content = re.sub(r'<[^>]+>', ' ', inner_html).strip()
-            raw_offers.append({
-                "href": href,
-                "text": text_content,
-                "inner_html": inner_html[:1000]
-            })
-
-        # If regex didn't catch cards (e.g. if SSR cards use relative hrefs), also search relative
-        if not raw_offers:
-            rel_matches = re.findall(r'<a[^>]*href=["\'](/oferty/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL)
-            for href, inner_html in rel_matches:
-                full_href = f"https://www.wakacje.pl{href}"
-                if full_href in seen_urls:
-                    continue
-                seen_urls.add(full_href)
-                text_content = re.sub(r'<[^>]+>', ' ', inner_html).strip()
-                raw_offers.append({
-                    "href": full_href,
-                    "text": text_content,
-                    "inner_html": inner_html[:1000]
-                })
-
+        raw_offers = parse_wakacje_html(html)
         logger.info("Wakacje.pl: successfully extracted %d offer cards from HTML.", len(raw_offers))
         return raw_offers
 
