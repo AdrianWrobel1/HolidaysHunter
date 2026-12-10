@@ -5,8 +5,15 @@ import { login } from '@/lib/api';
 
 function safeNextPath(): string {
   const next = new URLSearchParams(window.location.search).get('next') || '/';
-  // Only same-site paths, never "//evil.example".
-  return next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  // Resolve like the browser would ("//x", "/\\x" become other hosts) and
+  // only follow it if it stays on this origin.
+  try {
+    const target = new URL(next, window.location.origin);
+    if (target.origin !== window.location.origin) return '/';
+    return target.pathname + target.search + target.hash;
+  } catch {
+    return '/';
+  }
 }
 
 export default function LoginPage() {
