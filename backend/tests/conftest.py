@@ -11,14 +11,18 @@ os.environ.setdefault("HH_DB_NULLPOOL", "1")
 
 # Never run the suite against the real database: the session start below drops all tables.
 # Tests use "<configured database>_test" (created on demand) unless TEST_DATABASE_URL is set.
-from app.core.config import Settings
+# Importing app.core.config creates the `settings` singleton from the real configuration, so
+# the singleton itself is re-pointed before app.database.session builds the engine from it.
+from app.core.config import settings  # noqa: E402
 
-_configured_url = Settings().database_url
+_configured_url = settings.database_url
 _test_url = os.environ.get("TEST_DATABASE_URL") or (
-    _configured_url if _configured_url.rsplit("/", 1)[-1].endswith("_test")
+    _configured_url
+    if _configured_url.split("?", 1)[0].rsplit("/", 1)[-1].endswith("_test")
     else _configured_url.split("?", 1)[0] + "_test"
 )
 os.environ["DATABASE_URL"] = _test_url
+settings.database_url = _test_url
 
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
@@ -61,6 +65,11 @@ def pytest_sessionstart(session):
                 await conn.execute(f'CREATE DATABASE "{url.database}"')
         finally:
             await conn.close()
+
+    if not str(engine.url.database or "").endswith("_test"):
+        raise pytest.UsageError(
+            f"Refusing to run tests: engine points at {engine.url.database!r}, not a *_test database"
+        )
 
     async def _reset() -> None:
         try:
