@@ -79,7 +79,8 @@ async def run_import(
                 "normalized_region": "NONE",
                 "db_region": "NONE",
                 "status": "skipped",
-                "reason": "Odrzucono podczas normalizacji: brakujące wymagane pola lub niepoprawny format daty/ceny",
+                "reason": "Odrzucono podczas normalizacji: "
+                + (normalizer.last_rejection_reason or "brakujące wymagane pola"),
             })
             continue
 
@@ -135,6 +136,11 @@ async def run_import(
         provider.value, normalized_count, skipped_count, skipped_transport_count,
         len(new_offers), len(updated_offers), len(seen_offer_ids),
     )
+    if normalizer.rejections:
+        logger.info(
+            "[import_service] %s: rejected offers by reason: %s",
+            provider.value, dict(normalizer.rejections.most_common()),
+        )
 
     reappeared_offers = await _mark_unavailable(
         session, provider, seen_offer_ids, filter_params=filter_params
