@@ -6,7 +6,7 @@ Najwygodniej uruchamiać projekt w trybie developerskim w 3 krokach:
    ```powershell
    docker compose up -d postgres
    ```
-2. Backend:
+2. Backend (najpierw skopiuj `backend/.env.example` do `backend/.env` i ustaw `APP_PASSWORD`):
    ```powershell
    Set-Location .\backend
    .\.venv\Scripts\python.exe -m alembic upgrade head
@@ -28,7 +28,20 @@ Adresy lokalne:
 
 - `localhost:5432` nie działa: backend ma połączenie do Postgresa w `backend/.env`, więc bez uruchomionej bazy endpointy `/api/*` będą zwracały błędy.
 - Port `8000` jest zajęty: jeśli `uvicorn` zgłasza `WinError 10048`, zamknij wcześniejszy proces Pythona na tym porcie albo uruchom backend na innym.
-- Frontend nie widzi backendu: ustaw `NEXT_PUBLIC_API_URL` na `http://localhost:8000/api` albo samo `http://localhost:8000` - frontend obsłuży teraz oba warianty.
+- Frontend nie widzi backendu: przeglądarka zawsze woła `/api/...` na adresie frontendu, a Next przekazuje to do `BACKEND_URL` (domyślnie `http://localhost:8000`). Adres backendu ustawiasz przy uruchomieniu, nie przy buildzie, więc ten sam obraz działa wszędzie.
+- Ciągle przekierowuje na `/login`: sprawdź `APP_PASSWORD` w `backend/.env`, a lokalnie po http ustaw `AUTH_COOKIE_SECURE=false`.
+
+## Logowanie
+
+Aplikacja ma jednego użytkownika i jedno hasło (`APP_PASSWORD`). Po zalogowaniu przeglądarka dostaje ciasteczko sesji ważne 30 dni. Zmiana hasła wylogowuje wszystkie sesje. Do skryptów można ustawić `API_TOKEN` i wysyłać `Authorization: Bearer <API_TOKEN>`. Usuwanie wszystkich ofert wymaga dodatkowo `?confirm=USUN-WSZYSTKO`.
+
+## Telegram
+
+Na serwerze bot odbiera komendy przez webhook: ustaw `TELEGRAM_WEBHOOK_URL=https://<backend>/api/telegram/webhook`, a backend sam zarejestruje go w Telegramie przy starcie. Dzięki temu kilka uruchomionych instancji (np. komputer i serwer) nie kłóci się już o ten sam bot. Bez `TELEGRAM_WEBHOOK_URL` alerty nadal są wysyłane, tylko komendy nie działają. `TELEGRAM_MODE=polling` służy wyłącznie do testów lokalnych i najlepiej z osobnym botem, bo usuwa webhook produkcyjny.
+
+## Import ofert
+
+Scheduler co `IMPORT_INTERVAL_MINUTES` pobiera z każdego biura wszystkie kraje z `IMPORT_COUNTRIES` (domyślnie Hiszpania, Grecja, Turcja, Egipt, Bułgaria, Chorwacja, Cypr, Tunezja, Albania) oraz kraje z aktywnych profili alertów. `IMPORT_DEPARTURE_CITIES` (np. `Warszawa,Katowice`) jest przekazywane do importerów (same importery jeszcze tego filtra nie obsługują). Import jednego kraju nie oznacza już ofert z innych krajów jako niedostępnych.
 
 ## Cały stack w Dockerze
 
