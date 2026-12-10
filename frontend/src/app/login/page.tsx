@@ -10,7 +10,9 @@ function safeNextPath(): string {
   try {
     const target = new URL(next, window.location.origin);
     if (target.origin !== window.location.origin) return '/';
-    return target.pathname + target.search + target.hash;
+    // Absolute URL: a bare pathname like "//evil.example" would be re-read
+    // as protocol-relative.
+    return target.href;
   } catch {
     return '/';
   }
