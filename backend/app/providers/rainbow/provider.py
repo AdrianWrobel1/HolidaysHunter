@@ -22,27 +22,74 @@ HEADERS = {
 }
 
 
+_NUXT_DATA_RE = re.compile(
+    r'<script[^>]*id=["\']__NUXT_DATA__["\'][^>]*>(.*?)</script>', re.DOTALL
+)
+_DEVALUE_WRAPPERS = {"Reactive", "ShallowReactive", "Ref", "ShallowRef", "EmptyRef", "EmptyShallowRef"}
+
+
+def _devalue_unflatten(table: list[Any]) -> Any:
+    """Rebuild the object graph from Nuxt's devalue payload (a flat array of indexed nodes)."""
+    cache: dict[int, Any] = {}
+
+    def hydrate(index: int) -> Any:
+        if index < 0:  # devalue sentinels: -1 undefined, -2 hole, -3 NaN, ...
+            return None
+        if index in cache:
+            return cache[index]
+        node = table[index]
+        if isinstance(node, list):
+            if node and isinstance(node[0], str):
+                tag = node[0]
+                if tag in _DEVALUE_WRAPPERS:
+                    value = hydrate(node[1]) if len(node) > 1 else None
+                    cache[index] = value
+                    return value
+                if tag == "Date":
+                    return node[1]
+                if tag in ("Set", "null", "Map", "Object", "BigInt", "RegExp", "Error", "NuxtError"):
+                    return None
+            out: list[Any] = []
+            cache[index] = out
+            out.extend(hydrate(x) if isinstance(x, int) else x for x in node)
+            return out
+        if isinstance(node, dict):
+            obj: dict[str, Any] = {}
+            cache[index] = obj
+            for key, x in node.items():
+                obj[key] = hydrate(x) if isinstance(x, int) and not isinstance(x, bool) else x
+            return obj
+        return node
+
+    return hydrate(0)
+
+
 def parse_rainbow_html(html: str) -> list[dict[str, Any]]:
-    """Extract raw Rainbow offers (Schema.org Products) from a search page (no network)."""
-    scripts = re.findall(
-        r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', html, re.DOTALL
-    )
-    raw_offers: list[dict[str, Any]] = []
-    for s in scripts:
-        try:
-            data = json.loads(s.strip())
-        except ValueError:
-            continue
-        if isinstance(data, dict) and data.get("@type") == "ItemList":
-            for it in data.get("itemListElement", []):
-                prod = it.get("item", {})
-                if isinstance(prod, dict) and prod.get("@type") == "Product":
-                    raw_offers.append(prod)
-    return raw_offers
+    """Extract raw Rainbow offers from a search page (no network).
+
+    r.pl renders search results with Nuxt; the full offer blocks (date, nights, departure stops,
+    board, price flagged per person or per group, birth dates of travellers) are in the
+    ``__NUXT_DATA__`` state under ``$sszukajBloczki``. The Schema.org ItemList on the same page
+    only has name and price, so it is not enough for a package offer.
+    """
+    match = _NUXT_DATA_RE.search(html)
+    if not match:
+        logger.error("Rainbow: __NUXT_DATA__ not found in page")
+        return []
+    try:
+        state = _devalue_unflatten(json.loads(match.group(1))).get("state", {})
+    except (ValueError, AttributeError, IndexError, TypeError, RecursionError) as exc:
+        logger.error("Rainbow: cannot decode __NUXT_DATA__: %s", exc)
+        return []
+    blocks = state.get("$sszukajBloczki")
+    if not isinstance(blocks, list):
+        logger.error("Rainbow: $sszukajBloczki missing in Nuxt state (keys: %s)", list(state)[:20])
+        return []
+    return [b for b in blocks if isinstance(b, dict) and b.get("BazoweInformacje")]
 
 
 class RainbowProvider(BaseProvider):
-    """Imports offers from Rainbow (r.pl) by fetching search HTML and extracting Schema.org ItemList."""
+    """Imports offers from Rainbow (r.pl) by fetching the search page and reading its Nuxt state."""
 
     def __init__(self) -> None:
         self._client = httpx.AsyncClient(
@@ -52,7 +99,7 @@ class RainbowProvider(BaseProvider):
         )
 
     async def fetch_offers(self, filter_params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        """Fetch raw offer data from Rainbow application/ld+json."""
+        """Fetch raw offer blocks from a Rainbow search page."""
         from app.core.countries import get_country_slug
 
         country_param = filter_params.get("country") if filter_params else None
@@ -73,7 +120,7 @@ class RainbowProvider(BaseProvider):
             return []
 
         raw_offers = parse_rainbow_html(html)
-        logger.info("Rainbow: successfully extracted %d offers from application/ld+json.", len(raw_offers))
+        logger.info("Rainbow: successfully extracted %d offers from __NUXT_DATA__.", len(raw_offers))
         return raw_offers
 
     async def close(self) -> None:

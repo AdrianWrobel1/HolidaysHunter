@@ -11,7 +11,7 @@ os.environ.setdefault("HH_DB_NULLPOOL", "1")
 
 # Never run the suite against the real database: the session start below drops all tables.
 # Tests use "<configured database>_test" (created on demand) unless TEST_DATABASE_URL is set.
-from app.core.config import Settings  # noqa: E402
+from app.core.config import Settings
 
 _configured_url = Settings().database_url
 _test_url = os.environ.get("TEST_DATABASE_URL") or (

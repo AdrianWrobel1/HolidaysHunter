@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import html as html_lib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pytest
 
@@ -112,8 +113,6 @@ EXPECTED: list[Expected] = [
         Decimal("3309.00"), Decimal("6618.00"), 2,
         date(2027, 5, 7), date(2027, 5, 12), 5, "Poznań", MealType.ALL_INCLUSIVE,
         "Turcja", "Belek", "/wczasy/turcja/belek/crystal-paraiso-aqua-collection,AYTCRYP/?id=",
-        known_bugs=("meal 'All inclusive ultra 24h' -> self_catering", "duration = days, not nights",
-                    "URL without region"),
     ),
     # "Wyspy Kanaryjskie, Fuerteventura ... 26.11 - 3.12.2026 (8 dni) Warszawa 2 posiłki 3 889 zł /os."
     Expected(
@@ -122,8 +121,6 @@ EXPECTED: list[Expected] = [
         date(2026, 11, 26), date(2026, 12, 3), 7, "Warszawa-Okęcie", MealType.HALF_BOARD,
         "Wyspy Kanaryjskie", "Fuerteventura",
         "/wczasy/wyspy-kanaryjskie/fuerteventura/hotel-r2-rio-calma,FUERIOC/?id=",
-        known_bugs=("meal '2 posiłki' -> self_catering", "duration = days",
-                    "URL has space in country"),
     ),
     # "Albania, Wlora ... 6.08 - 13.08.2026 (8 dni) Wrocław 13:20 All inclusive ... 2 999 zł /os."
     Expected(
@@ -131,7 +128,6 @@ EXPECTED: list[Expected] = [
         Decimal("2999.00"), Decimal("5998.00"), 2,
         date(2026, 8, 6), date(2026, 8, 13), 7, "Wrocław", MealType.ALL_INCLUSIVE,
         "Albania", "Wlora", "/wczasy/albania/wlora/oricon-coast-resort,VLOORIC/?id=",
-        known_bugs=("duration = days", "URL without region"),
     ),
     # ---------------- TUI: "Hotel Rose Village Bułgaria Riwiera Bułgarska Słoneczny Brzeg
     # 08.09.2026 - 15.09.2026 (7 noclegów) Wrocław (02:05) Bez wyżywienia 941 zł osoba"
@@ -148,7 +144,6 @@ EXPECTED: list[Expected] = [
         Decimal("1011"), Decimal("2022"), 2,
         date(2026, 9, 1), date(2026, 9, 8), 7, "Gdańsk", MealType.BED_AND_BREAKFAST,
         "Bułgaria", "Riwiera Bułgarska", "/wypoczynek/bulgaria/riwiera-bulgarska/smolian-boj11140/",
-        known_bugs=("meal 'Śniadanie' -> self_catering",),
     ),
     # "Luna Holiday Complex Malta ... 10.12.2026 - 16.12.2026 (6 noclegów) Warszawa-Modlin"
     Expected(
@@ -163,7 +158,6 @@ EXPECTED: list[Expected] = [
         Decimal("1526"), Decimal("3052"), 2,
         date(2026, 8, 23), date(2026, 8, 31), 7, "Katowice", MealType.SELF_CATERING,
         "Grecja", "Lesbos", "/lesbos-wczasy/irini-studios-lesvos?unikalnyKluczOferty=",
-        known_bugs=("price halved", "date/airport/meal fabricated"),
     ),
     # "Studia Katerina 15.05.2027 (8 dni / 7 noclegów) Katowice (+1) Bez wyżywienia (+1) 1 543 zł/os."
     Expected(
@@ -171,7 +165,6 @@ EXPECTED: list[Expected] = [
         Decimal("1543"), Decimal("3086"), 2,
         date(2027, 5, 15), date(2027, 5, 22), 7, "Katowice", MealType.SELF_CATERING,
         "Grecja", "Kokkino Nero", "/grecja-kokkino-nero-wczasy/studia-katerina?unikalnyKluczOferty=",
-        known_bugs=("price halved", "date/airport/meal fabricated"),
     ),
     # "Sunrise All Suites Resort ... 15.06.2027 (4 dni / 3 noclegi) Katowice (+2) All inclusive 1 561 zł/os."
     Expected(
@@ -180,7 +173,6 @@ EXPECTED: list[Expected] = [
         date(2027, 6, 15), date(2027, 6, 18), 3, "Katowice", MealType.ALL_INCLUSIVE,
         "Bułgaria", "Złote Piaski",
         "/bulgaria-zlote-piaski-wczasy/sunrise-all-suites-resort?unikalnyKluczOferty=",
-        known_bugs=("price halved", "date/airport/meal fabricated"),
     ),
     # ---------------- Wakacje.pl: prices are for all travellers ("za wszystkich", 2 adults)
     # "Club Side Coast 20.10.2027 - 27.10.2027 ( 8 dni / 7 nocy ) ... All Inclusive ... 4 139 zł za wszystkich"
@@ -189,7 +181,6 @@ EXPECTED: list[Expected] = [
         Decimal("2069.50"), Decimal("4139"), 2,
         date(2027, 10, 20), date(2027, 10, 27), 7, "Bydgoszcz", MealType.ALL_INCLUSIVE,
         "Turcja", "Riwiera Turecka", "/oferty/turcja/riwiera-turecka/side/club-side-coast-15957.html?od-2027-10-20",
-        known_bugs=("total treated as per person (x2)", "airport/stars fabricated"),
     ),
     # "Samira Club 09.05.2027 - 16.05.2027 ( 8 dni / 7 nocy ) Katowice ... Ultra All Inclusive 3 997 zł za wszystkich"
     Expected(
@@ -197,7 +188,6 @@ EXPECTED: list[Expected] = [
         Decimal("1998.50"), Decimal("3997"), 2,
         date(2027, 5, 9), date(2027, 5, 16), 7, "Katowice", MealType.ALL_INCLUSIVE,
         "Tunezja", "Hammamet", "/oferty/tunezja/hammamet/hammamet/samira-club-1054662.html?od-2027-05-09",
-        known_bugs=("total treated as per person (x2)",),
     ),
     # "Prestige Alanya 26.10.2026 - 03.11.2026 ( 9 dni / 7 nocy ) Katowice ... 3 785 zł za wszystkich"
     Expected(
@@ -205,7 +195,6 @@ EXPECTED: list[Expected] = [
         Decimal("1892.50"), Decimal("3785"), 2,
         date(2026, 10, 26), date(2026, 11, 3), 7, "Katowice", MealType.ALL_INCLUSIVE,
         "Turcja", "Riwiera Turecka", "/oferty/turcja/riwiera-turecka/mahmutlar/prestige-alanya-956826.html?od-2026-10-26",
-        known_bugs=("total treated as per person (x2)", "return date guessed from duration"),
     ),
 ]
 
@@ -261,7 +250,7 @@ def test_offer_matches_page(expected: Expected) -> None:
 @pytest.mark.parametrize(
     "provider",
     [
-        pytest.param(Provider.ITAKA, marks=pytest.mark.xfail(strict=True, reason="known bug: URL built by hand")),
+        Provider.ITAKA,
         Provider.TUI,
         Provider.RAINBOW,
         Provider.WAKACJE_PL,
@@ -273,7 +262,7 @@ def test_offer_links_are_the_links_the_page_renders(provider: Provider) -> None:
     links = _page_links(provider)
     offers = [o for o in _normalized(provider) if o is not None]
     # ITAKA renders only the first offers server-side; the rest are hydrated client-side.
-    checked = [o for o in offers if provider != Provider.ITAKA or o.offer_url and "," in o.offer_url]
+    checked = [o for o in offers if provider != Provider.ITAKA or (o.offer_url and "," in o.offer_url)]
     rendered = [o for o in checked if any(o.offer_url == link for link in links)]
     if provider == Provider.ITAKA:
         assert len(rendered) >= 6
@@ -286,8 +275,8 @@ def test_offer_links_are_the_links_the_page_renders(provider: Provider) -> None:
     [
         Provider.ITAKA,
         Provider.TUI,
-        pytest.param(Provider.RAINBOW, marks=pytest.mark.xfail(strict=True, reason="known bug: fabricated date/airport")),
-        pytest.param(Provider.WAKACJE_PL, marks=pytest.mark.xfail(strict=True, reason="known bug: id = hotel id")),
+        Provider.RAINBOW,
+        Provider.WAKACJE_PL,
     ],
     ids=lambda p: p.value,
 )
@@ -307,10 +296,10 @@ def test_external_ids_identify_one_departure(provider: Provider) -> None:
 @pytest.mark.parametrize(
     "provider",
     [
-        pytest.param(Provider.ITAKA, marks=pytest.mark.xfail(strict=True, reason="known bug: rating x10")),
+        Provider.ITAKA,
         Provider.TUI,
-        pytest.param(Provider.RAINBOW, marks=pytest.mark.xfail(strict=True, reason="known bug: defaults")),
-        pytest.param(Provider.WAKACJE_PL, marks=pytest.mark.xfail(strict=True, reason="known bug: defaults")),
+        Provider.RAINBOW,
+        Provider.WAKACJE_PL,
     ],
     ids=lambda p: p.value,
 )

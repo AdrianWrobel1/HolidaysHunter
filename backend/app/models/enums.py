@@ -14,6 +14,7 @@ class MealType(StrEnum):
     HALF_BOARD = "half_board"
     BED_AND_BREAKFAST = "bed_and_breakfast"
     SELF_CATERING = "self_catering"
+    UNKNOWN = "unknown"  # provider shows no board or one we can't map ("wg programu")
 
 
 class TransportType(StrEnum):

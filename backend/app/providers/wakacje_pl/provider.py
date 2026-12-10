@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from typing import Any
@@ -21,32 +22,59 @@ HEADERS = {
 }
 
 
-def parse_wakacje_html(html: str) -> list[dict[str, Any]]:
-    """Extract raw Wakacje.pl offer cards from a search page (no network)."""
-    card_matches = re.findall(
-        r'<a[^>]*href=["\'](https://www\.wakacje\.pl/oferty/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL
-    )
-    if not card_matches:
-        card_matches = [
-            (f"https://www.wakacje.pl{href}", inner)
-            for href, inner in re.findall(
-                r'<a[^>]*href=["\'](/oferty/[^"\']+)["\'][^>]*>(.*?)</a>', html, re.DOTALL
-            )
-        ]
+_NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.DOTALL)
+_CARD_HREF_RE = re.compile(r'href=["\']((?:https://www\.wakacje\.pl)?/oferty/[^"\']+)["\']')
 
-    raw_offers: list[dict[str, Any]] = []
-    seen_urls: set[str] = set()
-    for href, inner_html in card_matches:
-        if href in seen_urls:
+
+def parse_wakacje_html(html: str) -> list[dict[str, Any]]:
+    """Extract raw Wakacje.pl offers from a search page (no network).
+
+    The page's ``__NEXT_DATA__`` holds the search result list (``storeOffers.offers.data``) and
+    the search request (``searchObj``) with the room set-up and whether prices are totals.
+    Each offer gets:
+    - ``_search``: ``{"adults", "children", "total_price"}`` taken from that request,
+    - ``_href``: the card link the page renders for this offer (keeps date/airport/board).
+    """
+    match = _NEXT_DATA_RE.search(html)
+    if not match:
+        logger.error("Wakacje.pl: __NEXT_DATA__ not found in page")
+        return []
+    try:
+        store = json.loads(match.group(1))["props"]["stores"]["storeOffers"]["offers"]
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.error("Wakacje.pl: offers store missing in __NEXT_DATA__: %s", exc)
+        return []
+
+    search: dict[str, Any] = {}
+    try:
+        query = store["searchObj"][0]["params"]["query"]
+        rooms = query.get("rooms") or []
+        search = {
+            "adults": sum(int(r.get("adult") or 0) for r in rooms),
+            "children": sum(int(r.get("kid") or 0) for r in rooms),
+            "total_price": bool(query.get("totalPrice")) and not query.get("pricePerPerson"),
+        }
+    except (KeyError, IndexError, TypeError, ValueError):
+        logger.warning("Wakacje.pl: search parameters missing; prices cannot be interpreted")
+
+    hrefs: dict[str, str] = {}
+    for href in _CARD_HREF_RE.findall(html):
+        href = href.replace("&amp;", "&")
+        id_match = re.search(r"-(\d+)\.html", href)
+        if id_match:
+            full = href if href.startswith("http") else f"https://www.wakacje.pl{href}"
+            hrefs.setdefault(id_match.group(1), full)
+
+    offers: list[dict[str, Any]] = []
+    for item in store.get("data") or []:
+        if not isinstance(item, dict):
             continue
-        seen_urls.add(href)
-        text_content = re.sub(r"<[^>]+>", " ", inner_html).strip()
-        raw_offers.append({"href": href, "text": text_content, "inner_html": inner_html[:1000]})
-    return raw_offers
+        offers.append({**item, "_search": search, "_href": hrefs.get(str(item.get("id")))})
+    return offers
 
 
 class WakacjePlProvider(BaseProvider):
-    """Imports offers from Wakacje.pl by fetching HTML and extracting rendered offer cards & hrefs."""
+    """Imports offers from Wakacje.pl by fetching the search page and reading its Next.js state."""
 
     def __init__(self) -> None:
         self._client = httpx.AsyncClient(
@@ -77,7 +105,7 @@ class WakacjePlProvider(BaseProvider):
             return []
 
         raw_offers = parse_wakacje_html(html)
-        logger.info("Wakacje.pl: successfully extracted %d offer cards from HTML.", len(raw_offers))
+        logger.info("Wakacje.pl: successfully extracted %d offers from __NEXT_DATA__.", len(raw_offers))
         return raw_offers
 
     async def close(self) -> None:

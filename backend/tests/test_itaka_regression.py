@@ -23,8 +23,12 @@ class TestItakaRegression:
         assert len(raw_offers) == 15, f"Expected 15 offers from snapshot, got {len(raw_offers)}"
 
         normalized_offers = []
+        hotel_only = {"AESBCB5IHO"}  # "dojazd własny": not a package, rejected on purpose
         for raw in raw_offers:
             norm = self.normalizer.normalize(raw)
+            if raw.get("supplierObjectId") in hotel_only:
+                assert norm is None
+                continue
             assert norm is not None, f"Failed to normalize offer: {raw.get('supplierObjectId') or raw.get('id')}"
             assert norm.provider == Provider.ITAKA
             assert norm.external_id is not None and len(norm.external_id) > 0
@@ -37,7 +41,7 @@ class TestItakaRegression:
             assert norm.country == "Hiszpania"
             normalized_offers.append(norm)
 
-        assert len(normalized_offers) == len(raw_offers)
+        assert len(normalized_offers) == len(raw_offers) - len(hotel_only)
 
     def test_fails_loudly_on_missing_next_data(self) -> None:
         """Ensures parser raises RuntimeError when __NEXT_DATA__ tag is missing."""
