@@ -153,6 +153,11 @@ class TelegramBotListener:
         return bool(self._bot_token and self._enabled)
 
     @property
+    def has_token(self) -> bool:
+        """Token present, regardless of the notification mute toggle."""
+        return bool(self._bot_token)
+
+    @property
     def mode(self) -> str:
         return settings.resolved_telegram_mode
 

@@ -128,3 +128,10 @@ def test_webhook_rejected_when_mode_is_not_webhook(client, configured_bot, monke
         r = client.post("/api/telegram/webhook", json={"update_id": 1}, headers=headers)
         assert r.status_code == 404
     configured_bot.assert_not_called()
+
+
+def test_muting_notifications_keeps_webhook_commands(client, configured_bot, monkeypatch):
+    monkeypatch.setattr(type(telegram_bot_listener), "_enabled", False)
+    headers = {"X-Telegram-Bot-Api-Secret-Token": telegram_bot_listener.webhook_secret()}
+    r = client.post("/api/telegram/webhook", json={"update_id": 77}, headers=headers)
+    assert r.status_code == 200

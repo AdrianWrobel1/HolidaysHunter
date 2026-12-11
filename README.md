@@ -43,6 +43,18 @@ Na serwerze bot odbiera komendy przez webhook: ustaw `TELEGRAM_WEBHOOK_URL=https
 
 Scheduler co `IMPORT_INTERVAL_MINUTES` pobiera z każdego biura wszystkie kraje z `IMPORT_COUNTRIES` (domyślnie Hiszpania, Grecja, Turcja, Egipt, Bułgaria, Chorwacja, Cypr, Tunezja, Albania) oraz kraje z aktywnych profili alertów. `IMPORT_DEPARTURE_CITIES` (np. `Warszawa,Katowice`) jest przekazywane do importerów (same importery jeszcze tego filtra nie obsługują). Import jednego kraju nie oznacza już ofert z innych krajów jako niedostępnych.
 
+## AI Trip Planner
+
+`POST /api/planner` z `{"query": "tydzień, ciepło, plaża, do 4000 zł", "limit": 5}` zwraca prawdziwe oferty z bazy z uzasadnieniem.
+
+1. Gemini (albo proste reguły, gdy nie ma klucza) zamienia życzenie na filtry: kraje, termin, noce, budżet, osoby, wyżywienie, gwiazdki, „ciepło”. Backend sprawdza każde pole i odrzuca kraje, wyżywienia i liczby spoza bazy.
+2. Backend sam wybiera oferty z bazy: tylko dostępne, z przyszłym wylotem. Ranking to 60% „okazja” (cena za noc w porównaniu z medianą podobnych ofert: kraj, wyżywienie, gwiazdki, wylot ±30 dni) i 40% ocena hotelu. Z jednego hotelu bierze jedną ofertę. Gdy nic nie pasuje, luzuje kryteria krok po kroku (termin ±7 dni, noce ±2, ocena, budżet +15%, lotnisko, wyżywienie) i zwraca, co poluzował.
+3. Gemini dostaje tylko policzone fakty wybranych ofert i pisze uzasadnienie. Tekst z kwotą, której nie ma w faktach, jest odrzucany i zastępowany szablonem.
+
+„Ciepło” to orientacyjna średnia temperatura maksymalna kierunku w danym miesiącu (`app/planner/climate.py`), nie prognoza.
+
+Klucz ustawiasz w `backend/.env`: `GEMINI_API_KEY=...` (z https://aistudio.google.com/apikey), opcjonalnie `GEMINI_MODEL`. Bez klucza planer działa na regułach. `GET /api/planner/status` mówi, czy Gemini jest skonfigurowany.
+
 ## Cały stack w Dockerze (najprościej, na własnym komputerze)
 
 1. Skopiuj `backend/.env.example` do `backend/.env`. Domyślnie jest tam `AUTH_DISABLED=true`, więc aplikacja działa bez hasła. Tu też wpiszesz token bota Telegram i ewentualnie `TELEGRAM_MODE=polling`, jeśli bot ma działać tylko na tym komputerze.

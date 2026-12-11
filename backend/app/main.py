@@ -10,6 +10,7 @@ from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.health import router as health_router
 from app.api.offers import router as offers_router
+from app.api.planner import router as planner_router
 from app.api.profiles import router as profiles_router
 from app.api.qa import router as qa_router
 from app.api.telegram import router as telegram_router
@@ -76,6 +77,7 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(telegram_router)
 app.include_router(offers_router)
+app.include_router(planner_router)
 app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)
