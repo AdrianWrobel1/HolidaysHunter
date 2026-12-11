@@ -1,186 +1,171 @@
+"""Wakacje.pl offer -> NormalizedOffer.
+
+Input is one element of ``storeOffers.offers.data`` from the search page's ``__NEXT_DATA__``
+(see ``parse_wakacje_html``), plus ``_search`` (travellers, price basis) and ``_href`` (the
+card link). Wakacje.pl searches by default with ``totalPrice: true`` for 2 adults, and the card
+says "4 139 zł za wszystkich": ``price`` is then the total for all travellers, not per person.
+"""
+
 import logging
 import re
-from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation
+from datetime import date
 from typing import Any
-from urllib.parse import parse_qs, urlparse
 
 from app.core.countries import normalize_country_name
-from app.models.enums import MealType, Provider, TransportType
+from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
+from app.providers.common import (
+    rating_to_10,
+    resolve_meal_type,
+    split_price,
+    stars_or_none,
+    to_decimal,
+)
 from app.providers.schemas import NormalizedOffer, build_direct_offer_url
 
 logger = logging.getLogger(__name__)
 
+WAKACJE_RATING_SCALE = 10.0
+IMAGE_HOST = "https://i.wakacje.pl"
 
-def _parse_decimal(value: Any) -> Decimal | None:
-    if value is None:
-        return None
-    try:
-        # Remove non-digits except dot
-        clean = re.sub(r'[^\d.]', '', str(value).replace(',', '.'))
-        return Decimal(clean)
-    except (InvalidOperation, ValueError, TypeError):
-        return None
-
-
-def _parse_date(value: Any) -> date | None:
-    if value is None:
-        return None
-    if isinstance(value, date):
-        return value
-    val_str = str(value).strip()
-    if "." in val_str:
-        parts = val_str[:10].split(".")
-        if len(parts) == 3:
-            try:
-                return date(int(parts[2]), int(parts[1]), int(parts[0]))
-            except ValueError:
-                pass
-    try:
-        return date.fromisoformat(val_str[:10])
-    except (ValueError, TypeError):
-        return None
-
-
-MEAL_TYPE_MAP: dict[str, MealType] = {
-    "all_inclusive": MealType.ALL_INCLUSIVE,
-    "all inclusive": MealType.ALL_INCLUSIVE,
-    "all-inclusive": MealType.ALL_INCLUSIVE,
-    "ai": MealType.ALL_INCLUSIVE,
-    "full_board": MealType.FULL_BOARD,
-    "full board": MealType.FULL_BOARD,
-    "fb": MealType.FULL_BOARD,
-    "half_board": MealType.HALF_BOARD,
-    "half board": MealType.HALF_BOARD,
-    "hb": MealType.HALF_BOARD,
-    "bed_and_breakfast": MealType.BED_AND_BREAKFAST,
-    "bed and breakfast": MealType.BED_AND_BREAKFAST,
-    "bb": MealType.BED_AND_BREAKFAST,
-    "self_catering": MealType.SELF_CATERING,
-    "self catering": MealType.SELF_CATERING,
-    "sc": MealType.SELF_CATERING,
-    "ov": MealType.SELF_CATERING,
-    "own": MealType.SELF_CATERING,
-    "bez wyżywienia": MealType.SELF_CATERING,
-    "śniadania": MealType.BED_AND_BREAKFAST,
-    "śniadania i obiadokolacje": MealType.HALF_BOARD,
-    "pełne wyżywienie": MealType.FULL_BOARD,
+_TRANSPORT = {
+    "samolot": TransportType.FLIGHT,
+    "autokar": TransportType.BUS,
+    "dojazd własny": TransportType.SELF_TRANSPORT,
+    "pociąg": TransportType.TRAIN,
+    "rejs": TransportType.CRUISE,
 }
 
 
-def _resolve_meal_type(raw: str | None) -> MealType:
-    if not raw:
-        return MealType.ALL_INCLUSIVE
-    cleaned = raw.lower().strip()
+def _iso_date(value: Any) -> date | None:
     try:
-        return MealType(cleaned)
+        return date.fromisoformat(str(value)[:10]) if value else None
     except ValueError:
-        pass
-    return MEAL_TYPE_MAP.get(cleaned, MealType.ALL_INCLUSIVE)
+        return None
+
+
+def _name(place: Any, key: str) -> str | None:
+    node = place.get(key) if isinstance(place, dict) else None
+    return node.get("name") if isinstance(node, dict) else None
 
 
 class WakacjePlNormalizer(BaseNormalizer):
-    """Maps Wakacje.pl HTML offer card data to NormalizedOffer schema."""
+    """Maps a Wakacje.pl search-result offer to NormalizedOffer."""
 
     def normalize(self, raw_offer: dict[str, Any]) -> NormalizedOffer | None:
-        href = raw_offer.get("href") or raw_offer.get("url") or raw_offer.get("offerUrl") or raw_offer.get("urlName")
-        id_match = re.search(r'-(\d+)\.html', href) if href else None
-        offer_id = raw_offer.get("id") or (id_match.group(1) if id_match else None)
+        offer_id = raw_offer.get("id")
         if not offer_id:
-            logger.warning("Wakacje.pl: skipping offer without ID")
-            return None
+            return self.reject(None, "missing offer id")
 
-        # Extract dates from query params or dict
-        parsed_url = urlparse(href) if href else urlparse("")
-        query = parsed_url.query
-        
-        departure_date = _parse_date(raw_offer.get("departureDate"))
-        dur_val = raw_offer.get("durationNights") or raw_offer.get("duration", 7)
-        duration = int(dur_val)
-        
-        if departure_date is None:
-            date_match = re.search(r'od-(\d{4}-\d{2}-\d{2})', query)
-            if date_match:
-                departure_date = _parse_date(date_match.group(1))
-            
-        dur_match = re.search(r',(\d+)-dni', query)
-        if dur_match:
-            duration = int(dur_match.group(1))
+        departure_date = _iso_date(raw_offer.get("departureDate"))
+        return_date = _iso_date(raw_offer.get("returnDate"))
+        if departure_date is None or return_date is None:
+            return self.reject(offer_id, "missing departure or return date")
+        nights = raw_offer.get("durationNights") or raw_offer.get("duration")
+        if not isinstance(nights, int) or nights <= 0:
+            return self.reject(offer_id, "missing number of nights")
 
-        if departure_date is None:
-            departure_date = date.today() + timedelta(days=30)
+        search = raw_offer.get("_search") or {}
+        adults = search.get("adults")
+        children = search.get("children") or 0
+        if not isinstance(adults, int) or adults <= 0 or "total_price" not in search:
+            return self.reject(offer_id, "search set-up (travellers / price basis) unknown")
 
-        return_date = _parse_date(raw_offer.get("returnDate")) or (departure_date + timedelta(days=duration))
+        amount = to_decimal(raw_offer.get("price"))
+        if amount is None or amount <= 0:
+            return self.reject(offer_id, "missing price")
+        currency = raw_offer.get("shownCurrency") or "PLN"
+        if currency != "PLN":
+            return self.reject(offer_id, f"unsupported currency {currency}")
+        price_total, price_per_person = split_price(
+            amount, adults + children, amount_is_per_person=not search["total_price"]
+        )
 
-        # Parse text content from card
-        text = raw_offer.get("text", "")
-        path_parts = [p for p in parsed_url.path.strip("/").split("/") if p]
-        
-        if raw_offer.get("country"):
-            raw_country = raw_offer["country"]
-        elif len(path_parts) > 1 and path_parts[0] == "oferty":
-            raw_country = path_parts[1].capitalize()
-        elif path_parts:
-            raw_country = path_parts[0].capitalize()
-        else:
-            raw_country = "Turcja"
+        departure_city = raw_offer.get("departurePlace")
+        if not departure_city:
+            return self.reject(offer_id, "missing departure place")
+        transport = _TRANSPORT.get(
+            str(raw_offer.get("departureTypeName") or "").strip().lower(), TransportType.UNKNOWN
+        )
 
+        place = raw_offer.get("place") or {}
+        raw_country = _name(place, "country")
+        if not raw_country:
+            return self.reject(offer_id, "missing country")
         country = normalize_country_name(raw_country)
+        region = _name(place, "region")
+        if region and region.lower() == country.lower():
+            region = None
 
-        if raw_offer.get("region"):
-            raw_region = raw_offer["region"]
-        elif len(path_parts) > 2 and path_parts[0] == "oferty":
-            raw_region = path_parts[2].replace("-", " ").capitalize()
-        elif len(path_parts) > 1:
-            raw_region = path_parts[1].replace("-", " ").capitalize()
-        else:
-            raw_region = None
+        offer_url = build_direct_offer_url(Provider.WAKACJE_PL, str(offer_id), raw_offer.get("_href"))
+        if not offer_url:
+            return self.reject(offer_id, "missing offer link")
 
-        region = raw_region if raw_region and raw_region.lower() != country.lower() else None
-        city = raw_offer.get("city") or (path_parts[3].replace("-", " ").capitalize() if len(path_parts) > 3 else None)
-        
-        hotel_slug = path_parts[-1].replace(".html", "") if path_parts else ""
-        hotel_slug = re.sub(r'-\d+$', '', hotel_slug)
-        hotel_name = raw_offer.get("hotelName") or raw_offer.get("title") or (hotel_slug.replace("-", " ").title() if hotel_slug else "Unknown Hotel")
+        meal_desc = raw_offer.get("serviceDesc")
+        meal_type = resolve_meal_type(meal_desc)
 
-        # Search for price in text or query
-        price_match = re.search(r'(\d[\d\s]*\d|\d+)\s*zł', text)
-        ppp_raw = raw_offer.get("pricePerPerson")
-        price_per_person = _parse_decimal(ppp_raw) if ppp_raw is not None else (_parse_decimal(price_match.group(1)) if price_match else Decimal("2500.00"))
-        
-        pt_raw = raw_offer.get("priceTotal")
-        price_total = _parse_decimal(pt_raw) if pt_raw is not None else (price_per_person * 2)
+        # Wakacje.pl lists offers of many tour operators; one hotel can appear for several
+        # dates, airports and boards, so the hotel id alone is not an offer identity.
+        external_id = ":".join(
+            [
+                "wak",
+                str(offer_id),
+                departure_date.isoformat(),
+                f"{nights}n",
+                str(raw_offer.get("departurePlaceCode") or departure_city).upper(),
+                re.sub(r"\s+", "-", str(meal_desc or meal_type.value).strip().lower()),
+                str(raw_offer.get("tourOpCode") or raw_offer.get("tourOperator") or ""),
+            ]
+        )
 
-        if price_total is None or price_per_person is None or price_total <= 0 or price_per_person <= 0:
-            logger.warning("Wakacje.pl: skipping offer %s — invalid price", offer_id)
-            return None
+        photos = raw_offer.get("photos")
+        first_photo = None
+        if isinstance(photos, dict):
+            first_photo = next((v[0] for v in photos.values() if isinstance(v, list) and v), None)
+        elif isinstance(photos, list) and photos:
+            first_photo = photos[0]
+        image_url = (
+            first_photo if not first_photo or first_photo.startswith("http") else IMAGE_HOST + first_photo
+        )
 
-        offer_url = build_direct_offer_url(Provider.WAKACJE_PL, str(offer_id), href)
-
-        title = raw_offer.get("title") or hotel_name
+        hotel_name = raw_offer.get("name")
+        if not hotel_name:
+            return self.reject(offer_id, "missing hotel name")
 
         return NormalizedOffer(
-            external_id=str(offer_id),
+            external_id=external_id,
             provider=Provider.WAKACJE_PL,
-            title=title,
+            title=hotel_name,
             country=country,
             region=region,
-            city=city,
+            city=_name(place, "city"),
             hotel_name=hotel_name,
-            hotel_stars=raw_offer.get("hotelStars", 4.5),
-            hotel_rating=raw_offer.get("hotelRating"),
+            hotel_stars=stars_or_none(raw_offer.get("category")),
+            hotel_rating=rating_to_10(raw_offer.get("ratingValue"), WAKACJE_RATING_SCALE),
+            # The page shows "ratingRecommends" as "<n> opinii" next to the score.
+            review_count=_int_or_none(raw_offer.get("ratingRecommends")),
+            review_source=(
+                "wakacje_pl"
+                if rating_to_10(raw_offer.get("ratingValue"), WAKACJE_RATING_SCALE) is not None
+                else None
+            ),
             departure_date=departure_date,
             return_date=return_date,
-            duration_nights=duration,
-            departure_city=raw_offer.get("departureCity", "Katowice"),
-            adults=raw_offer.get("adults", 2),
-            children=raw_offer.get("children", 0),
-            meal_type=_resolve_meal_type(raw_offer.get("mealType") or raw_offer.get("boardType")),
-            transport_type=TransportType.FLIGHT,
+            duration_nights=nights,
+            departure_city=departure_city,
+            adults=adults,
+            children=children,
+            meal_type=meal_type,
+            transport_type=transport,
             price_total=price_total,
             price_per_person=price_per_person,
             currency="PLN",
             offer_url=offer_url,
-            image_url=raw_offer.get("imageUrl"),
+            image_url=image_url,
         )
+
+
+def _int_or_none(value) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return int(value)

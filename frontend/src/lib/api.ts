@@ -1,5 +1,6 @@
 import {
   AlertsListResponse,
+  DuplicateCheckResponse,
   FilterOptionsResponse,
   MultiOfferCompareReport,
   OfferAnalysisReport,
@@ -12,11 +13,40 @@ import {
   SessionResponse,
   TravelProfile,
   TravelProfileCreate,
+  TravelProfileUpdate,
   WorkspaceItemResponse,
 } from '@/types/api';
 
-const rawApiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-const API_BASE_URL = rawApiBaseUrl.endsWith('/api') ? rawApiBaseUrl : `${rawApiBaseUrl}/api`;
+// Always same-origin: src/app/api/[...path]/route.ts forwards to BACKEND_URL
+// at runtime, so no backend address is baked into the build.
+const API_BASE_URL = '/api';
+
+/** fetch() for the backend API; on 401 sends the user to the login page. */
+async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, { credentials: 'same-origin', ...init });
+  if (res.status === 401 && typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = `/login?next=${next}`;
+  }
+  return res;
+}
+
+export async function login(password: string): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ password }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || 'Nie udało się zalogować.');
+  }
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'same-origin' });
+}
 
 export async function fetchOffers(params: OfferQueryParams = {}): Promise<OffersListResponse> {
   const urlParams = new URLSearchParams();
@@ -35,7 +65,7 @@ export async function fetchOffers(params: OfferQueryParams = {}): Promise<Offers
     }
   });
 
-  const res = await fetch(`${API_BASE_URL}/offers?${urlParams.toString()}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers?${urlParams.toString()}`, {
     cache: 'no-store',
   });
 
@@ -47,7 +77,7 @@ export async function fetchOffers(params: OfferQueryParams = {}): Promise<Offers
 }
 
 export async function fetchFilterOptions(): Promise<FilterOptionsResponse> {
-  const res = await fetch(`${API_BASE_URL}/offers/filters`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/filters`, {
     cache: 'no-store',
   });
 
@@ -59,7 +89,7 @@ export async function fetchFilterOptions(): Promise<FilterOptionsResponse> {
 }
 
 export async function fetchOfferDetail(id: string): Promise<OfferDetailResponse> {
-  const res = await fetch(`${API_BASE_URL}/offers/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/${id}`, {
     cache: 'no-store',
   });
 
@@ -71,7 +101,7 @@ export async function fetchOfferDetail(id: string): Promise<OfferDetailResponse>
 }
 
 export async function fetchPriceHistory(id: string): Promise<PriceHistoryResponse[]> {
-  const res = await fetch(`${API_BASE_URL}/offers/${id}/price-history`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/${id}/price-history`, {
     cache: 'no-store',
   });
 
@@ -82,8 +112,8 @@ export async function fetchPriceHistory(id: string): Promise<PriceHistoryRespons
   return res.json();
 }
 
-export async function fetchTravelProfiles(): Promise<TravelProfile[]> {
-  const res = await fetch(`${API_BASE_URL}/profiles`, {
+export async function fetchTravelProfiles(activeOnly = true): Promise<TravelProfile[]> {
+  const res = await apiFetch(`${API_BASE_URL}/profiles?active_only=${activeOnly}`, {
     cache: 'no-store',
   });
 
@@ -111,7 +141,7 @@ export async function fetchLiveOffers(params: OfferQueryParams = {}): Promise<{ 
     }
   });
 
-  const res = await fetch(`${API_BASE_URL}/offers/fetch-live?${urlParams.toString()}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/fetch-live?${urlParams.toString()}`, {
     method: 'POST',
     cache: 'no-store',
   });
@@ -124,7 +154,7 @@ export async function fetchLiveOffers(params: OfferQueryParams = {}): Promise<{ 
 }
 
 export async function createTravelProfile(data: TravelProfileCreate): Promise<TravelProfile> {
-  const res = await fetch(`${API_BASE_URL}/profiles`, {
+  const res = await apiFetch(`${API_BASE_URL}/profiles`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -137,8 +167,8 @@ export async function createTravelProfile(data: TravelProfileCreate): Promise<Tr
   return res.json();
 }
 
-export async function updateTravelProfile(id: string, data: Partial<TravelProfileCreate>): Promise<TravelProfile> {
-  const res = await fetch(`${API_BASE_URL}/profiles/${id}`, {
+export async function updateTravelProfile(id: string, data: TravelProfileUpdate): Promise<TravelProfile> {
+  const res = await apiFetch(`${API_BASE_URL}/profiles/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -152,7 +182,7 @@ export async function updateTravelProfile(id: string, data: Partial<TravelProfil
 }
 
 export async function deleteTravelProfile(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/profiles/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/profiles/${id}`, {
     method: 'DELETE',
   });
 
@@ -162,7 +192,7 @@ export async function deleteTravelProfile(id: string): Promise<void> {
 }
 
 export async function fetchAlerts(unreadOnly = false): Promise<AlertsListResponse> {
-  const res = await fetch(`${API_BASE_URL}/alerts?unread_only=${unreadOnly}`, {
+  const res = await apiFetch(`${API_BASE_URL}/alerts?unread_only=${unreadOnly}`, {
     cache: 'no-store',
   });
 
@@ -174,7 +204,7 @@ export async function fetchAlerts(unreadOnly = false): Promise<AlertsListRespons
 }
 
 export async function markAlertRead(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/alerts/${id}/read`, {
+  const res = await apiFetch(`${API_BASE_URL}/alerts/${id}/read`, {
     method: 'PATCH',
   });
 
@@ -184,7 +214,7 @@ export async function markAlertRead(id: string): Promise<void> {
 }
 
 export async function markAllAlertsRead(): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/alerts/read-all`, {
+  const res = await apiFetch(`${API_BASE_URL}/alerts/read-all`, {
     method: 'POST',
   });
 
@@ -194,7 +224,7 @@ export async function markAllAlertsRead(): Promise<void> {
 }
 
 export async function fetchTelegramStatus(): Promise<{ enabled: boolean; configured: boolean }> {
-  const res = await fetch(`${API_BASE_URL}/alerts/telegram/status`, {
+  const res = await apiFetch(`${API_BASE_URL}/alerts/telegram/status`, {
     cache: 'no-store',
   });
 
@@ -206,7 +236,7 @@ export async function fetchTelegramStatus(): Promise<{ enabled: boolean; configu
 }
 
 export async function toggleTelegramNotifications(enabled: boolean): Promise<{ enabled: boolean; message: string }> {
-  const res = await fetch(`${API_BASE_URL}/alerts/telegram/toggle?enabled=${enabled}`, {
+  const res = await apiFetch(`${API_BASE_URL}/alerts/telegram/toggle?enabled=${enabled}`, {
     method: 'POST',
   });
 
@@ -233,7 +263,7 @@ export async function fetchSeasonalTrends(country?: string, region?: string): Pr
   if (region) params.append('region', region);
 
   const queryString = params.toString() ? `?${params.toString()}` : '';
-  const res = await fetch(`${API_BASE_URL}/offers/seasonal-trends${queryString}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/seasonal-trends${queryString}`, {
     cache: 'no-store',
   });
 
@@ -245,7 +275,7 @@ export async function fetchSeasonalTrends(country?: string, region?: string): Pr
 }
 
 export async function deleteOffer(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/offers/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/${id}`, {
     method: 'DELETE',
   });
 
@@ -255,7 +285,7 @@ export async function deleteOffer(id: string): Promise<void> {
 }
 
 export async function clearAllOffers(): Promise<{ count: number; message: string }> {
-  const res = await fetch(`${API_BASE_URL}/offers/clear-all`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/clear-all?confirm=USUN-WSZYSTKO`, {
     method: 'DELETE',
   });
 
@@ -267,7 +297,7 @@ export async function clearAllOffers(): Promise<{ count: number; message: string
 }
 
 export async function analyzeOffer(url: string): Promise<OfferAnalysisReport> {
-  const res = await fetch(`${API_BASE_URL}/admin/analyze-offer`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/analyze-offer`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
@@ -282,7 +312,7 @@ export async function analyzeOffer(url: string): Promise<OfferAnalysisReport> {
 }
 
 export async function fetchWorkspaceSessions(): Promise<SessionResponse[]> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/sessions`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/sessions`, {
     cache: 'no-store',
   });
   if (!res.ok) {
@@ -292,7 +322,7 @@ export async function fetchWorkspaceSessions(): Promise<SessionResponse[]> {
 }
 
 export async function createWorkspaceSession(name: string, description?: string): Promise<SessionResponse> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/sessions`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/sessions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, description }),
@@ -304,7 +334,7 @@ export async function createWorkspaceSession(name: string, description?: string)
 }
 
 export async function fetchWorkspaceItems(session_id: string): Promise<WorkspaceItemResponse[]> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items?session_id=${encodeURIComponent(session_id)}`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items?session_id=${encodeURIComponent(session_id)}`, {
     cache: 'no-store',
   });
   if (!res.ok) {
@@ -319,8 +349,8 @@ export async function addWorkspaceItem(
   tags?: string[],
   notes?: string[],
   force = false
-): Promise<{ success: boolean; item?: WorkspaceItemResponse; duplicate?: any }> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items`, {
+): Promise<{ success: boolean; item?: WorkspaceItemResponse; duplicate?: DuplicateCheckResponse }> {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ session_id, offer_url, tags: tags || ['Observe'], notes: notes || [], force }),
@@ -344,7 +374,7 @@ export async function updateWorkspaceItem(
   item_id: string,
   data: { is_pinned?: boolean; tags?: string[]; notes?: string[] }
 ): Promise<WorkspaceItemResponse> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items/${item_id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items/${item_id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -356,7 +386,7 @@ export async function updateWorkspaceItem(
 }
 
 export async function deleteWorkspaceItem(item_id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items/${item_id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items/${item_id}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
@@ -365,7 +395,7 @@ export async function deleteWorkspaceItem(item_id: string): Promise<void> {
 }
 
 export async function batchDeleteWorkspaceItems(item_ids: string[]): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items/batch-delete`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items/batch-delete`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ item_ids }),
@@ -376,7 +406,7 @@ export async function batchDeleteWorkspaceItems(item_ids: string[]): Promise<voi
 }
 
 export async function batchMoveWorkspaceItems(item_ids: string[], target_session_id: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items/batch-move`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items/batch-move`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ item_ids, target_session_id }),
@@ -387,7 +417,7 @@ export async function batchMoveWorkspaceItems(item_ids: string[], target_session
 }
 
 export async function reanalyzeWorkspaceItem(item_id: string): Promise<WorkspaceItemResponse> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/items/${item_id}/analyze`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items/${item_id}/analyze`, {
     method: 'POST',
   });
   if (!res.ok) {
@@ -397,7 +427,7 @@ export async function reanalyzeWorkspaceItem(item_id: string): Promise<Workspace
 }
 
 export async function compareWorkspaceOffers(item_ids: string[]): Promise<MultiOfferCompareReport> {
-  const res = await fetch(`${API_BASE_URL}/admin/workspace/compare`, {
+  const res = await apiFetch(`${API_BASE_URL}/admin/workspace/compare`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ item_ids }),
@@ -426,7 +456,7 @@ export async function fetchSeasonalAnalytics(params: SeasonalQueryParams = {}): 
     }
   });
 
-  const res = await fetch(`${API_BASE_URL}/offers/seasonal-analytics?${urlParams.toString()}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/seasonal-analytics?${urlParams.toString()}`, {
     cache: 'no-store',
   });
 
@@ -454,7 +484,7 @@ export async function createSeasonalWorkspaceSession(params: SeasonalQueryParams
     }
   });
 
-  const res = await fetch(`${API_BASE_URL}/offers/seasonal-workspace?${urlParams.toString()}`, {
+  const res = await apiFetch(`${API_BASE_URL}/offers/seasonal-workspace?${urlParams.toString()}`, {
     method: 'POST',
     cache: 'no-store',
   });

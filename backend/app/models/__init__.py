@@ -1,7 +1,9 @@
 from app.models.alert_event import AlertEvent
+from app.models.enrichment import AppSetting, ClimateNormals, DestinationLocation
 from app.models.enums import AlertType, MealType, Provider, TransportType
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
+from app.models.saved_search_notification import SavedSearchNotification
 from app.models.travel_profile import TravelProfile
 from app.models.watchlist import AlertTimeline, OfferIgnore, OfferWatchlist
 from app.models.workspace import (
@@ -13,6 +15,9 @@ from app.models.workspace import (
 )
 
 __all__ = [
+    "AppSetting",
+    "ClimateNormals",
+    "DestinationLocation",
     "AlertEvent",
     "AlertTimeline",
     "AlertType",
@@ -21,6 +26,7 @@ __all__ = [
     "OfferIgnore",
     "OfferWatchlist",
     "PriceHistory",
+    "SavedSearchNotification",
     "Provider",
     "TravelProfile",
     "TransportType",

@@ -2,11 +2,19 @@
 
 Handles user commands (/start, /status, /promocje, /profiles, /szukaj, /skanuj,
 /delete_profile, /pause_profile, /resume_profile, /profile_info, /edit_profile)
-and Telegram Inline Keyboard Callback Queries via long-polling.
+and Telegram Inline Keyboard Callback Queries.
+
+Production receives updates through a webhook (POST /api/telegram/webhook),
+so several backend instances never fight over getUpdates. Long-polling is
+kept only for local development (TELEGRAM_MODE=polling).
 """
 
 import asyncio
+from collections import deque
 from datetime import datetime, timezone
+from decimal import Decimal
+import hashlib
+import hmac
 import logging
 import os
 import sys
@@ -129,6 +137,7 @@ class TelegramBotListener:
         self._lock = ProcessLock(os.path.abspath("telegram_bot.lock"))
         self._bot_username: str = ""
         self._bot_id: int | None = None
+        self._recent_update_ids: deque[int] = deque(maxlen=500)
 
     @classmethod
     def set_enabled(cls, enabled: bool) -> None:
@@ -143,82 +152,171 @@ class TelegramBotListener:
         """Check if Telegram token is present and enabled."""
         return bool(self._bot_token and self._enabled)
 
+    @property
+    def has_token(self) -> bool:
+        """Token present, regardless of the notification mute toggle."""
+        return bool(self._bot_token)
+
+    @property
+    def mode(self) -> str:
+        return settings.resolved_telegram_mode
+
+    def webhook_secret(self) -> str:
+        """Secret Telegram echoes in X-Telegram-Bot-Api-Secret-Token on every webhook call."""
+        if settings.telegram_webhook_secret:
+            return settings.telegram_webhook_secret
+        # Allowed chars: A-Z, a-z, 0-9, _ and - (max 256). A hex digest fits.
+        return hashlib.sha256(f"hh-webhook:{self._bot_token}".encode()).hexdigest()
+
+    async def _verify_bot(self) -> bool:
+        """Call getMe once on startup so a bad token is visible in logs."""
+        try:
+            get_me_res = await self._client.get(f"{TELEGRAM_API_BASE}/bot{self._bot_token}/getMe")
+            data = get_me_res.json() if get_me_res.status_code == 200 else {}
+            if not data.get("ok"):
+                logger.error("Telegram getMe verification failed: status %d", get_me_res.status_code)
+                return False
+            result = data.get("result", {})
+            self._bot_username = result.get("username", "Unknown")
+            self._bot_id = result.get("id")
+            return True
+        except Exception:
+            logger.exception("Failed getMe verification on Telegram API")
+            return False
+
     async def start(self) -> None:
-        """Start long-polling in background task with startup protection and diagnostics."""
+        """Start receiving Telegram updates according to TELEGRAM_MODE.
+
+        webhook (production): register the webhook URL; any number of backend
+            instances can run at once because Telegram pushes each update to
+            one URL. Updates arrive via POST /api/telegram/webhook.
+        polling (local development only): long-poll getUpdates. Only one
+            poller per bot token may exist, and it removes any webhook, so
+            never use it with the production bot token.
+        off: only outgoing alerts are sent.
+        """
         if not self.is_configured:
             logger.info("Telegram Bot Listener: bot token not set, listener disabled")
+            return
+
+        mode = self.mode
+        if mode not in ("webhook", "polling"):
+            logger.info(
+                "Telegram Bot Listener: mode=%s, incoming commands disabled "
+                "(set TELEGRAM_WEBHOOK_URL to enable the webhook)",
+                mode,
+            )
             return
 
         if self._is_running:
             logger.warning("Telegram Bot Listener is already running in this process")
             return
 
-        if not self._lock.acquire():
+        if mode == "polling" and not self._lock.acquire():
             logger.error(
-                "[ERROR] Another TelegramBotListener process is already running. "
+                "Another TelegramBotListener process is already polling on this machine. "
                 "Aborting startup to enforce a single Telegram polling loop."
             )
             return
 
         self._client = httpx.AsyncClient(timeout=30.0)
 
-        # Telegram getMe verification
-        try:
-            get_me_res = await self._client.get(f"{TELEGRAM_API_BASE}/bot{self._bot_token}/getMe")
-            if get_me_res.status_code != 200:
-                logger.error("Telegram getMe verification failed: status %d", get_me_res.status_code)
-                self._lock.release()
-                await self._client.aclose()
-                return
-            data = get_me_res.json()
-            if not data.get("ok"):
-                logger.error("Telegram getMe verification failed: %s", data)
-                self._lock.release()
-                await self._client.aclose()
-                return
-
-            result = data.get("result", {})
-            self._bot_username = result.get("username", "Unknown")
-            self._bot_id = result.get("id")
-        except Exception:
-            logger.exception("Failed getMe verification on Telegram API")
-            self._lock.release()
-            await self._client.aclose()
+        if not await self._verify_bot():
+            await self._abort_start()
             return
 
-        # Ensure no leftover webhook exists
+        if mode == "webhook":
+            if not await self._register_webhook():
+                await self._abort_start()
+                return
+            self._is_running = True
+            logger.info("Telegram Bot Listener: webhook active for @%s", self._bot_username)
+            return
+
+        # --- polling (local development) ---
+        logger.warning(
+            "Telegram Bot Listener: POLLING mode. This removes the bot's webhook — "
+            "use a separate development bot, not the production one."
+        )
         try:
             await self._client.post(f"{TELEGRAM_API_BASE}/bot{self._bot_token}/deleteWebhook")
         except Exception:
             logger.warning("Could not delete Telegram webhook during startup")
 
-        fp = f"{self._bot_token[:4]}...{self._bot_token[-4:]}" if len(self._bot_token) > 8 else "***"
-        env_path = os.path.abspath(".env") if os.path.exists(".env") else "Environment variables"
-
         logger.info(
-            "[TELEGRAM BOT STARTUP DIAGNOSTICS]\n"
-            "  PID:               %d\n"
-            "  Process Start:     %s\n"
-            "  Bot Username:      @%s\n"
-            "  Bot ID:            %s\n"
-            "  Token Fingerprint: %s\n"
-            "  Working Dir:       %s\n"
-            "  Loaded .env:       %s\n"
-            "  Status:            Polling started",
+            "Telegram Bot Listener: polling started (PID %d, bot @%s, started %s)",
             os.getpid(),
-            PROCESS_START_TIME,
             self._bot_username,
-            self._bot_id,
-            fp,
-            os.getcwd(),
-            env_path,
+            PROCESS_START_TIME,
         )
-
         self._is_running = True
         self._task = asyncio.create_task(self._poll_loop())
 
+    async def _abort_start(self) -> None:
+        if self._client:
+            await self._client.aclose()
+            self._client = None
+        self._lock.release()
+
+    async def _register_webhook(self) -> bool:
+        url = settings.telegram_webhook_url
+        if not url:
+            logger.error("TELEGRAM_MODE=webhook but TELEGRAM_WEBHOOK_URL is empty")
+            return False
+        if not url.startswith("https://"):
+            logger.error("TELEGRAM_WEBHOOK_URL must be https:// (Telegram requirement)")
+            return False
+        try:
+            res = await self._client.post(
+                f"{TELEGRAM_API_BASE}/bot{self._bot_token}/setWebhook",
+                json={
+                    "url": url,
+                    "secret_token": self.webhook_secret(),
+                    "allowed_updates": ["message", "callback_query"],
+                    "max_connections": 10,
+                },
+            )
+            data = res.json()
+        except Exception:
+            logger.exception("Telegram setWebhook failed")
+            return False
+        if not data.get("ok"):
+            logger.error("Telegram setWebhook rejected: %s", data.get("description"))
+            return False
+        return True
+
+    def is_valid_webhook_secret(self, header_value: str | None) -> bool:
+        if not header_value or not self._bot_token:
+            return False
+        return hmac.compare_digest(header_value.encode(), self.webhook_secret().encode())
+
+    def _is_duplicate(self, update_id: int | None) -> bool:
+        """Telegram re-delivers an update if our 200 response was lost."""
+        if update_id is None:
+            return False
+        if update_id in self._recent_update_ids:
+            return True
+        self._recent_update_ids.append(update_id)
+        return False
+
+    async def process_webhook_update(self, update: dict[str, Any]) -> None:
+        """Handle one update pushed by Telegram. Never raises."""
+        if self._is_duplicate(update.get("update_id")):
+            logger.info("Telegram: duplicate update %s ignored", update.get("update_id"))
+            return
+        if self._client is None:
+            self._client = httpx.AsyncClient(timeout=30.0)
+        try:
+            await self._handle_update(update)
+        except Exception:
+            logger.exception("Error handling Telegram webhook update %s", update.get("update_id"))
+
     async def stop(self) -> None:
-        """Stop background long-polling task and release lock."""
+        """Stop polling (if any), close the client and release the lock.
+
+        The webhook is deliberately left registered: during a rolling deploy
+        the new instance keeps receiving updates.
+        """
         self._is_running = False
         if self._task:
             self._task.cancel()
@@ -226,13 +324,15 @@ class TelegramBotListener:
                 await self._task
             except asyncio.CancelledError:
                 pass
+            self._task = None
         if self._client:
             await self._client.aclose()
+            self._client = None
         self._lock.release()
         logger.info("Telegram Bot Listener stopped")
 
     async def _poll_loop(self) -> None:
-        """Main long-polling loop."""
+        """Long-polling loop (TELEGRAM_MODE=polling only)."""
         url = f"{TELEGRAM_API_BASE}/bot{self._bot_token}/getUpdates"
 
         while self._is_running:
@@ -248,6 +348,13 @@ class TelegramBotListener:
                         for update in updates:
                             self._offset = update["update_id"] + 1
                             await self._handle_update(update)
+                elif response.status_code == 409:
+                    logger.error(
+                        "Telegram getUpdates 409 Conflict: another poller or a webhook is "
+                        "active for this bot. Stopping polling in this process."
+                    )
+                    self._is_running = False
+                    break
                 else:
                     logger.warning("Telegram getUpdates returned %d", response.status_code)
                     await asyncio.sleep(5)
@@ -392,6 +499,8 @@ class TelegramBotListener:
             await self._cmd_status(chat_id)
         elif cmd in ("/promocje", "/top"):
             await self._cmd_promocje(chat_id)
+        elif cmd in ("/lastminute", "/last_minute"):
+            await self._cmd_lastminute(chat_id, args)
         elif cmd in ("/profile", "/profiles"):
             await self._cmd_profiles(chat_id)
         elif cmd == "/delete_profile":
@@ -432,7 +541,13 @@ class TelegramBotListener:
             if action == "watch":
                 try:
                     offer_uuid = UUID(payload)
-                    await add_to_watchlist(session, str(chat_id), offer_uuid)
+                    watched = await session.get(Offer, offer_uuid)
+                    # Remember the price at watch time: alerts fire on drops below it.
+                    await add_to_watchlist(
+                        session, str(chat_id), offer_uuid,
+                        current_price=watched.price_per_person if watched else None,
+                        current_deal_score=watched.deal_score if watched else None,
+                    )
                     await session.commit()
                     await self._answer_callback_query(cb_id, "👀 Oferta została dodana do Obserwowanych!", show_alert=True)
                 except Exception:
@@ -497,7 +612,8 @@ class TelegramBotListener:
             "",
             "<b>Dostępne komendy:</b>",
             "• /status — Stan bazy, powiadomień i profili",
-            "• /promocje — TOP okazje (Travel Score)",
+            "• /promocje — najlepsze okazje (cena vs podobne oferty)",
+            "• /lastminute [dni] — najlepsze wyloty w najbliższych dniach (domyślnie 14)",
             "• /skanuj — Natychmiastowe pobieranie świeżych okazji ze wszystkich biur!",
             "• /profiles — Interaktywne zarządzanie profilami z przyciskami Inline",
             "• /pause_profile [id/nr] — Wstrzymaj wysyłanie alertów dla profilu",
@@ -562,22 +678,15 @@ class TelegramBotListener:
         await self._send_reply(
             chat_id,
             "🔄 <b>Uruchamiam skanowanie okazji z biur podróży...</b>\n"
-            "Pobieram najświeższe dane z Itaka, TUI, Rainbow i Wakacje.pl. "
+            "Pobieram najświeższe dane z Itaka, TUI, Rainbow i Wakacje.pl dla wszystkich "
+            "skonfigurowanych krajów (to może potrwać kilka minut). "
             "Jeśli znajdę nowe super okazje pasujące do Twoich alertów, otrzymasz od razu powiadomienie!"
         )
 
-        from app.models.enums import Provider
-        from app.services.import_service import run_import
+        from app.scheduler.scheduler import run_full_import
 
-        success_providers = []
-        async with async_session_factory() as session:
-            for p in Provider:
-                try:
-                    await run_import(p, session)
-                    success_providers.append(p.value.upper())
-                except Exception as e:
-                    logger.exception("Manual Telegram scan failed for %s", p.value)
-            await session.commit()
+        results = await run_full_import()
+        success_providers = [p.upper() for p, ok in results.items() if ok]
 
         await self._send_reply(
             chat_id,
@@ -586,14 +695,41 @@ class TelegramBotListener:
             f"Wpisz /promocje aby zobaczyć aktualne TOP okazje!"
         )
 
+    async def _cmd_lastminute(self, chat_id: int | str, args: list[str]) -> None:
+        import html as _html
+
+        from app.deals.last_minute import RadarFilters, last_minute_radar
+
+        days = 14
+        if args and args[0].isdigit():
+            days = max(1, min(30, int(args[0])))
+        async with async_session_factory() as session:
+            rows = await last_minute_radar(session, RadarFilters(days=days), limit=8)
+        if not rows:
+            await self._send_reply(chat_id, f"ℹ️ Brak sprawdzonych wylotów w ciągu {days} dni.")
+            return
+        lines = [f"⏱ <b>Last minute: najlepsze wyloty w ciągu {days} dni</b>\n"]
+        for idx, (o, reasons) in enumerate(rows, 1):
+            label = (o.deal_details or {}).get("label") or "bez oceny"
+            score = f" {o.deal_score}/100" if o.deal_score is not None else ""
+            why = _html.escape(reasons[1]) if len(reasons) > 1 else ""
+            lines.append(
+                f"{idx}. <b>{_html.escape(o.hotel_name)}</b> · {_html.escape(o.country)}\n"
+                f"   📅 {o.departure_date:%d.%m} · {o.duration_nights} nocy · {_html.escape(o.departure_city)}\n"
+                f"   💰 <b>{o.price_per_person:.0f} zł/os.</b> · {label}{score}\n"
+                + (f"   {why}\n" if why else "")
+                + (f'   🔗 <a href="{_html.escape(o.offer_url, quote=True)}">oferta</a>\n' if o.offer_url else "")
+            )
+        await self._send_reply(chat_id, "\n".join(lines))
+
     async def _cmd_promocje(self, chat_id: int | str) -> None:
         async with async_session_factory() as session:
             offers = (
                 (
                     await session.execute(
                         select(Offer)
-                        .where(Offer.is_available.is_(True))
-                        .order_by(Offer.travel_score.desc().nullslast(), Offer.price_per_person.asc())
+                        .where(Offer.is_available.is_(True), Offer.departure_date > datetime.now(timezone.utc).date())
+                        .order_by(Offer.deal_score.desc().nullslast(), Offer.price_per_person.asc())
                         .limit(5)
                     )
                 )
@@ -607,7 +743,7 @@ class TelegramBotListener:
             await self._send_reply(chat_id, "ℹ️ Brak dostępnych ofert w bazie danych.")
             return
 
-        lines = ["🔥 <b>TOP 5 Okazji Wakacyjnych (Travel Score)</b>\n"]
+        lines = ["🔥 <b>TOP 5 okazji (cena vs podobne oferty)</b>\n"]
         for idx, o in enumerate(offers, 1):
             stars = f" {'⭐' * int(o.hotel_stars)}" if o.hotel_stars else ""
             score = f" | 🏆 Score: <b>{o.travel_score}</b>/100" if o.travel_score else ""

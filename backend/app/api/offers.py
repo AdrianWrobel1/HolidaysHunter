@@ -32,6 +32,7 @@ ALLOWED_SORT_FIELDS = {
     "price_per_person",
     "price_total",
     "travel_score",
+    "deal_score",
     "departure_date",
     "hotel_stars",
     "hotel_rating",
@@ -382,11 +383,24 @@ async def get_offer_price_history_endpoint(
     return [PriceHistoryResponse.model_validate(ph) for ph in history]
 
 
+CLEAR_ALL_CONFIRMATION = "USUN-WSZYSTKO"
+
+
 @router.delete("/clear-all")
 async def clear_all_offers_endpoint(
+    confirm: str = Query("", description=f"Musi mieć wartość {CLEAR_ALL_CONFIRMATION}"),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
-    """Clear all offers and historical data from database."""
+    """Clear all offers and historical data from database.
+
+    Requires a logged-in session (see AuthMiddleware) and an explicit
+    ``?confirm=USUN-WSZYSTKO`` so it cannot be triggered by accident.
+    """
+    if confirm != CLEAR_ALL_CONFIRMATION:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Aby usunąć wszystkie oferty, dodaj ?confirm={CLEAR_ALL_CONFIRMATION}.",
+        )
     from app.services.offer_service import clear_all_offers
     count = await clear_all_offers(session)
     await session.commit()

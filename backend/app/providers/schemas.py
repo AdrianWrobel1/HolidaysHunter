@@ -47,6 +47,13 @@ class NormalizedOffer(BaseModel):
     offer_url: str | None = None
     image_url: str | None = None
 
+    # Guest reviews exactly as the provider shows them; None when the page has none.
+    review_count: int | None = None
+    review_source: str | None = None  # "itaka", "rainbow", "wakacje_pl", "tripadvisor"
+    # Extra review data the provider exposes, e.g. ITAKA's per-category scores:
+    # {"positive_pct": 94, "categories": {"room": 8.2, ...}} (scores on a 0-10 scale).
+    review_details: dict | None = None
+
 
 PROVIDER_DOMAINS: dict[str, str] = {
     "itaka": "https://www.itaka.pl",

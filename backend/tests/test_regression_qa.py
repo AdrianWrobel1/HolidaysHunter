@@ -128,36 +128,22 @@ async def test_regression_query_parameter_normalization(db_session):
 
 def test_regression_all_normalizers_output_canonical_countries():
     """Regression test: All provider normalizers must produce canonical country names."""
-    tui_norm = TuiNormalizer()
-    tui_offer = tui_norm.normalize({
-        "offerCode": "TUI-REG-01",
-        "name": "TUI Hotel",
-        "countryName": "hiszpania",
-        "hotelName": "TUI Hotel",
-        "departureDate": "2026-08-20",
-        "returnDate": "2026-08-27",
-        "durationNights": 7,
-        "departureAirport": "Warszawa",
-        "boardName": "all_inclusive",
-        "totalPrice": 4000,
-        "pricePerAdult": 2000,
-    })
+    import copy
+
+    from tests.test_golden_pages import _raw
+    from app.models.enums import Provider
+
+    tui_raw = copy.deepcopy(dict(_raw(Provider.TUI)[0]))
+    tui_raw["breadcrumbs"][0]["label"] = "hiszpania"
+    tui_offer = TuiNormalizer().normalize(tui_raw)
     assert tui_offer is not None
     assert tui_offer.country == "Hiszpania"
 
-    itaka_norm = ItakaNormalizer()
-    itaka_offer = itaka_norm.normalize({
-        "offerId": "ITAKA-REG-01",
-        "title": "Itaka Hotel",
-        "country": "grecja",
-        "hotelName": "Itaka Hotel",
-        "departureDate": "2026-08-20",
-        "returnDate": "2026-08-27",
-        "duration": 7,
-        "departureCity": "Katowice",
-        "boardType": "all inclusive",
-        "price": 3000,
-    })
+    itaka_raw = copy.deepcopy(dict(_raw(Provider.ITAKA)[0]))
+    hotel = next(s for s in itaka_raw["segments"] if s["type"] == "hotel")
+    geo = hotel["content"]["geographicalIdentifiers"]
+    next(g for g in geo if g["type"] == "country")["title"] = "grecja"
+    itaka_offer = ItakaNormalizer().normalize(itaka_raw)
     assert itaka_offer is not None
     assert itaka_offer.country == "Grecja"
 

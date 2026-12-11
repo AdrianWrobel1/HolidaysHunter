@@ -1,7 +1,11 @@
+import logging
 from abc import ABC, abstractmethod
+from collections import Counter
 from typing import Any
 
 from app.providers.schemas import NormalizedOffer
+
+logger = logging.getLogger(__name__)
 
 
 class BaseProvider(ABC):
@@ -43,3 +47,21 @@ class BaseNormalizer(ABC):
         Returns None if the raw data is invalid or incomplete and should
         be skipped (the caller will log the skip).
         """
+
+    # --- Rejection bookkeeping (data-quality report) -------------------------------------
+
+    @property
+    def rejections(self) -> Counter[str]:
+        """How many offers this normalizer rejected, per reason."""
+        return self.__dict__.setdefault("_rejections", Counter())
+
+    @property
+    def last_rejection_reason(self) -> str | None:
+        return self.__dict__.get("_last_rejection_reason")
+
+    def reject(self, offer_id: Any, reason: str) -> None:
+        """Record why an offer is skipped and return None (so callers can `return self.reject(...)`)."""
+        self.__dict__["_last_rejection_reason"] = reason
+        self.rejections[reason] += 1
+        logger.warning("%s: offer %s rejected: %s", type(self).__name__, offer_id, reason)
+        return None

@@ -285,6 +285,7 @@ def _get_sort_column(sort_by: str):
         "price_per_person": Offer.price_per_person,
         "price_total": Offer.price_total,
         "travel_score": Offer.travel_score,
+        "deal_score": Offer.deal_score,
         "departure_date": Offer.departure_date,
         "hotel_stars": Offer.hotel_stars,
         "hotel_rating": Offer.hotel_rating,

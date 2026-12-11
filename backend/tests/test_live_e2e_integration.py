@@ -584,6 +584,7 @@ def generate_edge_case_combos() -> list[tuple[str, dict[str, Any]]]:
     ]
 
 
+@pytest.mark.live
 @pytest.mark.asyncio
 async def test_live_e2e_import_and_offers_filtering():
     """Execute end-to-end live integration test with adversarial validation."""

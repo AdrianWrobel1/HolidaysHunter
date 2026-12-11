@@ -130,7 +130,7 @@ export interface AlertEvent {
   profile_id: string | null;
   alert_type: 'new_match' | 'price_drop' | 'lowest_price' | 'high_score' | 'reappeared' | string;
   message: string;
-  metadata_json: Record<string, any> | null;
+  metadata_json: Record<string, unknown> | null;
   is_read: boolean;
   triggered_at: string;
 }
@@ -359,8 +359,8 @@ export interface DuplicateCheckResponse {
 
 export interface ChangeDelta {
   metric: string;
-  old_value: any;
-  new_value: any;
+  old_value: unknown;
+  new_value: unknown;
   diff_text: string;
   is_positive?: boolean | null;
 }
@@ -392,7 +392,7 @@ export interface WorkspaceItemResponse {
 
 export interface ComparisonMatrixRow {
   label: string;
-  values: any[];
+  values: unknown[];
   best_indices: number[];
 }
 
@@ -595,7 +595,7 @@ export interface EmptyStateDiagnostics {
 
 export interface SeasonalAnalyticsResponse {
   total_offers_analyzed: number;
-  active_filters: Record<string, any>;
+  active_filters: Record<string, unknown>;
   executive_summary: SeasonalExecutiveSummary;
   monthly_heatmap: MonthlyHeatmapItem[];
   price_trends: PriceTrendPoint[];
