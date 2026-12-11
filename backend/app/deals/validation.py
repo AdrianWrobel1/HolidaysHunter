@@ -89,3 +89,22 @@ def validate_offer(offer: Any, now: datetime | None = None, today: date | None =
                 )
 
     return ValidationResult(ok=not problems, problems=problems, needs_confirmation=needs_confirmation)
+
+
+# Problems that make an offer's price unusable as a market benchmark. Missing link
+# or an unconfirmed drop make it unfit for an alert, but its price is still real.
+_MARKET_BREAKING = (
+    "podejrzana długość",
+    "daty nie zgadzają",
+    "brak ceny",
+    "nierealnie",
+    "cena łączna",
+    "dawno nie potwierdzona",
+    "oferta niedostępna",
+)
+
+
+def is_market_sane(offer: Any, now: datetime | None = None) -> bool:
+    """Can this offer's price be used as a benchmark for other offers?"""
+    res = validate_offer(offer, now=now, today=date.min)
+    return not any(m in p for p in res.problems for m in _MARKET_BREAKING)

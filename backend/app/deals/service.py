@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.deals.engine import DealResult, MarketIndex, OfferSnapshot, PricePoint
+from app.deals.validation import is_market_sane
 from app.models.offer import Offer
 
 logger = logging.getLogger(__name__)
@@ -76,7 +77,8 @@ async def rescore_countries(
     if not offers:
         return 0
     snapshots = {o.id: snapshot_from_offer(o) for o in offers}
-    index = MarketIndex(snapshots.values())
+    # every offer gets a score, but only plausible prices form the benchmark
+    index = MarketIndex(snapshots[o.id] for o in offers if is_market_sane(o, now=now))
     for offer in offers:
         apply_result(offer, index.score(snapshots[offer.id], now=now), now)
     logger.info("Deal engine: rescored %d offers in %s", len(offers), sorted(set(countries)))
@@ -87,6 +89,10 @@ async def score_single(session: AsyncSession, offer: Offer, now: datetime | None
     """Score one offer against its current market without storing anything."""
     now = now or datetime.now(UTC)
     market = await load_market(session, [offer.country])
-    snaps = [snapshot_from_offer(o) for o in market if o.id != offer.id]
+    snaps = [
+        snapshot_from_offer(o)
+        for o in market
+        if o.id != offer.id and is_market_sane(o, now=now)
+    ]
     target = snapshot_from_offer(offer)
-    return MarketIndex([*snaps, target]).score(target, now=now)
+    return MarketIndex(snaps).score(target, now=now)

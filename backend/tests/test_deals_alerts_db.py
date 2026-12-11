@@ -218,3 +218,14 @@ async def test_ignored_watched_offer_stays_silent(ctx):
     out = Outbox()
     await evaluate_deal_alerts(session, [watched], sender=out)
     assert out.messages == []
+
+
+async def test_implausible_prices_do_not_set_the_market(ctx):
+    session, country = ctx
+    target = _offer(country, 3000, hotel="Zwykly Hotel")
+    broken = [_offer(country, 100000, hotel=f"Zepsuty {i}") for i in range(6)]
+    session.add_all([target, *broken])
+    await session.flush()
+    await rescore_countries(session, [country])
+    assert target.deal_score is None  # no sane comparables, no fake 97% bargain
+    assert target.deal_details["comparables"] == 0
