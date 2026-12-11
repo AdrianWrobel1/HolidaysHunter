@@ -186,3 +186,19 @@ async def test_undelivered_alert_is_retried_next_import(ctx):
     out = Outbox()
     events = await evaluate_deal_alerts(session, [deal, twin], sender=out)
     assert len(events) == 1 and "Okazja Resort" in out.messages[0]
+
+
+async def test_variant_compared_with_cheapest_announced_price(ctx):
+    session, country = ctx
+    market, deal, twin = await _seed(session, country)  # deal 2700 (KTW), twin 2750 (WAW)
+    session.add(TravelProfile(name="Warianty", countries=[country], is_active=True))
+    await session.flush()
+    await rescore_countries(session, [country])
+    out = Outbox()
+    await evaluate_deal_alerts(session, [deal], sender=out)  # announced at 2700
+    twin.price_per_person, twin.price_total = Decimal(2500), Decimal(5000)
+    await evaluate_deal_alerts(session, [twin], sender=out)  # announced at 2500
+    assert len(out.messages) == 2
+    deal.price_per_person, deal.price_total = Decimal(2600), Decimal(5200)
+    await evaluate_deal_alerts(session, [deal], sender=out)  # dearer than 2500: silence
+    assert len(out.messages) == 2

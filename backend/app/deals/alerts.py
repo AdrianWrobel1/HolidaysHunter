@@ -235,8 +235,9 @@ async def _search_alerts(
         candidates: list[PendingAlert] = []
         for k, o in best.items():
             current = Decimal(o.price_per_person)
-            prev = state_by_offer.get(o.id)
-            prev_price = prev.last_price_per_person if prev else announced.get(k)
+            # cheapest price already announced for this hotel/date, whichever
+            # airport/agency variant it was announced for
+            prev_price = announced.get(k)
             if prev_price is None:
                 if o.deal_score < min_score:
                     continue
