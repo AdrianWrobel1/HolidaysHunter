@@ -7,6 +7,7 @@ and Telegram Inline Keyboard Callback Queries via long-polling.
 
 import asyncio
 from datetime import datetime, timezone
+from decimal import Decimal
 import logging
 import os
 import sys

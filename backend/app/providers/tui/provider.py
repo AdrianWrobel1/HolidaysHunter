@@ -163,6 +163,11 @@ def discover_best_offer_collection(next_data: dict[str, Any]) -> list[dict[str, 
     return best[3]
 
 
+def parse_tui_html(html: str) -> list[dict[str, Any]]:
+    """Extract raw TUI offers from a search-results page (no network)."""
+    return discover_best_offer_collection(decode_next_data_payload(html))
+
+
 class TuiProvider(BaseProvider):
     """Imports offers from TUI by fetching search page state and extracting __NEXT_DATA__."""
 
@@ -206,8 +211,7 @@ class TuiProvider(BaseProvider):
             if resp.status_code != 200:
                 httpx_failure_reason = f"HTTP GET returned status code {resp.status_code}"
             else:
-                next_data = decode_next_data_payload(resp.text)
-                offers = discover_best_offer_collection(next_data)
+                offers = parse_tui_html(resp.text)
                 logger.info("TUI: successfully extracted %d offer objects via httpx.", len(offers))
                 return offers
 
@@ -242,8 +246,7 @@ class TuiProvider(BaseProvider):
                 html = await page.content()
                 await browser.close()
 
-            next_data = decode_next_data_payload(html)
-            offers = discover_best_offer_collection(next_data)
+            offers = parse_tui_html(html)
             logger.info("TUI: successfully extracted %d offer objects via Playwright fallback.", len(offers))
             return offers
         except Exception as exc:

@@ -1,313 +1,182 @@
+"""ITAKA offer -> NormalizedOffer.
+
+Input is one element of the offer list from the search page's ``__NEXT_DATA__`` React Query
+state (see ``parse_itaka_html``). Checked against the rendered cards:
+
+- ``price`` and ``participants[].price`` are in grosze (599800 -> 5 998 zł total, card shows
+  "2 999 zł /os." = ``participants[0].price``).
+- ``duration.days`` counts days ("6.08 - 13.08.2026 (8 dni)"); nights are hotel ``endDate`` minus
+  ``beginDate``.
+- the hotel segment's ``meal.title`` is the board ("All inclusive ultra 24h", "2 posiłki",
+  "Śniadania").
+- ``content.hotelRating`` is the star category x10 (45 -> 4.5*); customer rating is
+  ``content.reviews.customersRating`` on ITAKA's 6-point scale.
+- the page links offers as ``/wczasy/<country>/<province>/<hotel-slug>,<supplierObjectId>/?id=``
+  (round trips: ``/wycieczki/...``) with the offer id URL-encoded twice.
+"""
+
 import logging
-import re
-from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation
+from datetime import date
+from decimal import Decimal
 from typing import Any
+from urllib.parse import quote
 
 from app.core.countries import normalize_country_name
-from app.models.enums import MealType, Provider, TransportType
+from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
+from app.providers.common import money, rating_to_10, resolve_meal_type, slugify, stars_or_none
 from app.providers.schemas import NormalizedOffer, build_direct_offer_url
 
 logger = logging.getLogger(__name__)
 
-MEAL_TYPE_MAP: dict[str, MealType] = {
-    "all_inclusive": MealType.ALL_INCLUSIVE,
-    "all inclusive": MealType.ALL_INCLUSIVE,
-    "all-inclusive": MealType.ALL_INCLUSIVE,
-    "ai": MealType.ALL_INCLUSIVE,
-    "full_board": MealType.FULL_BOARD,
-    "full board": MealType.FULL_BOARD,
-    "fb": MealType.FULL_BOARD,
-    "half_board": MealType.HALF_BOARD,
-    "half board": MealType.HALF_BOARD,
-    "hb": MealType.HALF_BOARD,
-    "bed_and_breakfast": MealType.BED_AND_BREAKFAST,
-    "bed and breakfast": MealType.BED_AND_BREAKFAST,
-    "bb": MealType.BED_AND_BREAKFAST,
-    "self_catering": MealType.SELF_CATERING,
-    "self catering": MealType.SELF_CATERING,
-    "sc": MealType.SELF_CATERING,
-    "ov": MealType.SELF_CATERING,
-    "own": MealType.SELF_CATERING,
-    "bez wyżywienia": MealType.SELF_CATERING,
-    "śniadania": MealType.BED_AND_BREAKFAST,
-    "śniadania i obiadokolacje": MealType.HALF_BOARD,
-    "pełne wyżywienie": MealType.FULL_BOARD,
-}
+ITAKA_RATING_SCALE = 6.0
+_GROSZE = Decimal(100)
 
-
-def _parse_decimal(value: Any) -> Decimal | None:
-    if value is None:
-        return None
-    try:
-        return Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return None
-
-
-def _parse_date(value: Any) -> date | None:
-    if value is None:
-        return None
-    if isinstance(value, date):
-        return value
-    try:
-        return date.fromisoformat(str(value)[:10])
-    except (ValueError, TypeError):
-        return None
-
-
-def _resolve_meal_type(raw: str | None) -> MealType:
-    if not raw:
-        return MealType.SELF_CATERING
-    cleaned = raw.lower().strip()
-    try:
-        return MealType(cleaned)
-    except ValueError:
-        pass
-    return MEAL_TYPE_MAP.get(cleaned, MealType.SELF_CATERING)
-
-
-TRANSPORT_TYPE_MAP: dict[str, TransportType] = {
-    "samolot": TransportType.FLIGHT,
+_TRANSPORT = {
     "flight": TransportType.FLIGHT,
-    "autokar": TransportType.BUS,
     "bus": TransportType.BUS,
-    "dojazd własny": TransportType.SELF_TRANSPORT,
-    "dojazd wlasny": TransportType.SELF_TRANSPORT,
-    "własny": TransportType.SELF_TRANSPORT,
-    "wlasny": TransportType.SELF_TRANSPORT,
-    "own": TransportType.SELF_TRANSPORT,
-    "self_transport": TransportType.SELF_TRANSPORT,
-    "pociąg": TransportType.TRAIN,
+    "coach": TransportType.BUS,
     "train": TransportType.TRAIN,
-    "rejs": TransportType.CRUISE,
     "cruise": TransportType.CRUISE,
 }
 
 
-def _slugify(text: str) -> str:
-    text = text.lower()
-    text = re.sub(r'[^a-z0-9\s-]', '', text)
-    text = re.sub(r'[\s]+', '-', text).strip('-')
-    return text
+def _iso_date(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(value)[:10]) if value else None
+    except ValueError:
+        return None
 
 
-def _resolve_transport_type(raw: str | None) -> TransportType:
-    if not raw:
-        return TransportType.FLIGHT
-    cleaned = raw.lower().strip()
-    return TRANSPORT_TYPE_MAP.get(cleaned, TransportType.FLIGHT)
+def _grosze_to_pln(value: Any) -> Decimal | None:
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        return None
+    return money(Decimal(str(value)) / _GROSZE)
+
+
+def build_itaka_offer_path(offer: dict[str, Any], content: dict[str, Any]) -> str | None:
+    """Offer path in the same shape the ITAKA search page renders for its own links."""
+    groups = offer.get("participantGroups") or [{}]
+    offer_id = offer.get("id") or (groups[0] if isinstance(groups[0], dict) else {}).get("rateId")
+    supplier_code = offer.get("supplierObjectId")
+    hotel_title = content.get("title")
+    geo = [g for g in content.get("geographicalIdentifiers") or [] if isinstance(g, dict)]
+    country = next((g.get("id") for g in geo if g.get("type") == "country"), None)
+    if not (offer_id and supplier_code and hotel_title and country):
+        return None
+    province = next((g.get("id") for g in geo if g.get("type") in ("province", "region")), None)
+    parts = [country, province] if province else [country]
+    encoded_id = quote(quote(str(offer_id), safe=""), safe="")
+    section = "wycieczki" if offer.get("rateType") == "roundTrip" else "wczasy"
+    return f"/{section}/{'/'.join(parts)}/{slugify(hotel_title)},{supplier_code}/?id={encoded_id}"
 
 
 class ItakaNormalizer(BaseNormalizer):
-    """Maps ITAKA raw __NEXT_DATA__ JSON offer to NormalizedOffer schema."""
+    """Maps an ITAKA search-result offer to NormalizedOffer."""
 
     def normalize(self, raw_offer: dict[str, Any]) -> NormalizedOffer | None:
-        participant_groups = raw_offer.get("participantGroups", [])
-        pg0 = participant_groups[0] if participant_groups and isinstance(participant_groups[0], dict) else {}
-
-        offer_id = (
-            raw_offer.get("id")
-            or raw_offer.get("offerId")
-            or raw_offer.get("supplierObjectId")
-            or pg0.get("rateId")
-        )
-        supplier_obj_id = raw_offer.get("supplierObjectId", "")
+        # Two shapes seen on itaka.pl: rate fields on the offer itself (search page, Aug 2026)
+        # or inside participantGroups[0] (older listing page, kept in tests/fixtures).
+        groups = raw_offer.get("participantGroups") or []
+        group = groups[0] if groups and isinstance(groups[0], dict) else {}
+        offer_id = raw_offer.get("id") or group.get("rateId")
         if not offer_id:
-            logger.warning("ITAKA [normalizer]: skipping offer without ID")
-            return None
+            return self.reject(raw_offer.get("supplierObjectId"), "missing offer id")
+        label = raw_offer.get("supplierObjectId") or str(offer_id)[:24]
 
-        raw_price = (
-            raw_offer.get("price")
-            or raw_offer.get("priceTotal")
-            or pg0.get("price")
-        )
-        if raw_price is None:
-            logger.warning("ITAKA [normalizer]: skipping offer %s — missing price", offer_id)
-            return None
+        if (raw_offer.get("currency") or "PLN") != "PLN":
+            return self.reject(label, f"unsupported currency {raw_offer.get('currency')}")
+        price_total = _grosze_to_pln(raw_offer.get("price") or group.get("price"))
+        if price_total is None:
+            return self.reject(label, "missing price")
 
-        parsed_price = _parse_decimal(raw_price)
-        if parsed_price is None or parsed_price <= 0:
-            logger.warning("ITAKA [normalizer]: skipping offer %s — invalid price", offer_id)
-            return None
-
-        # React Query state uses grosze (e.g. 599800 grosze -> 5998.00 PLN)
-        is_grosze = False
-        if parsed_price >= Decimal("100000"):
-            is_grosze = True
-            price_total = (parsed_price / Decimal("100")).quantize(Decimal("0.01"))
-        else:
-            price_total = parsed_price.quantize(Decimal("0.01"))
-
-        participants = raw_offer.get("participants") or pg0.get("participants", [])
-        adults = (
-            raw_offer.get("adults")
-            or len([p for p in participants if isinstance(p, dict) and p.get("type") == "adult"])
-            or 2
-        )
-        children = (
-            raw_offer.get("children")
-            or len([p for p in participants if isinstance(p, dict) and p.get("type") == "child"])
-            or 0
+        participants = [
+            p
+            for p in raw_offer.get("participants") or group.get("participants") or []
+            if isinstance(p, dict)
+        ]
+        adults = sum(1 for p in participants if p.get("type") == "adult")
+        children = sum(1 for p in participants if p.get("type") in ("child", "infant"))
+        if adults <= 0:
+            return self.reject(label, "unknown number of travellers")
+        first_adult = next(p for p in participants if p.get("type") == "adult")
+        price_per_person = _grosze_to_pln(first_adult.get("price")) or money(
+            price_total / (adults + children)
         )
 
-        raw_ppp = raw_offer.get("pricePerPerson")
-        price_per_person: Decimal | None = None
-        if raw_ppp is not None:
-            parsed_ppp = _parse_decimal(raw_ppp)
-            if parsed_ppp:
-                if is_grosze or parsed_ppp >= Decimal("100000"):
-                    price_per_person = (parsed_ppp / Decimal("100")).quantize(Decimal("0.01"))
-                else:
-                    price_per_person = parsed_ppp.quantize(Decimal("0.01"))
-        elif participants and isinstance(participants[0], dict) and participants[0].get("price"):
-            p_val = _parse_decimal(participants[0].get("price"))
-            if p_val:
-                if is_grosze or p_val >= Decimal("100000"):
-                    price_per_person = (p_val / Decimal("100")).quantize(Decimal("0.01"))
-                else:
-                    price_per_person = p_val.quantize(Decimal("0.01"))
-        elif (adults + children) > 0:
-            price_per_person = (price_total / Decimal(adults + children)).quantize(Decimal("0.01"))
-
-        if price_per_person is None:
-            logger.warning("ITAKA: skipping offer %s — cannot determine per-person price", offer_id)
-            return None
-
-        segments = raw_offer.get("segments", [])
-        flight_seg = next((s for s in segments if isinstance(s, dict) and s.get("type") == "flight"), {})
-        hotel_seg = next((s for s in segments if isinstance(s, dict) and s.get("type") == "hotel"), {})
-        trip_seg = next((s for s in segments if isinstance(s, dict) and s.get("type") in ("trip", "circuit", "tour")), {})
-        main_content_seg = hotel_seg or trip_seg or (segments[0] if segments and isinstance(segments[0], dict) else {})
-
-        departure_date = _parse_date(
-            hotel_seg.get("beginDate")
-            or trip_seg.get("beginDate")
-            or flight_seg.get("beginDate")
-            or flight_seg.get("beginDateTime")
-            or raw_offer.get("departureDate")
-            or raw_offer.get("dateFrom")
+        segments = [s for s in raw_offer.get("segments") or [] if isinstance(s, dict)]
+        stay = next((s for s in segments if s.get("type") == "hotel"), None) or next(
+            (s for s in segments if s.get("type") in ("trip", "circuit", "tour")), None
         )
-        return_date = _parse_date(
-            hotel_seg.get("endDate")
-            or trip_seg.get("endDate")
-            or flight_seg.get("endDate")
-            or flight_seg.get("endDateTime")
-            or raw_offer.get("returnDate")
-            or raw_offer.get("dateTo")
+        if stay is None:
+            return self.reject(label, "no hotel/trip segment")
+        departure_date = _iso_date(stay.get("beginDate"))
+        return_date = _iso_date(stay.get("endDate"))
+        if departure_date is None or return_date is None or return_date <= departure_date:
+            return self.reject(label, "missing stay dates")
+        nights = (return_date - departure_date).days
+
+        outbound = next((s for s in segments if s.get("type") in _TRANSPORT), None)
+        departure_city = ((outbound or {}).get("departure") or {}).get("title")
+        if not departure_city:
+            return self.reject(label, "no transport in offer (hotel only, not a package)")
+        transport = _TRANSPORT[outbound["type"]]
+
+        content = stay.get("content") if isinstance(stay.get("content"), dict) else {}
+        hotel_name = content.get("title")
+        if not hotel_name:
+            return self.reject(label, "missing hotel name")
+
+        geo = [g for g in content.get("geographicalIdentifiers") or [] if isinstance(g, dict)]
+        raw_country = next((g.get("title") for g in geo if g.get("type") == "country"), None)
+        if not raw_country:
+            return self.reject(label, "missing country")
+        country = normalize_country_name(raw_country)
+        region = next((g.get("title") for g in geo if g.get("type") in ("province", "region")), None)
+        if region and region.lower() == country.lower():
+            region = None
+        if region is None and raw_country.lower() != country.lower():
+            region = raw_country  # e.g. "Madera" -> country Portugalia, region Madera
+
+        stay_groups = stay.get("participantGroups") or [{}]
+        meal = stay.get("meal") or (stay_groups[0] if isinstance(stay_groups[0], dict) else {}).get("meal")
+        meal_type = resolve_meal_type((meal or {}).get("title"))
+
+        offer_url = build_direct_offer_url(
+            Provider.ITAKA, label, build_itaka_offer_path(raw_offer, content)
         )
+        if not offer_url:
+            return self.reject(label, "cannot build offer link")
 
-        dur_val = raw_offer.get("duration") or raw_offer.get("nights")
-        if isinstance(dur_val, int):
-            duration = dur_val
-        elif isinstance(dur_val, dict):
-            duration = dur_val.get("days", 7)
-        else:
-            duration = 7
+        stars_raw = content.get("hotelRating")
+        hotel_stars = stars_or_none(stars_raw / 10) if isinstance(stars_raw, int | float) else None
+        reviews = content.get("reviews") if isinstance(content.get("reviews"), dict) else {}
+        hotel_rating = rating_to_10(reviews.get("customersRating"), ITAKA_RATING_SCALE)
 
-        if departure_date is None:
-            logger.warning("ITAKA: skipping offer %s — missing departure date", offer_id)
-            return None
-
-        if return_date is None:
-            return_date = departure_date + timedelta(days=duration)
-
-        content = main_content_seg.get("content", {}) if isinstance(main_content_seg, dict) else {}
-        hotel_obj = raw_offer.get("hotel") if isinstance(raw_offer.get("hotel"), dict) else {}
-        hotel_name = content.get("title") or raw_offer.get("hotelName") or hotel_obj.get("name") or raw_offer.get("title", "Unknown Hotel")
-
-        hotel_rating_raw = content.get("hotelRating") or raw_offer.get("hotelRating") or hotel_obj.get("rating")
-        hotel_rating: float | None = float(hotel_rating_raw) if hotel_rating_raw is not None else None
-
-        hotel_stars_raw = raw_offer.get("hotelStars") or hotel_obj.get("stars")
-        hotel_stars: float | None = float(hotel_stars_raw) if hotel_stars_raw is not None else None
-        if hotel_stars is None and hotel_rating_raw is not None:
-            try:
-                val = float(hotel_rating_raw)
-                hotel_stars = val / 10.0 if val > 10 else val
-            except (ValueError, TypeError):
-                pass
-
-        geo_ids = content.get("geographicalIdentifiers", []) if isinstance(content, dict) else []
-        cntry_item = next((item for item in geo_ids if isinstance(item, dict) and item.get("type") == "country"), {})
-        rgn_item = next((item for item in geo_ids if isinstance(item, dict) and item.get("type") in ("province", "region")), {})
-
-        raw_country_from_geo = cntry_item.get("title") if cntry_item else None
-        raw_country_from_offer = raw_offer.get("country")
-        raw_country = raw_country_from_geo or raw_country_from_offer
-
-        canonical_country = normalize_country_name(raw_country) if raw_country else "Inne"
-
-        if raw_country and canonical_country.lower() != (raw_country or "").lower():
-            logger.debug(
-                "ITAKA [normalizer]: offer %s — raw_country=%r normalized to canonical=%r",
-                offer_id, raw_country, canonical_country,
-            )
-
-        raw_region = rgn_item.get("title") if rgn_item else None
-        if not raw_region:
-            raw_region = raw_offer.get("region")
-        if not raw_region and isinstance(flight_seg, dict):
-            dest_title = flight_seg.get("destination", {}).get("title")
-            if dest_title and dest_title.lower() != canonical_country.lower():
-                raw_region = dest_title
-                logger.debug(
-                    "ITAKA [normalizer]: offer %s — using flight destination %r as region",
-                    offer_id, dest_title,
-                )
-
-        region_title = raw_region if raw_region and raw_region.lower() != canonical_country.lower() else None
-
-        logger.debug(
-            "ITAKA [normalizer]: offer %s — country=%r region=%r (geo_ids=%d entries)",
-            offer_id, canonical_country, region_title, len(geo_ids),
-        )
-
-        departure_city = (flight_seg.get("departure", {}).get("title") if isinstance(flight_seg, dict) else None) or raw_offer.get("departureCity") or raw_offer.get("departureFrom") or "Warszawa"
-
-        hotel_pgs = main_content_seg.get("participantGroups", []) if isinstance(main_content_seg, dict) else []
-        hotel_pg0_meal = hotel_pgs[0].get("meal", {}).get("title") if hotel_pgs and isinstance(hotel_pgs[0], dict) else None
-
-        meal_title = (
-            hotel_pg0_meal
-            or (main_content_seg.get("meal", {}).get("title") if isinstance(main_content_seg, dict) else None)
-            or raw_offer.get("boardType")
-            or raw_offer.get("mealType")
-        )
-        transport_title = (flight_seg.get("type") if isinstance(flight_seg, dict) else None) or raw_offer.get("transportType") or raw_offer.get("transport")
-
-        hotel_slug = _slugify(hotel_name)
-        raw_url = raw_offer.get("url") or raw_offer.get("offerUrl") or raw_offer.get("webUrl")
-        relative_url = raw_url or (f"/wczasy/{canonical_country.lower()}/{hotel_slug},{supplier_obj_id}/?id={offer_id}" if supplier_obj_id else None)
-
-        from app.providers.schemas import build_direct_offer_url
-        offer_url = build_direct_offer_url(Provider.ITAKA, str(offer_id), relative_url)
-
-        photos = content.get("photos", {}).get("gallery", []) if isinstance(content, dict) and isinstance(content.get("photos"), dict) else []
-        image_url = raw_offer.get("imageUrl") or (photos[0] if photos else None)
+        photos = content.get("photos") if isinstance(content.get("photos"), dict) else {}
+        gallery = photos.get("gallery") or []
 
         return NormalizedOffer(
             external_id=str(offer_id),
             provider=Provider.ITAKA,
             title=hotel_name,
-            country=canonical_country,
-            region=region_title,
-            city=raw_offer.get("city"),
+            country=country,
+            region=region,
+            city=None,
             hotel_name=hotel_name,
             hotel_stars=hotel_stars,
             hotel_rating=hotel_rating,
             departure_date=departure_date,
             return_date=return_date,
-            duration_nights=duration,
+            duration_nights=nights,
             departure_city=departure_city,
             adults=adults,
             children=children,
-            meal_type=_resolve_meal_type(meal_title),
-            transport_type=_resolve_transport_type(transport_title),
+            meal_type=meal_type,
+            transport_type=transport,
             price_total=price_total,
             price_per_person=price_per_person,
             currency="PLN",
             offer_url=offer_url,
-            image_url=image_url,
+            image_url=gallery[0] if gallery else None,
         )
