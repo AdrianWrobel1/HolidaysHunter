@@ -18,6 +18,7 @@ def configured_bot(monkeypatch):
     monkeypatch.setattr(telegram_bot_listener, "_bot_token", "123:ABC")
     monkeypatch.setattr(telegram_bot_listener, "_allowed_chat_id", "42")
     monkeypatch.setattr(settings, "telegram_webhook_secret", "")
+    monkeypatch.setattr(settings, "telegram_mode", "webhook")
     handler = AsyncMock()
     monkeypatch.setattr(telegram_bot_listener, "_handle_update", handler)
     telegram_bot_listener._recent_update_ids.clear()
@@ -118,3 +119,12 @@ async def test_start_off_mode_does_nothing(monkeypatch):
     bot._bot_token = "123:ABC"
     await bot.start()
     assert bot._client is None and bot._task is None
+
+
+def test_webhook_rejected_when_mode_is_not_webhook(client, configured_bot, monkeypatch):
+    for mode in ("off", "polling"):
+        monkeypatch.setattr(settings, "telegram_mode", mode)
+        headers = {"X-Telegram-Bot-Api-Secret-Token": telegram_bot_listener.webhook_secret()}
+        r = client.post("/api/telegram/webhook", json={"update_id": 1}, headers=headers)
+        assert r.status_code == 404
+    configured_bot.assert_not_called()
