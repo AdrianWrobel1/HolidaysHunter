@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 
+from app.core.config import settings
 from app.notifications.telegram_bot import telegram_bot_listener
 
 router = APIRouter(prefix="/api/telegram", tags=["telegram"])
@@ -21,7 +22,9 @@ async def telegram_webhook(
     background_tasks: BackgroundTasks,
     x_telegram_bot_api_secret_token: str | None = Header(default=None),
 ) -> dict[str, bool]:
-    if not telegram_bot_listener.is_configured:
+    # Commands are accepted only in webhook mode. A webhook left registered after
+    # switching to "off" (or "polling") must not keep executing commands.
+    if not telegram_bot_listener.is_configured or settings.resolved_telegram_mode != "webhook":
         raise HTTPException(status_code=404, detail="Not found")
     if not telegram_bot_listener.is_valid_webhook_secret(x_telegram_bot_api_secret_token):
         raise HTTPException(status_code=401, detail="Invalid secret")
