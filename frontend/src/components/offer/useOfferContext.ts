@@ -29,7 +29,8 @@ export function similarQuery(o: OfferDetailResponse): { params: OfferQueryParams
       date_from: from,
       date_to: to,
       page_size: 100,
-      sort_by: 'price_per_person',
+      // Sortowanie po dacie, nie po cenie: jeśli trzeba uciąć wyniki, próbka nie jest zaniżona.
+      sort_by: 'departure_date',
       sort_order: 'asc',
     },
     label: [
@@ -44,11 +45,23 @@ export function similarQuery(o: OfferDetailResponse): { params: OfferQueryParams
   };
 }
 
+const MAX_PAGES = 5;
+
+/** Pobiera wszystkie strony wyników (maks. 500 ofert), żeby mediana liczyła się z pełnego zbioru. */
+async function fetchAllPages(params: OfferQueryParams) {
+  const first = await fetchOffers({ ...params, page: 1 });
+  const pages = Math.min(first.total_pages, MAX_PAGES);
+  const rest = await Promise.all(
+    Array.from({ length: pages - 1 }, (_, i) => fetchOffers({ ...params, page: i + 2 })),
+  );
+  return { ...first, offers: [first, ...rest].flatMap((r) => r.offers) };
+}
+
 export function useSimilarOffers(offer: OfferDetailResponse | undefined) {
   const q = offer ? similarQuery(offer) : null;
   const res = useQuery({
     queryKey: ['similar', q?.params],
-    queryFn: () => fetchOffers(q!.params),
+    queryFn: () => fetchAllPages(q!.params),
     enabled: !!q,
   });
   const others = res.data?.offers.filter((o) => o.id !== offer?.id) ?? [];

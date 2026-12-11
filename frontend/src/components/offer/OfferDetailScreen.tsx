@@ -153,8 +153,9 @@ export function OfferDetailScreen({ id }: { id: string }) {
         {similar.others.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="text-[15px] font-semibold">Podobne oferty</h2>
-            {similar.others
+            {[...similar.others]
               .filter((o) => o.hotel_name !== offer.hotel_name)
+              .sort((a, b) => Number(a.price_per_person) - Number(b.price_per_person))
               .slice(0, 3)
               .map((o) => (
                 <Link key={o.id} href={`/oferta/${o.id}`} className="tabular flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-sm">
