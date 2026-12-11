@@ -4,7 +4,7 @@ Everything here is deterministic and uses only data we actually imported:
 
 1. Market: the median price per person per night (PPN) of comparable offers.
    Comparable = same country (and region when it has enough offers), same
-   board, same travellers, hotel standard within half a star, stay length
+   transport, same board, same travellers, hotel standard within half a star, stay length
    within a few nights, departure within a few weeks. The offer itself and
    other departures of the same hotel on the same day are excluded so one
    hotel cannot set its own benchmark.
@@ -64,6 +64,7 @@ class OfferSnapshot:
     departure_date: date
     price_per_person: float
     history: list[PricePoint] = field(default_factory=list)
+    transport_type: str = "flight"
 
     @property
     def ppn(self) -> float:
@@ -179,7 +180,8 @@ class MarketIndex:
 
     @staticmethod
     def _group_key(o: OfferSnapshot) -> tuple:
-        return (o.country, o.meal_type, o.adults, o.children)
+        # flight packages and self-transport/bus trips are different markets
+        return (o.country, o.transport_type, o.meal_type, o.adults, o.children)
 
     def comparables(self, target: OfferSnapshot) -> tuple[list[OfferSnapshot], str | None]:
         key = self._group_key(target)

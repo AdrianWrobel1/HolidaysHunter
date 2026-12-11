@@ -40,6 +40,7 @@ def snapshot_from_offer(offer: Offer) -> OfferSnapshot:
         departure_date=offer.departure_date,
         price_per_person=float(offer.price_per_person),
         history=history,
+        transport_type=offer.transport_type or "unknown",
     )
 
 

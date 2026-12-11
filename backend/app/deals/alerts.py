@@ -70,6 +70,8 @@ class PendingAlert:
     lines: list[str] = field(default_factory=list)
     profile: TravelProfile | None = None
     previous_price: Decimal | None = None
+    # advances the "already told the user" state; called only after delivery
+    mark_sent: Callable[[], None] | None = None
 
 
 def _pln(value) -> str:
@@ -117,6 +119,37 @@ async def _ignored_offer_ids(session: AsyncSession, offer_ids: Sequence) -> set:
     return {r for (r,) in rows}
 
 
+def _watch_marker(row: OfferWatchlist, price: Decimal, score: int | None) -> Callable[[], None]:
+    def mark() -> None:
+        row.last_notified_price = price
+        row.last_notified_deal_score = score
+
+    return mark
+
+
+def _search_marker(
+    session: AsyncSession, profile: TravelProfile, offer: Offer, state: dict, now: datetime
+) -> Callable[[], None]:
+    def mark() -> None:
+        s = state.get(offer.id)
+        if s is None:
+            s = SavedSearchNotification(
+                profile_id=profile.id,
+                offer_id=offer.id,
+                last_price_per_person=Decimal(offer.price_per_person),
+                last_deal_score=offer.deal_score,
+                notified_at=now,
+            )
+            session.add(s)
+            state[offer.id] = s
+        else:
+            s.last_price_per_person = Decimal(offer.price_per_person)
+            s.last_deal_score = offer.deal_score
+            s.notified_at = now
+
+    return mark
+
+
 async def _watch_alerts(session: AsyncSession, offers: dict, now: datetime) -> list[PendingAlert]:
     rows = (
         await session.execute(select(OfferWatchlist).where(OfferWatchlist.offer_id.in_(list(offers))))
@@ -146,16 +179,15 @@ async def _watch_alerts(session: AsyncSession, offers: dict, now: datetime) -> l
                 headline=f"📉 Obserwowana oferta potaniała o {drop_pct:.0f}%",
                 lines=[f"Było {_pln(baseline)}/os., teraz {_pln(current)}/os.", *_deal_lines(offer)],
                 previous_price=baseline,
+                mark_sent=_watch_marker(row, current, offer.deal_score),
             )
         )
-        row.last_notified_price = current
-        row.last_notified_deal_score = offer.deal_score
     return out
 
 
 async def _search_alerts(
     session: AsyncSession, offers: dict, now: datetime
-) -> tuple[list[PendingAlert], list[str]]:
+) -> tuple[list[PendingAlert], list[tuple[str, list[Callable[[], None]]]]]:
     profiles = (
         await session.execute(select(TravelProfile).where(TravelProfile.is_active.is_(True)))
     ).scalars().all()
@@ -163,7 +195,7 @@ async def _search_alerts(
         return [], []
     ignored = await _ignored_offer_ids(session, list(offers))
     alerts: list[PendingAlert] = []
-    summaries: list[str] = []
+    summaries: list[tuple[str, list[Callable[[], None]]]] = []
 
     for profile in profiles:
         min_score = POLICY_MIN_SCORE.get(profile.notification_policy or "HIGH_AND_MUST_SEE", 62)
@@ -236,31 +268,19 @@ async def _search_alerts(
                     )
                 )
 
+        for a in candidates:
+            a.mark_sent = _search_marker(session, profile, a.offer, state_by_offer, now)
         candidates.sort(key=lambda a: (-(a.offer.deal_score or 0), float(a.offer.price_per_person)))
         alerts += candidates[:MAX_PER_PROFILE]
-        rest = len(candidates) - MAX_PER_PROFILE
-        if rest > 0:
+        rest = candidates[MAX_PER_PROFILE:]
+        if rest:
             summaries.append(
-                f"🔎 <b>{html.escape(profile.name)}</b>: jeszcze {rest} pasujących okazji, "
-                "zobacz je w aplikacji."
-            )
-        # remember everything we considered announced (sent or summarised)
-        for a in candidates:
-            s = state_by_offer.get(a.offer.id)
-            if s is None:
-                s = SavedSearchNotification(
-                    profile_id=profile.id,
-                    offer_id=a.offer.id,
-                    last_price_per_person=Decimal(a.offer.price_per_person),
-                    last_deal_score=a.offer.deal_score,
-                    notified_at=now,
+                (
+                    f"🔎 <b>{html.escape(profile.name)}</b>: jeszcze {len(rest)} pasujących "
+                    "okazji, zobacz je w aplikacji.",
+                    [a.mark_sent for a in rest],
                 )
-                session.add(s)
-                state_by_offer[a.offer.id] = s
-            else:
-                s.last_price_per_person = Decimal(a.offer.price_per_person)
-                s.last_deal_score = a.offer.deal_score
-                s.notified_at = now
+            )
     return alerts, summaries
 
 
@@ -309,12 +329,38 @@ async def evaluate_deal_alerts(
     pending = await _watch_alerts(session, by_id, now)
     search_alerts, summaries = await _search_alerts(session, by_id, now)
     # a watched-offer alert already covers that offer
-    watched_ids = {a.offer.id for a in pending}
-    pending += [a for a in search_alerts if a.offer.id not in watched_ids]
+    watched = {a.offer.id: a for a in pending}
+    for a in search_alerts:
+        w = watched.get(a.offer.id)
+        if w is None:
+            pending.append(a)
+            continue
+        # one message for the offer; delivering it also counts for the search
+        first, second = w.mark_sent, a.mark_sent
 
+        def both(first=first, second=second) -> None:
+            for mark in (first, second):
+                if mark:
+                    mark()
+
+        w.mark_sent = both
+
+    # State advances and an AlertEvent is stored only for messages that were
+    # actually delivered, so a Telegram outage (or Telegram switched off)
+    # delays an alert to the next import instead of swallowing it.
+    send = sender or _default_sender
     events: list[AlertEvent] = []
     for a in pending:
         text = format_offer_message(a)
+        try:
+            delivered = await send(text, _keyboard(a.offer.id))
+        except Exception:
+            logger.exception("Sending alert for offer %s failed", a.offer.id)
+            delivered = False
+        if not delivered:
+            continue
+        if a.mark_sent:
+            a.mark_sent()
         event = AlertEvent(
             offer_id=a.offer.id,
             profile_id=a.profile.id if a.profile else None,
@@ -333,19 +379,16 @@ async def evaluate_deal_alerts(
         )
         session.add(event)
         events.append(event)
-
-    await session.flush()
-    send = sender or _default_sender
-    for a, event in zip(pending, events, strict=True):
+    for line, markers in summaries:
         try:
-            await send(event.metadata_json["telegram_text"], _keyboard(a.offer.id))
-        except Exception:
-            logger.exception("Sending alert for offer %s failed", a.offer.id)
-    for line in summaries:
-        try:
-            await send(line, None)
+            delivered = await send(line, None)
         except Exception:
             logger.exception("Sending alert summary failed")
+            delivered = False
+        if delivered:
+            for mark in markers:
+                mark()
+    await session.flush()
     if events:
-        logger.info("Deal alerts: %d sent, %d summaries", len(events), len(summaries))
+        logger.info("Deal alerts: %d delivered", len(events))
     return events

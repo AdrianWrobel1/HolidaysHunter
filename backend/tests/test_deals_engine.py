@@ -67,6 +67,16 @@ def test_not_comparable_offers_are_ignored():
     assert res.comparables == 0
 
 
+def test_flight_packages_and_self_transport_are_separate_markets():
+    target = snap("t", 2800.0)
+    drive = market(20, price=1500.0)
+    for o in drive:
+        o.transport_type = "self_transport"
+    res = MarketIndex([*drive, *market(), target]).score(target, now=NOW)
+    assert res.comparables == 20
+    assert res.discount_pct == 20.0
+
+
 def test_same_hotel_same_day_is_not_its_own_benchmark():
     target = snap("t", 3000.0, hotel="Aldemar")
     clones = [snap(f"c{i}", 6000.0, hotel="Aldemar") for i in range(10)]  # other airports

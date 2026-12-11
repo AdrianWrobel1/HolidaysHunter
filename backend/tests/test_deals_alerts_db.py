@@ -170,3 +170,19 @@ async def test_deals_api(ctx, monkeypatch):
         assert [i["offer"]["id"] for i in items] == [str(deal.id)]
         assert (await client.delete(f"/api/watchlist/{deal.id}")).status_code == 204
         assert (await client.get("/api/watchlist")).json() == []
+
+
+async def test_undelivered_alert_is_retried_next_import(ctx):
+    session, country = ctx
+    market, deal, twin = await _seed(session, country)
+    session.add(TravelProfile(name="Retry", countries=[country], is_active=True))
+    await session.flush()
+    await rescore_countries(session, [country])
+
+    async def telegram_down(text, markup):
+        return False
+
+    assert await evaluate_deal_alerts(session, [deal, twin], sender=telegram_down) == []
+    out = Outbox()
+    events = await evaluate_deal_alerts(session, [deal, twin], sender=out)
+    assert len(events) == 1 and "Okazja Resort" in out.messages[0]
