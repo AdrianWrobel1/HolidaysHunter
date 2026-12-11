@@ -29,6 +29,8 @@ COUNTRY_MAX_TEMP_C: dict[str, tuple[int, ...]] = {
     "Meksyk": (28, 29, 30, 31, 32, 32, 33, 33, 32, 31, 30, 28),  # Cancún
     "Zjednoczone Emiraty Arabskie": (24, 25, 29, 33, 38, 40, 41, 41, 39, 35, 30, 26),
     "Tanzania": (32, 32, 32, 30, 29, 29, 28, 28, 29, 30, 31, 32),  # Zanzibar
+    # Some providers (Itaka) store the Canaries as their own "country".
+    "Wyspy Kanaryjskie": (21, 21, 22, 23, 24, 26, 27, 28, 28, 26, 24, 22),
 }
 
 # Regions whose climate differs a lot from their country's reference resort.

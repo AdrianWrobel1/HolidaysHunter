@@ -286,8 +286,9 @@ async def select_offers(
     c = criteria
     if c.min_temp_c is not None and not c.countries:
         # Restrict the SQL query to destinations that can be warm enough at all.
+        # Without an upper date any future month is searchable, so check all of them.
         start = c.date_from or today
-        end = c.date_to or (start + timedelta(days=60))
+        end = c.date_to or (start + timedelta(days=365))
         months = months_between(start, end)
         warm = [
             country

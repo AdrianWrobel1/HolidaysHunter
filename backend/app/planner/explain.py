@@ -236,11 +236,11 @@ async def explain(
         logger.warning("Planner explanation via Gemini failed: %s", exc)
         return fallback
 
+    # Only numbers computed for the selected offers count as facts: the user's
+    # query and budget must not make a wrong amount look verified.
     allowed: set[float] = set()
-    _collect_numbers(context, allowed)
-    for d in (criteria.date_from, criteria.date_to):
-        if d:
-            allowed.add(float(d.year))
+    _collect_numbers(facts, allowed)
+    allowed.add(float(sel.candidates_count))
     for r in sel.ranked:
         allowed.update({float(r.offer.departure_date.year), float(r.offer.return_date.year)})
 

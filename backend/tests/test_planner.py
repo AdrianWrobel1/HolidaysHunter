@@ -136,6 +136,12 @@ async def seeded(db_session):
         _offer(hotel_name="Egipt Okazja", price_per_person=2150, provider="tui"),  # same hotel
         _offer(hotel_name="Egipt Drogi", price_per_person=3900),
         _offer(hotel_name="Kreta Tanio", country="Grecja", region="Kreta", price_per_person=1500),
+        # Itaka stores the Canaries as a country of their own.
+        _offer(hotel_name="Fuerte Hotel", country="Wyspy Kanaryjskie", region="Fuerteventura",
+               price_per_person=2900, departure_date=date(2031, 6, 12)),
+        # Greece in July is warm, far beyond 60 days from TODAY.
+        _offer(hotel_name="Kreta Lato", country="Grecja", region="Kreta", price_per_person=2800,
+               departure_date=date(2031, 7, 10)),
     ]
     db_session.add_all(offers)
     await db_session.flush()
@@ -163,6 +169,7 @@ async def test_plan_rules_only_picks_real_warm_offers(db_session, seeded, no_gem
     names = [o.hotel_name for o in resp.offers]
     assert resp.offers and all(o.id in seeded_ids for o in resp.offers)
     assert "Kreta Tanio" not in names  # too cold in March
+    assert "Kreta Lato" not in names  # July, outside "w marcu"
     assert "Egipt Drogi" not in names  # over budget
     assert names.count("Egipt Okazja") == 1  # one offer per hotel
     best = resp.offers[0]
@@ -172,6 +179,23 @@ async def test_plan_rules_only_picks_real_warm_offers(db_session, seeded, no_gem
     assert "2 100 zł" in best.why
     assert all(o.price_per_person <= 3000 for o in resp.offers)
     assert any("orientacyjna" in w for w in resp.warnings)
+
+
+async def test_warm_without_dates_searches_all_months(db_session, seeded, no_gemini):
+    resp = await service_mod.plan_trip(
+        db_session, PlannerRequest(query="tydzień, gorąco", limit=10), today=TODAY
+    )
+    names = [o.hotel_name for o in resp.offers]
+    assert "Kreta Lato" in names  # July in Greece ~30°C, even though it's 6 months away
+    assert "Kreta Tanio" not in names  # March in Greece ~18°C
+
+
+async def test_warm_includes_canaries_stored_as_country(db_session, seeded, no_gemini):
+    resp = await service_mod.plan_trip(
+        db_session, PlannerRequest(query="tydzień w czerwcu, ciepło"), today=TODAY
+    )
+    assert [o.hotel_name for o in resp.offers] == ["Fuerte Hotel"]
+    assert resp.offers[0].approx_max_temp_c == 26
 
 
 async def test_plan_relaxes_budget_and_flags_it(db_session, seeded, no_gemini):
@@ -203,9 +227,11 @@ async def test_plan_with_gemini_guards_against_invented_data(db_session, seeded,
             }
         return {  # explanation: O1 invents a price, O2 is grounded
             "summary": "Wybrałem hotele w Egipcie w marcu, najtańszy za 2100 zł.",
+            # O3 repeats the user's budget as if it were a price: must be rejected.
             "offers": [
                 {"ref": "O1", "why": "Super cena, tylko 1799 zł!", "watch_out": ""},
                 {"ref": "O2", "why": "Dobry stosunek ceny do oceny.", "watch_out": "Sprawdź plażę."},
+                {"ref": "O3", "why": "Cena tej oferty to 3000 zł.", "watch_out": ""},
                 {"ref": "O99", "why": "Hotel, którego nie ma.", "watch_out": ""},
             ],
         }
@@ -222,6 +248,7 @@ async def test_plan_with_gemini_guards_against_invented_data(db_session, seeded,
     assert "1799" not in resp.offers[0].why  # rejected, template used instead
     assert "2 100 zł" in resp.offers[0].why
     assert resp.offers[1].why == "Dobry stosunek ceny do oceny."
+    assert "3000" not in resp.offers[2].why
     assert {o.ref for o in resp.offers} == {f"O{i + 1}" for i in range(len(resp.offers))}
     assert "Kreta" not in calls[1]  # model only sees selected offers
 
