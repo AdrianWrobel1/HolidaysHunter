@@ -9,6 +9,8 @@ from app.api.admin import router as admin_router
 from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.enrichment import router as enrichment_router
+from app.api.deals import router as deals_router
+from app.api.deals import watchlist_router
 from app.api.health import router as health_router
 from app.api.offers import router as offers_router
 from app.api.planner import router as planner_router
@@ -80,6 +82,8 @@ app.include_router(telegram_router)
 app.include_router(offers_router)
 app.include_router(planner_router)
 app.include_router(enrichment_router)
+app.include_router(deals_router)
+app.include_router(watchlist_router)
 app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)

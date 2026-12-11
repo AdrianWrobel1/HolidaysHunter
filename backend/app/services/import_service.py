@@ -8,12 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.enums import Provider, TransportType
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
-from app.notifications.service import dispatch_notifications
 from app.providers.registry import get_provider_entry
 from app.providers.schemas import NormalizedOffer
-from app.services.alert_service import evaluate_alerts
 from app.services.qa_service import run_qa_audit, store_raw_payload
-from app.services.scoring_service import recalculate_scores
+from app.deals.alerts import evaluate_deal_alerts
+from app.deals.service import rescore_countries
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +58,8 @@ async def run_import(
     seen_countries: set[str] = set()
     new_offers: list[Offer] = []
     updated_offers: list[Offer] = []
+    seen_offers: list[Offer] = []
+    reappeared_offers: list[Offer] = []
     skipped_count = 0
     skipped_transport_count = 0
     normalized_count = 0
@@ -104,6 +105,7 @@ async def run_import(
         if existing is None:
             offer = _create_offer(session, normalized)
             new_offers.append(offer)
+            seen_offers.append(offer)
             store_import_audit_record({
                 "external_id": normalized.external_id,
                 "hotel": normalized.hotel_name,
@@ -114,7 +116,10 @@ async def run_import(
                 "reason": "Pomyślnie utworzono nowy rekord w bazie danych",
             })
         else:
+            if not existing.is_available:
+                reappeared_offers.append(existing)
             price_changed = _update_offer(existing, normalized)
+            seen_offers.append(existing)
             if price_changed:
                 _record_price_change(session, existing)
                 updated_offers.append(existing)
@@ -145,27 +150,25 @@ async def run_import(
             provider.value, dict(normalizer.rejections.most_common()),
         )
 
-    reappeared_offers = await _mark_unavailable(
+    await session.flush()  # assigns ids to new offers
+    await _mark_unavailable(
         session, provider, seen_offer_ids, filter_params=filter_params,
-        seen_countries=seen_countries,
+        seen_countries=seen_countries, seen_row_ids={o.id for o in seen_offers},
     )
 
     await session.flush()
 
-    # --- Post-import pipeline: scoring, alerts, notifications ---
-    all_touched = new_offers + updated_offers + reappeared_offers
-    if all_touched:
-        await recalculate_scores(all_touched, session)
-        alert_events = await evaluate_alerts(
-            new_offers, updated_offers, reappeared_offers, session
-        )
-        await session.flush()
-
-        if alert_events:
-            try:
-                await dispatch_notifications(alert_events)
-            except Exception:
-                logger.exception("%s: notification dispatch failed", provider.value)
+    # --- Post-import pipeline: deal scores, then alerts on validated deals ---
+    if seen_offers:
+        try:
+            await rescore_countries(session, {o.country for o in seen_offers})
+            await session.flush()
+        except Exception:
+            logger.exception("[import_service] %s: deal scoring failed", provider.value)
+        try:
+            await evaluate_deal_alerts(session, seen_offers)
+        except Exception:
+            logger.exception("[import_service] %s: deal alerts failed", provider.value)
 
     # --- Run Offer QA Validation & Filter Audit ---
     try:
@@ -296,6 +299,7 @@ async def _mark_unavailable(
     seen_ids: set[str],
     filter_params: dict | None = None,
     seen_countries: set[str] | None = None,
+    seen_row_ids: set | None = None,
 ) -> list[Offer]:
     """Mark offers not present in this import as unavailable within the import scope.
 
@@ -303,14 +307,24 @@ async def _mark_unavailable(
     default listing), it is limited to the countries actually seen in this
     import, so importing one country never hides offers from other countries.
 
-    Also detects offers that reappeared (were unavailable but are now seen).
-    Returns list of reappeared offers.
+    With seen_row_ids (what run_import passes) a row stays available only if
+    that exact row (hotel + date + airport + travellers) was seen; other
+    dates of the same hotel are not "confirmed" just because the hotel
+    appeared. Reappeared rows are then detected by run_import itself.
+
+    Without seen_row_ids it falls back to matching by external_id and also
+    detects offers that reappeared. Returns list of reappeared offers.
     """
     reappeared: list[Offer] = []
 
     if not seen_ids:
         logger.warning("[%s] No offers seen in this import, skipping availability update.", provider.value)
         return reappeared
+
+    if seen_row_ids is not None:
+        return await _mark_unavailable_rows(
+            session, provider, seen_row_ids, filter_params, seen_countries
+        )
 
     # Find reappeared offers (were unavailable, now seen again)
     reappear_stmt = select(Offer).where(
@@ -379,3 +393,39 @@ async def _mark_unavailable(
         )
 
     return reappeared
+
+
+async def _mark_unavailable_rows(
+    session: AsyncSession,
+    provider: Provider,
+    seen_row_ids: set,
+    filter_params: dict | None,
+    seen_countries: set[str] | None,
+) -> list[Offer]:
+    from app.core.countries import normalize_country_name
+
+    requested = (filter_params or {}).get("country")
+    if isinstance(requested, str):
+        requested = [requested]
+    requested_set = {normalize_country_name(c) for c in (requested or []) if c}
+    seen_set = {normalize_country_name(c) for c in (seen_countries or set())}
+    scope = (requested_set & seen_set) if requested_set else seen_set
+    if not scope:
+        logger.warning("[%s] No country scope, skipping availability update.", provider.value)
+        return []
+    stmt = select(Offer).where(
+        Offer.provider == provider.value,
+        Offer.is_available.is_(True),
+        Offer.country.in_(sorted(scope)),
+    )
+    if seen_row_ids:
+        stmt = stmt.where(Offer.id.notin_(list(seen_row_ids)))
+    gone = (await session.execute(stmt)).scalars().all()
+    for offer in gone:
+        offer.is_available = False
+    if gone:
+        logger.info(
+            "[%s] Marked %d offers as unavailable (countries=%s)",
+            provider.value, len(gone), sorted(scope),
+        )
+    return []

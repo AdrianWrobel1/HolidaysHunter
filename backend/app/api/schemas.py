@@ -51,6 +51,9 @@ class OfferResponse(BaseModel):
     image_url: str | None
 
     travel_score: int | None
+    deal_score: int | None = None
+    # label, confidence, discount_pct, market_ppn, comparables, history, reasons
+    deal_details: dict | None = None
     is_available: bool
 
     model_config = {"from_attributes": True}
