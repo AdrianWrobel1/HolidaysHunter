@@ -33,6 +33,8 @@ services:
       IMPORT_INTERVAL_MINUTES: ${IMPORT_INTERVAL_MINUTES:-60}
       IMPORT_COUNTRIES: ${IMPORT_COUNTRIES:-Hiszpania,Grecja,Turcja,Egipt,Bułgaria,Chorwacja,Cypr,Tunezja,Albania}
       IMPORT_DEPARTURE_CITIES: ${IMPORT_DEPARTURE_CITIES:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
     depends_on:
       postgres:
         condition: service_healthy

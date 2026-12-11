@@ -66,6 +66,14 @@ class Settings(BaseSettings):
     import_profile_countries: bool = True
     scheduler_enabled: bool = True
 
+    # --- AI Trip Planner (Gemini) -------------------------------------------
+    # Key from https://aistudio.google.com/apikey. Without it the planner still
+    # works, using the rule-based parser and template explanations.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    gemini_timeout_seconds: float = 25.0
+
     @field_validator("database_url", mode="before")
     @classmethod
     def assemble_db_connection(cls, v: str | None) -> str:
