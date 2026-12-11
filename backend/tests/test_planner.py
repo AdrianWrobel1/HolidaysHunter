@@ -198,6 +198,17 @@ async def test_warm_includes_canaries_stored_as_country(db_session, seeded, no_g
     assert resp.offers[0].approx_max_temp_c == 26
 
 
+async def test_temperature_filter_runs_before_candidate_limit(db_session, seeded, no_gemini, monkeypatch):
+    from app.planner import selector
+
+    # Only one candidate fits under the limit; cheap cold offers must not crowd out warm ones.
+    monkeypatch.setattr(selector, "CANDIDATE_LIMIT", 1)
+    resp = await service_mod.plan_trip(
+        db_session, PlannerRequest(query="tydzień, gorąco"), today=TODAY
+    )
+    assert [o.hotel_name for o in resp.offers] == ["Kreta Lato"]
+
+
 async def test_plan_relaxes_budget_and_flags_it(db_session, seeded, no_gemini):
     resp = await service_mod.plan_trip(
         db_session, PlannerRequest(query="Egipt w marcu do 2000 zł"), today=TODAY
@@ -231,6 +242,8 @@ async def test_plan_with_gemini_guards_against_invented_data(db_session, seeded,
             "offers": [
                 {"ref": "O1", "why": "Super cena, tylko 1799 zł!", "watch_out": ""},
                 {"ref": "O2", "why": "Dobry stosunek ceny do oceny.", "watch_out": "Sprawdź plażę."},
+                # O4 borrows O1's price: valid for O1, not for O4.
+                {"ref": "O4", "why": "Kosztuje 2100 zł za osobę.", "watch_out": ""},
                 {"ref": "O3", "why": "Cena tej oferty to 3000 zł.", "watch_out": ""},
                 {"ref": "O99", "why": "Hotel, którego nie ma.", "watch_out": ""},
             ],
@@ -249,6 +262,8 @@ async def test_plan_with_gemini_guards_against_invented_data(db_session, seeded,
     assert "2 100 zł" in resp.offers[0].why
     assert resp.offers[1].why == "Dobry stosunek ceny do oceny."
     assert "3000" not in resp.offers[2].why
+    assert resp.offers[3].price_per_person != Decimal("2100.00")
+    assert "Kosztuje 2100" not in resp.offers[3].why
     assert {o.ref for o in resp.offers} == {f"O{i + 1}" for i in range(len(resp.offers))}
     assert "Kreta" not in calls[1]  # model only sees selected offers
 

@@ -244,6 +244,12 @@ async def explain(
     for r in sel.ranked:
         allowed.update({float(r.offer.departure_date.year), float(r.offer.return_date.year)})
 
+    per_offer_allowed: dict[str, set[float]] = {}
+    for f, r in zip(facts, sel.ranked, strict=True):
+        own: set[float] = {float(r.offer.departure_date.year), float(r.offer.return_date.year)}
+        _collect_numbers(f, own)
+        per_offer_allowed[f["ref"]] = own
+
     summary = data.get("summary") if isinstance(data.get("summary"), str) else ""
     if not summary.strip() or not numbers_are_grounded(summary, allowed):
         summary = template_summary(sel)
@@ -261,7 +267,10 @@ async def explain(
         watch = item.get("watch_out") if isinstance(item.get("watch_out"), str) else ""
         if ref not in result or not why.strip():
             continue
-        if numbers_are_grounded(why, allowed) and numbers_are_grounded(watch, allowed):
+        # Each offer's text is checked against its own facts only, so a price of
+        # one offer can't be attributed to another.
+        own = per_offer_allowed[ref]
+        if numbers_are_grounded(why, own) and numbers_are_grounded(watch, own):
             # Keep our own warnings (over budget etc.) next to the model's text.
             own_warn = templates[ref][1]
             merged_warn = " ".join(x for x in (watch.strip(), own_warn) if x)

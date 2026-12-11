@@ -12,13 +12,19 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, extract, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload
 
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
-from app.planner.climate import COUNTRY_MAX_TEMP_C, max_temp, months_between
+from app.planner.climate import (
+    CANARY_REGIONS,
+    COUNTRY_MAX_TEMP_C,
+    REGION_MAX_TEMP_C,
+    max_temp,
+    months_between,
+)
 from app.planner.schemas import TripCriteria
 
 CANDIDATE_LIMIT = 1500
@@ -98,7 +104,31 @@ def _conditions(c: TripCriteria, today: date, budget_tolerance: Decimal) -> list
         conds.append(Offer.hotel_stars >= c.hotel_stars_min)
     if c.hotel_rating_min:
         conds.append(Offer.hotel_rating >= c.hotel_rating_min)
+    if c.min_temp_c is not None:
+        conds.append(_temperature_condition(c.min_temp_c))
     return conds
+
+
+def _temperature_condition(min_temp: int) -> Any:
+    """SQL predicate: (country, departure month) is warm enough per the climate table.
+
+    Applied in SQL so the candidate LIMIT never cuts off warm offers in favour of
+    cheaper cold ones. Mirrors ``max_temp``: Canary regions use their own climate.
+    """
+    month = extract("month", Offer.departure_date)
+    canary_months = [
+        m for m in range(1, 13) if REGION_MAX_TEMP_C["Wyspy Kanaryjskie"][m - 1] >= min_temp
+    ]
+    region_lower = func.lower(func.coalesce(Offer.region, ""))
+    is_canary = region_lower.in_(sorted(CANARY_REGIONS))
+    clauses = []
+    if canary_months:
+        clauses.append(and_(is_canary, month.in_(canary_months)))
+    for country, temps in COUNTRY_MAX_TEMP_C.items():
+        months = [m for m in range(1, 13) if temps[m - 1] >= min_temp]
+        if months:
+            clauses.append(and_(~is_canary, Offer.country == country, month.in_(months)))
+    return or_(*clauses) if clauses else Offer.id.is_(None)
 
 
 def _fits_temperature(offer: Offer, min_temp: int | None) -> tuple[bool, int | None]:
