@@ -28,6 +28,8 @@ export function similarQuery(o: OfferDetailResponse): { params: OfferQueryParams
       adults: o.adults,
       // Cena za osobę zależy od składu (zniżki dla dzieci), więc porównujemy ten sam skład.
       children: o.children,
+      // Pakiet z przelotem i bez przelotu to inne usługi, więc nie mieszamy ich w medianie.
+      transport_type: o.transport_type,
       date_from: from,
       date_to: to,
       page_size: 100,

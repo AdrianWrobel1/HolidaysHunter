@@ -84,8 +84,8 @@ export async function fetchPriceHistory(id: string): Promise<PriceHistoryRespons
   return res.json();
 }
 
-export async function fetchTravelProfiles(): Promise<TravelProfile[]> {
-  const res = await fetch(`${API_BASE_URL}/profiles`, {
+export async function fetchTravelProfiles(activeOnly = true): Promise<TravelProfile[]> {
+  const res = await fetch(`${API_BASE_URL}/profiles?active_only=${activeOnly}`, {
     cache: 'no-store',
   });
 

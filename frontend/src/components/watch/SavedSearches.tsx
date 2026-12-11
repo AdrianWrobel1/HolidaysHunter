@@ -70,7 +70,7 @@ function ProfileCard({ profile }: { profile: TravelProfile }) {
 }
 
 export function SavedSearches() {
-  const profiles = useQuery({ queryKey: ['profiles'], queryFn: fetchTravelProfiles });
+  const profiles = useQuery({ queryKey: ['profiles'], queryFn: () => fetchTravelProfiles(false) });
 
   return (
     <section className="flex flex-col gap-2">
