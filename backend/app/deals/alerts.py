@@ -78,8 +78,21 @@ def _pln(value) -> str:
     return f"{float(value):,.0f}".replace(",", " ") + " zł"
 
 
-def _hotel_key(o: Offer) -> tuple:
-    return (" ".join((o.hotel_name or "").lower().split()), o.departure_date, o.duration_nights)
+def package_key(o: Offer) -> tuple:
+    """Same package sold from another airport or agency shares this key.
+
+    Different transport, board or travellers are different packages, so they
+    never replace each other or share a notification baseline.
+    """
+    return (
+        " ".join((o.hotel_name or "").lower().split()),
+        o.departure_date,
+        o.duration_nights,
+        o.transport_type,
+        o.meal_type,
+        o.adults,
+        o.children,
+    )
 
 
 def format_offer_message(alert: PendingAlert) -> str:
@@ -221,7 +234,7 @@ async def _search_alerts(
         # cheapest price already announced for each hotel/date of this search
         announced: dict[tuple, Decimal] = {}
         for s, o in state_rows:
-            k = _hotel_key(o)
+            k = package_key(o)
             announced[k] = min(announced.get(k, s.last_price_per_person), s.last_price_per_person)
 
         # one candidate per hotel/date: the cheapest valid variant
@@ -231,7 +244,7 @@ async def _search_alerts(
                 continue
             if not validate_offer(o, now=now).ok:
                 continue
-            k = _hotel_key(o)
+            k = package_key(o)
             if k not in best or o.price_per_person < best[k].price_per_person:
                 best[k] = o
 

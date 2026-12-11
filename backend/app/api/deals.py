@@ -18,6 +18,7 @@ from app.database.session import get_session
 from app.deals.best_time import best_time_to_buy
 from app.deals.last_minute import RadarFilters, last_minute_radar
 from app.deals.service import rescore_countries, score_single
+from app.deals.alerts import package_key
 from app.deals.validation import validate_offer
 from app.models.offer import Offer
 from app.models.watchlist import OfferWatchlist
@@ -94,7 +95,7 @@ async def top_deals(
     seen: set[tuple] = set()
     out: list[DealOfferResponse] = []
     for o in offers:
-        key = (" ".join(o.hotel_name.lower().split()), o.departure_date, o.duration_nights)
+        key = package_key(o)
         if key in seen or not validate_offer(o, now=now).ok:
             continue
         seen.add(key)

@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.deals.alerts import package_key
 from app.deals.validation import validate_offer
 from app.models.offer import Offer
 
@@ -77,7 +78,7 @@ async def last_minute_radar(
     for offer in offers:
         if not validate_offer(offer, now=now).ok:
             continue
-        key = (" ".join(offer.hotel_name.lower().split()), offer.departure_date, offer.duration_nights)
+        key = package_key(offer)
         current = best.get(key)
         if current is None or offer.price_per_person < current.price_per_person:
             best[key] = offer

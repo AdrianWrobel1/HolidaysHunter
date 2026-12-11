@@ -229,3 +229,20 @@ async def test_implausible_prices_do_not_set_the_market(ctx):
     await rescore_countries(session, [country])
     assert target.deal_score is None  # no sane comparables, no fake 97% bargain
     assert target.deal_details["comparables"] == 0
+
+
+async def test_self_transport_variant_does_not_hide_flight_deal(ctx):
+    session, country = ctx
+    _market, deal, twin = await _seed(session, country)
+    drive = _offer(country, 1000, hotel="Okazja Resort")
+    drive_market = [_offer(country, 990 + i * 5, hotel=f"Auto {i}") for i in range(6)]
+    for o in (drive, *drive_market):
+        o.transport_type = "self_transport"
+    session.add_all([drive, *drive_market])
+    session.add(TravelProfile(name="Oba", countries=[country], is_active=True))
+    await session.flush()
+    await rescore_countries(session, [country])
+    out = Outbox()
+    await evaluate_deal_alerts(session, [deal, twin, drive], sender=out)
+    assert drive.deal_score is not None and drive.deal_score < 62
+    assert any("2 700 zł/os." in m for m in out.messages)
