@@ -417,7 +417,12 @@ def parse_with_rules(
     else:
         months = [mo for mo, pat in MONTH_PATTERNS.items() if re.search(pat, text)]
         if months:
-            ym = re.search(r"\b(20[2-9]\d)\b", text)
+            # A year, not an amount: "lipiec 2032" yes, "do 2050 zł" / "za 2040" no.
+            ym = re.search(
+                r"(?<!do )(?<!za )(?<!max )(?<!budzet )\b(20[2-9]\d)\b(?![.,]?\d)"
+                r"(?!\s*(?:zl|pln|k\b|tys|/os|na os|od os))",
+                text,
+            )
             year = int(ym.group(1)) if ym and int(ym.group(1)) >= today.year else None
             ranges = [_month_range(mo, today, year) for mo in months]
             raw["date_from"] = min(r[0] for r in ranges).isoformat()
