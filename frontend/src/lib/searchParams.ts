@@ -16,6 +16,8 @@ export interface SearchFilters {
   starsMin?: number;
   priceMax?: number;
   adults?: number;
+  children?: number;
+  transport?: string;
   sort: SortKey;
 }
 
@@ -38,6 +40,8 @@ const KEYS = {
   starsMin: 'gwiazdki',
   priceMax: 'cena_do',
   adults: 'dorosli',
+  children: 'dzieci',
+  transport: 'transport',
   sort: 'sort',
 } as const;
 
@@ -45,6 +49,12 @@ const num = (v: string | null) => {
   if (v === null || v === '') return undefined;
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+/** Jak num, ale dopuszcza 0 ("bez dzieci" to też ograniczenie). */
+const intOrUndef = (v: string | null) => {
+  if (v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 ? n : undefined;
 };
 const isoDate = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
@@ -62,6 +72,8 @@ export function parseFilters(sp: URLSearchParams): SearchFilters {
     starsMin: num(sp.get(KEYS.starsMin)),
     priceMax: num(sp.get(KEYS.priceMax)),
     adults: num(sp.get(KEYS.adults)),
+    children: intOrUndef(sp.get(KEYS.children)),
+    transport: sp.get(KEYS.transport) || undefined,
     sort: sort && sort in SORTS ? (sort as SortKey) : 'cena',
   };
 }
@@ -71,7 +83,7 @@ export function serializeFilters(f: SearchFilters): string {
   (['countries', 'departureCities', 'meals', 'providers'] as const).forEach((k) =>
     f[k].forEach((v) => sp.append(KEYS[k], v)),
   );
-  (['dateFrom', 'dateTo', 'nightsMin', 'nightsMax', 'starsMin', 'priceMax', 'adults'] as const).forEach((k) => {
+  (['dateFrom', 'dateTo', 'nightsMin', 'nightsMax', 'starsMin', 'priceMax', 'adults', 'children', 'transport'] as const).forEach((k) => {
     const v = f[k];
     if (v !== undefined && v !== '') sp.set(KEYS[k], String(v));
   });
@@ -93,6 +105,8 @@ export function toQueryParams(f: SearchFilters): OfferQueryParams {
     hotel_stars_min: f.starsMin,
     price_max: f.priceMax,
     adults: f.adults,
+    children: f.children,
+    transport_type: f.transport,
     sort_by: sort.sort_by,
     sort_order: sort.sort_order,
     available_only: true,
@@ -106,7 +120,7 @@ export function countActive(f: SearchFilters): number {
     f.departureCities.length +
     f.meals.length +
     f.providers.length +
-    [f.dateFrom || f.dateTo, f.nightsMin || f.nightsMax, f.starsMin, f.priceMax, f.adults].filter(Boolean).length
+    [f.dateFrom || f.dateTo, f.nightsMin || f.nightsMax, f.starsMin, f.priceMax, f.adults, f.children !== undefined, f.transport].filter(Boolean).length
   );
 }
 
@@ -128,6 +142,7 @@ export function summarize(f: SearchFilters): { where: string; details: string } 
     );
   }
   if (f.adults) parts.push(f.adults === 1 ? '1 dorosły' : `${f.adults} dorosłych`);
+  if (f.children) parts.push(f.children === 1 ? '1 dziecko' : `${f.children} dzieci`);
   if (f.departureCities.length) parts.push(`z ${f.departureCities.join(', ')}`);
   return { where, details: parts.join(' · ') };
 }

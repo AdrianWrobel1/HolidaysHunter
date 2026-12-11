@@ -120,6 +120,17 @@ export function FiltersSheet({ filters, options, onApply }: Props) {
             Dorośli
             <Input type="number" inputMode="numeric" min={1} max={9} value={draft.adults ?? ''} onChange={(e) => set({ adults: numOrUndef(e.target.value) })} />
           </label>
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Dzieci
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={9}
+              value={draft.children ?? ''}
+              onChange={(e) => set({ children: e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value))) })}
+            />
+          </label>
         </div>
 
         <Section title="Biuro">

@@ -29,12 +29,20 @@ function priceLine(a: AlertEvent): string | null {
 
 export function AlertsList() {
   const qc = useQueryClient();
-  const alerts = useQuery({ queryKey: ['alerts'], queryFn: () => fetchAlerts(false) });
+  // Nieprzeczytane osobno, żeby starsze nieprzeczytane nie ginęły poza pierwszą stroną najnowszych.
+  const alerts = useQuery({
+    queryKey: ['alerts'],
+    queryFn: async () => {
+      const [unread, latest] = await Promise.all([fetchAlerts(true), fetchAlerts(false)]);
+      const seen = new Set(unread.alerts.map((a) => a.id));
+      return [...unread.alerts, ...latest.alerts.filter((a) => !seen.has(a.id))];
+    },
+  });
   const invalidate = () => qc.invalidateQueries({ queryKey: ['alerts'] });
   const readOne = useMutation({ mutationFn: markAlertRead, onSuccess: invalidate });
   const readAll = useMutation({ mutationFn: markAllAlertsRead, onSuccess: invalidate });
 
-  const list = alerts.data?.alerts.slice(0, 20) ?? [];
+  const list = alerts.data ?? [];
   const unread = list.filter((a) => !a.is_read).length;
 
   return (

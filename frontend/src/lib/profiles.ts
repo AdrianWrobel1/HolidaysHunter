@@ -15,6 +15,9 @@ export function profileToFilters(p: TravelProfile): SearchFilters {
     starsMin: p.hotel_stars_min ?? undefined,
     priceMax: p.budget_max ? Number(p.budget_max) : undefined,
     adults: p.adults ?? undefined,
+    children: p.children ?? undefined,
+    // API filtruje po jednym rodzaju transportu; profil z kilkoma zostawiamy bez filtra.
+    transport: p.transport_types?.length === 1 ? p.transport_types[0] : undefined,
     sort: 'cena',
   };
 }
@@ -35,5 +38,7 @@ export function filtersToProfile(f: SearchFilters, name?: string): TravelProfile
     hotel_stars_min: f.starsMin,
     budget_max: f.priceMax,
     adults: f.adults,
+    children: f.children,
+    transport_types: f.transport ? [f.transport] : undefined,
   };
 }
