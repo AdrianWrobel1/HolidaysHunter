@@ -44,8 +44,9 @@ COUNTRY_ALIASES = {
     "dubaj": "Zjednoczone Emiraty Arabskie",
     "zea": "Zjednoczone Emiraty Arabskie",
     "zanzibar": "Tanzania",
-    "kanar": "Hiszpania",
 }
+CANARY_ISLANDS = ["Teneryfa", "Gran Canaria", "Fuerteventura", "Lanzarote", "La Palma", "La Gomera"]
+
 REGION_ALIASES = {
     "krecie": "Kreta",
     "kreta": "Kreta",
@@ -202,9 +203,20 @@ def sanitize_criteria(
     if rating is not None and not (1 <= rating <= 10):
         rating = None
 
+    regions = _str_list(raw.get("regions"))
+    # Providers store the Canaries either as country "Wyspy Kanaryjskie" or as
+    # Spain + island region. Search them as regions (the region filter also
+    # matches the stored country) so both representations are found.
+    if "Wyspy Kanaryjskie" in picked_countries or any(
+        r.lower() in ("wyspy kanaryjskie", "kanary") for r in regions
+    ):
+        picked_countries = [c for c in picked_countries if c != "Wyspy Kanaryjskie"]
+        regions = [r for r in regions if r.lower() != "kanary"]
+        regions += [r for r in ["Wyspy Kanaryjskie", *CANARY_ISLANDS] if r not in regions]
+
     criteria = TripCriteria(
         countries=picked_countries,
-        regions=_str_list(raw.get("regions")),
+        regions=regions,
         departure_cities=picked_deps,
         date_from=date_from,
         date_to=date_to,

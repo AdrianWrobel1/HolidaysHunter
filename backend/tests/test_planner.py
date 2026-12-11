@@ -253,11 +253,19 @@ async def test_temperature_filter_runs_before_candidate_limit(db_session, seeded
     assert [o.hotel_name for o in resp.offers] == ["Kreta Lato"]
 
 
-async def test_canaries_region_matches_stored_country(db_session, seeded, no_gemini):
-    resp = await service_mod.plan_trip(
-        db_session, PlannerRequest(query="Wyspy Kanaryjskie w czerwcu"), today=TODAY
-    )
-    assert [o.hotel_name for o in resp.offers] == ["Fuerte Hotel"]
+@pytest.mark.parametrize("query", ["Wyspy Kanaryjskie w czerwcu", "Kanary w czerwcu"])
+async def test_canaries_region_matches_stored_country(db_session, seeded, no_gemini, query):
+    tenerife = _offer(hotel_name="Teneryfa Hotel", country="Hiszpania", region="Teneryfa",
+                      price_per_person=3100, departure_date=date(2031, 6, 15))
+    db_session.add(tenerife)
+    await db_session.commit()
+    try:
+        resp = await service_mod.plan_trip(db_session, PlannerRequest(query=query), today=TODAY)
+        assert resp.criteria.countries == []
+        assert sorted(o.hotel_name for o in resp.offers) == ["Fuerte Hotel", "Teneryfa Hotel"]
+    finally:
+        await db_session.delete(tenerife)
+        await db_session.commit()
 
 
 async def test_date_relaxation_reevaluates_temperature(db_session, no_gemini):
