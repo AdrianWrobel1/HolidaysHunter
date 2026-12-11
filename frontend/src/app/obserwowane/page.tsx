@@ -1,13 +1,18 @@
 import type { Metadata } from 'next';
 
-import { PageShell, UnderConstruction } from '@/components/app/PageShell';
+import { PageShell } from '@/components/app/PageShell';
+import { AlertsList } from '@/components/watch/AlertsList';
+import { SavedSearches } from '@/components/watch/SavedSearches';
 
 export const metadata: Metadata = { title: 'Obserwowane' };
 
 export default function WatchlistPage() {
   return (
     <PageShell title="Obserwowane">
-      <UnderConstruction what="Ekran obserwowanych ofert i alertów" />
+      <div className="flex flex-col gap-6">
+        <AlertsList />
+        <SavedSearches />
+      </div>
     </PageShell>
   );
 }

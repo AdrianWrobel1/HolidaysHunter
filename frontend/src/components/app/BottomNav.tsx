@@ -15,7 +15,7 @@ const ITEMS = [
 export function BottomNav() {
   const pathname = usePathname();
   // Strona oferty ma własny pasek z ceną i przyciskiem do biura.
-  if (pathname.startsWith('/stare') || pathname.startsWith('/oferta')) return null;
+  if (pathname.startsWith('/oferta')) return null;
 
   return (
     <nav

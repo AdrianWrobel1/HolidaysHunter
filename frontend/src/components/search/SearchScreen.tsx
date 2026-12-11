@@ -1,15 +1,16 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 
 import { OfferListCard, OfferListCardSkeleton } from '@/components/offers/OfferListCard';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Sheet } from '@/components/ui/sheet';
-import { fetchFilterOptions, fetchOffers } from '@/lib/api';
+import { createTravelProfile, fetchFilterOptions, fetchOffers } from '@/lib/api';
+import { filtersToProfile } from '@/lib/profiles';
 import { countActive, parseFilters, serializeFilters, SORTS, summarize, toQueryParams, type SearchFilters, type SortKey } from '@/lib/searchParams';
 import { FiltersSheet } from './FiltersSheet';
 
@@ -23,6 +24,14 @@ export function SearchScreen() {
   const searchParams = useSearchParams();
   const filters = useMemo(() => parseFilters(new URLSearchParams(searchParams.toString())), [searchParams]);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: () => createTravelProfile(filtersToProfile(filters)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['profiles'] }),
+  });
+  const savedKey = serializeFilters(filters);
+  const [savedFor, setSavedFor] = useState<string | null>(null);
+  const saved = savedFor === savedKey;
 
   const update = (next: SearchFilters) => {
     const qs = serializeFilters(next);
@@ -84,10 +93,22 @@ export function SearchScreen() {
         </Chip>
       </div>
 
-      <div className="flex items-baseline justify-between pb-2.5 pt-1">
+      <div className="flex items-center justify-between pb-1.5">
         <span className="text-sm font-semibold" aria-live="polite">
           {offers.isPending ? 'Szukam…' : `${total.toLocaleString('pl-PL')} ${offerWord(total)}`}
         </span>
+        {active > 0 && (
+          <Button
+            variant="link"
+            size="sm"
+            className="px-0"
+            disabled={saved || save.isPending}
+            onClick={() => save.mutate(undefined, { onSuccess: () => setSavedFor(savedKey) })}
+          >
+            {saved ? <BookmarkCheck aria-hidden="true" /> : <BookmarkPlus aria-hidden="true" />}
+            {saved ? 'Zapisano w Obserwowanych' : save.isError ? 'Nie udało się, spróbuj ponownie' : 'Zapisz wyszukiwanie'}
+          </Button>
+        )}
       </div>
 
       {offers.isError ? (
