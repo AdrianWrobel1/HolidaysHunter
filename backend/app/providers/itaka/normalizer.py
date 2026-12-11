@@ -152,6 +152,7 @@ class ItakaNormalizer(BaseNormalizer):
         hotel_stars = stars_or_none(stars_raw / 10) if isinstance(stars_raw, int | float) else None
         reviews = content.get("reviews") if isinstance(content.get("reviews"), dict) else {}
         hotel_rating = rating_to_10(reviews.get("customersRating"), ITAKA_RATING_SCALE)
+        review_count, review_details = _itaka_reviews(reviews)
 
         photos = content.get("photos") if isinstance(content.get("photos"), dict) else {}
         gallery = photos.get("gallery") or []
@@ -179,4 +180,27 @@ class ItakaNormalizer(BaseNormalizer):
             currency="PLN",
             offer_url=offer_url,
             image_url=gallery[0] if gallery else None,
+            review_count=review_count,
+            review_source="itaka" if hotel_rating is not None or review_count else None,
+            review_details=review_details,
         )
+
+
+def _itaka_reviews(reviews: dict) -> tuple[int | None, dict | None]:
+    """Review count and per-category scores (converted from ITAKA's 6-point scale to 0-10)."""
+    count = reviews.get("reviewsNumber")
+    count = int(count) if isinstance(count, int | float) and not isinstance(count, bool) else None
+    categories: dict[str, float] = {}
+    for item in reviews.get("ratings") or []:
+        if not isinstance(item, dict) or not item.get("title"):
+            continue
+        score = rating_to_10(item.get("value"), ITAKA_RATING_SCALE)
+        if score is not None:
+            categories[str(item["title"])] = score
+    positive = reviews.get("positiveReviewsPercentage")
+    details: dict = {}
+    if categories:
+        details["categories"] = categories
+    if isinstance(positive, int | float) and not isinstance(positive, bool) and 0 <= positive <= 100:
+        details["positive_pct"] = positive
+    return count, details or None

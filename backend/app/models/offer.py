@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -67,6 +68,11 @@ class Offer(Base):
     # Links
     offer_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+
+    # Guest reviews as shown by the provider (see NormalizedOffer)
+    review_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    review_source: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    review_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     # Scoring
     travel_score: Mapped[int | None] = mapped_column(Integer, nullable=True)

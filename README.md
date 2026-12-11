@@ -43,6 +43,15 @@ Na serwerze bot odbiera komendy przez webhook: ustaw `TELEGRAM_WEBHOOK_URL=https
 
 Scheduler co `IMPORT_INTERVAL_MINUTES` pobiera z każdego biura wszystkie kraje z `IMPORT_COUNTRIES` (domyślnie Hiszpania, Grecja, Turcja, Egipt, Bułgaria, Chorwacja, Cypr, Tunezja, Albania) oraz kraje z aktywnych profili alertów. `IMPORT_DEPARTURE_CITIES` (np. `Warszawa,Katowice`) jest przekazywane do importerów (same importery jeszcze tego filtra nie obsługują). Import jednego kraju nie oznacza już ofert z innych krajów jako niedostępnych.
 
+## Pogoda, koszty, opinie i porównanie ofert
+
+- `GET /api/offers/{id}/weather` – temperatura powietrza i morza, słońce i deszcz w terminie oferty. Dla wyjazdów za więcej niż ~2 tygodnie to średnie z tych samych dni z ostatnich 5 lat (morze: 3 lat) z Open-Meteo, bliżej wylotu prawdziwa prognoza. Wynik mówi, co to jest (`source`: `climate`/`forecast`/`mixed`). Współrzędne kierunku: wbudowana tabela kurortów, potem geokodowanie Open-Meteo, na końcu główny kurort kraju (`precision: country_fallback`). Złe współrzędne poprawisz przez `PUT /api/weather/locations/{key}`.
+- `GET /api/offers/{id}/trip-cost` – cena pakietu plus dojazd na lotnisko, parking, bagaż, napiwki, wiza do Egiptu (30 USD/os., darmowa pieczątka „Sinai only” w Sharm do 14 dni) i opłata klimatyczna w Grecji (wg gwiazdek i sezonu). Kursy EUR/USD z NBP. Swoje założenia ustawiasz w `GET/PUT /api/trip-cost/settings` (koszty per lotnisko wylotu, napiwki per kraj itd.).
+- `GET /api/offers/{id}/reviews` – oceny gości ze wszystkich biur, które sprzedają ten hotel, zebrane w plusy i minusy. Tylko prawdziwe dane: ogólne oceny i liczba opinii z każdego biura oraz oceny kategorii (pokoje, jedzenie, plaża…) z ITAKI.
+- `GET /api/compare?ids=A&ids=B[&ids=C]` – 2–4 oferty obok siebie z powyższymi danymi i zwycięzcą każdej kategorii (`best`).
+
+Open-Meteo i NBP są darmowe i nie wymagają klucza. Średnie klimatyczne są liczone raz na miejsce i trzymane w bazie przez rok.
+
 ## Cały stack w Dockerze
 
 Jeśli chcesz odpalić wszystko w kontenerach:

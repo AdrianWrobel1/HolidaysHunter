@@ -142,6 +142,13 @@ class WakacjePlNormalizer(BaseNormalizer):
             hotel_name=hotel_name,
             hotel_stars=stars_or_none(raw_offer.get("category")),
             hotel_rating=rating_to_10(raw_offer.get("ratingValue"), WAKACJE_RATING_SCALE),
+            # The page shows "ratingRecommends" as "<n> opinii" next to the score.
+            review_count=_int_or_none(raw_offer.get("ratingRecommends")),
+            review_source=(
+                "wakacje_pl"
+                if rating_to_10(raw_offer.get("ratingValue"), WAKACJE_RATING_SCALE) is not None
+                else None
+            ),
             departure_date=departure_date,
             return_date=return_date,
             duration_nights=nights,
@@ -156,3 +163,9 @@ class WakacjePlNormalizer(BaseNormalizer):
             offer_url=offer_url,
             image_url=image_url,
         )
+
+
+def _int_or_none(value) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return int(value)
