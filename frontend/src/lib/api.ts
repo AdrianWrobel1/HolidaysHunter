@@ -1,5 +1,6 @@
 import {
   AlertsListResponse,
+  DuplicateCheckResponse,
   FilterOptionsResponse,
   MultiOfferCompareReport,
   OfferAnalysisReport,
@@ -12,6 +13,7 @@ import {
   SessionResponse,
   TravelProfile,
   TravelProfileCreate,
+  TravelProfileUpdate,
   WorkspaceItemResponse,
 } from '@/types/api';
 
@@ -110,8 +112,8 @@ export async function fetchPriceHistory(id: string): Promise<PriceHistoryRespons
   return res.json();
 }
 
-export async function fetchTravelProfiles(): Promise<TravelProfile[]> {
-  const res = await apiFetch(`${API_BASE_URL}/profiles`, {
+export async function fetchTravelProfiles(activeOnly = true): Promise<TravelProfile[]> {
+  const res = await apiFetch(`${API_BASE_URL}/profiles?active_only=${activeOnly}`, {
     cache: 'no-store',
   });
 
@@ -165,7 +167,7 @@ export async function createTravelProfile(data: TravelProfileCreate): Promise<Tr
   return res.json();
 }
 
-export async function updateTravelProfile(id: string, data: Partial<TravelProfileCreate>): Promise<TravelProfile> {
+export async function updateTravelProfile(id: string, data: TravelProfileUpdate): Promise<TravelProfile> {
   const res = await apiFetch(`${API_BASE_URL}/profiles/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -347,7 +349,7 @@ export async function addWorkspaceItem(
   tags?: string[],
   notes?: string[],
   force = false
-): Promise<{ success: boolean; item?: WorkspaceItemResponse; duplicate?: any }> {
+): Promise<{ success: boolean; item?: WorkspaceItemResponse; duplicate?: DuplicateCheckResponse }> {
   const res = await apiFetch(`${API_BASE_URL}/admin/workspace/items`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
