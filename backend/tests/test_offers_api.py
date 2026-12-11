@@ -47,6 +47,8 @@ def _mock_offer(**overrides):
         "offer_url": "https://itaka.pl/offer/123",
         "image_url": "https://itaka.pl/img/123.jpg",
         "travel_score": None,
+        "deal_score": None,
+        "deal_details": None,
         "is_available": True,
         "first_seen_at": datetime(2026, 7, 1, 12, 0, 0, tzinfo=timezone.utc),
         "last_seen_at": datetime(2026, 8, 1, 12, 0, 0, tzinfo=timezone.utc),

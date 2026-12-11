@@ -494,6 +494,8 @@ class TelegramBotListener:
             await self._cmd_status(chat_id)
         elif cmd in ("/promocje", "/top"):
             await self._cmd_promocje(chat_id)
+        elif cmd in ("/lastminute", "/last_minute"):
+            await self._cmd_lastminute(chat_id, args)
         elif cmd in ("/profile", "/profiles"):
             await self._cmd_profiles(chat_id)
         elif cmd == "/delete_profile":
@@ -534,7 +536,13 @@ class TelegramBotListener:
             if action == "watch":
                 try:
                     offer_uuid = UUID(payload)
-                    await add_to_watchlist(session, str(chat_id), offer_uuid)
+                    watched = await session.get(Offer, offer_uuid)
+                    # Remember the price at watch time: alerts fire on drops below it.
+                    await add_to_watchlist(
+                        session, str(chat_id), offer_uuid,
+                        current_price=watched.price_per_person if watched else None,
+                        current_deal_score=watched.deal_score if watched else None,
+                    )
                     await session.commit()
                     await self._answer_callback_query(cb_id, "👀 Oferta została dodana do Obserwowanych!", show_alert=True)
                 except Exception:
@@ -599,7 +607,8 @@ class TelegramBotListener:
             "",
             "<b>Dostępne komendy:</b>",
             "• /status — Stan bazy, powiadomień i profili",
-            "• /promocje — TOP okazje (Travel Score)",
+            "• /promocje — najlepsze okazje (cena vs podobne oferty)",
+            "• /lastminute [dni] — najlepsze wyloty w najbliższych dniach (domyślnie 14)",
             "• /skanuj — Natychmiastowe pobieranie świeżych okazji ze wszystkich biur!",
             "• /profiles — Interaktywne zarządzanie profilami z przyciskami Inline",
             "• /pause_profile [id/nr] — Wstrzymaj wysyłanie alertów dla profilu",
@@ -681,14 +690,41 @@ class TelegramBotListener:
             f"Wpisz /promocje aby zobaczyć aktualne TOP okazje!"
         )
 
+    async def _cmd_lastminute(self, chat_id: int | str, args: list[str]) -> None:
+        import html as _html
+
+        from app.deals.last_minute import RadarFilters, last_minute_radar
+
+        days = 14
+        if args and args[0].isdigit():
+            days = max(1, min(30, int(args[0])))
+        async with async_session_factory() as session:
+            rows = await last_minute_radar(session, RadarFilters(days=days), limit=8)
+        if not rows:
+            await self._send_reply(chat_id, f"ℹ️ Brak sprawdzonych wylotów w ciągu {days} dni.")
+            return
+        lines = [f"⏱ <b>Last minute: najlepsze wyloty w ciągu {days} dni</b>\n"]
+        for idx, (o, reasons) in enumerate(rows, 1):
+            label = (o.deal_details or {}).get("label") or "bez oceny"
+            score = f" {o.deal_score}/100" if o.deal_score is not None else ""
+            why = _html.escape(reasons[1]) if len(reasons) > 1 else ""
+            lines.append(
+                f"{idx}. <b>{_html.escape(o.hotel_name)}</b> · {_html.escape(o.country)}\n"
+                f"   📅 {o.departure_date:%d.%m} · {o.duration_nights} nocy · {_html.escape(o.departure_city)}\n"
+                f"   💰 <b>{o.price_per_person:.0f} zł/os.</b> · {label}{score}\n"
+                + (f"   {why}\n" if why else "")
+                + (f'   🔗 <a href="{_html.escape(o.offer_url, quote=True)}">oferta</a>\n' if o.offer_url else "")
+            )
+        await self._send_reply(chat_id, "\n".join(lines))
+
     async def _cmd_promocje(self, chat_id: int | str) -> None:
         async with async_session_factory() as session:
             offers = (
                 (
                     await session.execute(
                         select(Offer)
-                        .where(Offer.is_available.is_(True))
-                        .order_by(Offer.travel_score.desc().nullslast(), Offer.price_per_person.asc())
+                        .where(Offer.is_available.is_(True), Offer.departure_date > datetime.now(timezone.utc).date())
+                        .order_by(Offer.deal_score.desc().nullslast(), Offer.price_per_person.asc())
                         .limit(5)
                     )
                 )
@@ -702,7 +738,7 @@ class TelegramBotListener:
             await self._send_reply(chat_id, "ℹ️ Brak dostępnych ofert w bazie danych.")
             return
 
-        lines = ["🔥 <b>TOP 5 Okazji Wakacyjnych (Travel Score)</b>\n"]
+        lines = ["🔥 <b>TOP 5 okazji (cena vs podobne oferty)</b>\n"]
         for idx, o in enumerate(offers, 1):
             stars = f" {'⭐' * int(o.hotel_stars)}" if o.hotel_stars else ""
             score = f" | 🏆 Score: <b>{o.travel_score}</b>/100" if o.travel_score else ""

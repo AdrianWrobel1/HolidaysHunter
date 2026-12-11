@@ -43,6 +43,21 @@ Na serwerze bot odbiera komendy przez webhook: ustaw `TELEGRAM_WEBHOOK_URL=https
 
 Scheduler co `IMPORT_INTERVAL_MINUTES` pobiera z każdego biura wszystkie kraje z `IMPORT_COUNTRIES` (domyślnie Hiszpania, Grecja, Turcja, Egipt, Bułgaria, Chorwacja, Cypr, Tunezja, Albania) oraz kraje z aktywnych profili alertów. `IMPORT_DEPARTURE_CITIES` (np. `Warszawa,Katowice`) jest przekazywane do importerów (same importery jeszcze tego filtra nie obsługują). Import jednego kraju nie oznacza już ofert z innych krajów jako niedostępnych.
 
+## Okazje i alerty
+
+Każda oferta dostaje **Deal Score** (0–100, 50 = typowa cena): cena za osobę za noc porównana z medianą podobnych ofert (ten sam kraj lub region, wyżywienie, liczba osób, standard ±0,5★, długość ±3 noce, wylot ±3 tygodnie) plus historia ceny tej oferty. Przy mniej niż 4 podobnych ofertach nie ma oceny („Za mało danych”). Wynik i uzasadnienie są w `deal_score` i `deal_details` każdej oferty.
+
+Endpointy:
+
+- `GET /api/deals/top` — najlepsze okazje teraz (jedna na hotel i termin).
+- `GET /api/deals/last-minute?days=14&departure_city=Katowice` — najlepsze wyloty w najbliższych dniach.
+- `GET /api/deals/best-time?country=Grecja&month=7` — czy dany kierunek zwykle tanieje bliżej wylotu.
+- `GET /api/deals/offer/{id}` — dlaczego oferta jest (albo nie jest) okazją.
+- `GET/POST/DELETE /api/watchlist[/{id}]` — obserwowane oferty (ta sama lista co przycisk „Obserwuj” w Telegramie).
+- `POST /api/deals/rescore` — przelicz wszystko od nowa (robi się też samo po starcie).
+
+Alerty na Telegramie idą tylko dla ofert, które przejdą walidację (link, sensowna cena, zgodne daty, potwierdzenie w ostatnim imporcie, a podejrzanie duży spadek ceny musi się powtórzyć w kolejnym imporcie). Obserwowana oferta: wiadomość, gdy stanieje o co najmniej 2% i 30 zł/os. Zapisane wyszukiwanie (profil): wiadomość raz, gdy pojawi się okazja (domyślnie od „Dobra cena”), potem tylko przy dalszym spadku o 3% i 50 zł/os. Ten sam hotel i termin z różnych lotnisk to jedna wiadomość, a na jedno wyszukiwanie przychodzi najwyżej 5 wiadomości na import. Komenda `/lastminute` w bocie pokazuje radar last minute.
+
 ## Cały stack w Dockerze
 
 Jeśli chcesz odpalić wszystko w kontenerach:

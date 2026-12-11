@@ -32,6 +32,7 @@ ALLOWED_SORT_FIELDS = {
     "price_per_person",
     "price_total",
     "travel_score",
+    "deal_score",
     "departure_date",
     "hotel_stars",
     "hotel_rating",

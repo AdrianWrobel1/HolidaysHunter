@@ -108,9 +108,34 @@ async def run_full_import() -> dict[str, int]:
     return results
 
 
+async def rescore_all_offers() -> None:
+    """Recompute deal scores for every available offer (once after startup)."""
+    from app.deals.service import rescore_countries
+    from app.models.offer import Offer
+
+    try:
+        async with async_session_factory() as session:
+            countries = (
+                await session.execute(
+                    select(Offer.country).where(Offer.is_available.is_(True)).distinct()
+                )
+            ).scalars().all()
+            await rescore_countries(session, countries)
+            await session.commit()
+    except Exception:
+        logger.exception("Scheduler: startup rescore failed")
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
+    scheduler.add_job(
+        rescore_all_offers,
+        trigger="date",
+        run_date=now + timedelta(seconds=20),
+        id="rescore_all",
+        replace_existing=True,
+    )
     for i, provider in enumerate(get_all_providers()):
         scheduler.add_job(
             run_provider_import,

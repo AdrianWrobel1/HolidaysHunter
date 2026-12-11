@@ -165,3 +165,63 @@ def recommend(curve: list[dict], usable: int, lead_days: int | None) -> dict:
         "current_bucket": current_label,
         "cheapest_bucket": cheapest["bucket"],
     }
+
+
+async def best_time_to_buy(
+    session,
+    country: str,
+    *,
+    departure_month: int | None = None,
+    adults: int | None = None,
+    meal_type: str | None = None,
+    departure_date: date | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Curve + verdict for one destination, from offers we tracked over time.
+
+    departure_date (optional) is the trip the user plans; it sets "now" on the
+    curve (how many days before departure we are today).
+    """
+    from sqlalchemy import extract, select
+    from sqlalchemy.orm import selectinload
+
+    from app.models.offer import Offer
+
+    now = now or datetime.now(UTC)
+    stmt = (
+        select(Offer)
+        .where(Offer.country == country)
+        .options(selectinload(Offer.price_history))
+    )
+    if departure_month is not None:
+        stmt = stmt.where(extract("month", Offer.departure_date) == departure_month)
+    if adults is not None:
+        stmt = stmt.where(Offer.adults == adults)
+    if meal_type:
+        stmt = stmt.where(Offer.meal_type == meal_type)
+    offers = (await session.execute(stmt)).scalars().all()
+
+    tracked = [
+        TrackedOffer(
+            departure_date=o.departure_date,
+            first_seen_at=_aware(o.first_seen_at),
+            last_seen_at=_aware(o.last_seen_at),
+            prices=sorted(
+                ((_aware(h.recorded_at), float(h.price_per_person)) for h in o.price_history),
+                key=lambda x: x[0],
+            ),
+        )
+        for o in offers
+        if o.first_seen_at and o.last_seen_at
+    ]
+    curve, usable = build_curve(tracked)
+    lead_days = (departure_date - now.date()).days if departure_date else None
+    return {
+        "country": country,
+        "departure_month": departure_month,
+        "offers_considered": len(tracked),
+        "offers_with_history": usable,
+        "lead_days": lead_days,
+        "curve": curve,
+        "recommendation": recommend(curve, usable, lead_days),
+    }
