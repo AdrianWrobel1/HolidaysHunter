@@ -85,6 +85,7 @@ def package_key(o: Offer) -> tuple:
     never replace each other or share a notification baseline.
     """
     return (
+        o.country,  # region spelling differs between agencies, country does not
         " ".join((o.hotel_name or "").lower().split()),
         o.departure_date,
         o.duration_nights,
