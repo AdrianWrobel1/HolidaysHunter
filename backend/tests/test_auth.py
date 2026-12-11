@@ -162,3 +162,10 @@ def test_real_app_routes_are_protected(auth_settings):
         ("get", "/openapi.json"),
     ]:
         assert getattr(real_client, method)(path).status_code == 401, path
+
+
+def test_auth_disabled_opens_api_without_login(client, monkeypatch):
+    monkeypatch.setattr(settings, "auth_disabled", True)
+    monkeypatch.setattr(settings, "app_password", "")
+    assert client.get("/api/offers").status_code == 200
+    assert client.get("/api/auth/status").json() == {"authenticated": True, "configured": True}
