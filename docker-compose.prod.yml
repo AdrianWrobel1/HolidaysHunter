@@ -3,7 +3,7 @@ version: '3.8'
 services:
   postgres:
     image: postgres:16-alpine
-    restart: always
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -20,25 +20,29 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    restart: always
+    restart: unless-stopped
+    # All app settings (AUTH_DISABLED / APP_PASSWORD, Telegram, countries...)
+    # come from backend/.env — copy backend/.env.example to start.
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/holidays_hunter
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
-      IMPORT_INTERVAL_MINUTES: ${IMPORT_INTERVAL_MINUTES:-60}
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      # Only this computer; the browser talks to the frontend, which proxies /api.
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    restart: always
+    restart: unless-stopped
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api}
+      # Read at runtime by the /api proxy (src/app/api/[...path]/route.ts).
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
     depends_on:
       - backend
     ports:
