@@ -83,6 +83,13 @@ def test_rules_half_board_is_not_breakfast_only():
     assert c.meal_types == ["bed_and_breakfast"]
 
 
+def test_rules_self_catering_and_explicit_year():
+    c, _ = _crit("Grecja bez wyżywienia")
+    assert c.meal_types == ["self_catering"]
+    c, _ = _crit("Grecja w lipcu 2032")
+    assert c.date_from == date(2032, 7, 1) and c.date_to == date(2032, 7, 31)
+
+
 def test_sanitize_rejects_model_garbage():
     raw = {
         "countries": ["Grecja", "Narnia", "greece"],

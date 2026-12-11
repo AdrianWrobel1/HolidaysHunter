@@ -85,8 +85,9 @@ def known_countries(db_countries: list[str]) -> list[str]:
     return list(seen)
 
 
-def _month_range(month: int, today: date) -> tuple[date, date]:
-    year = today.year if month >= today.month else today.year + 1
+def _month_range(month: int, today: date, year: int | None = None) -> tuple[date, date]:
+    if year is None:
+        year = today.year if month >= today.month else today.year + 1
     start = date(year, month, 1)
     if start < today:
         start = today
@@ -392,6 +393,8 @@ def parse_with_rules(
     breakfast_text = re.sub(r"sniadani\w*\s+i\s+obiadokolac\w*", "", text)
     if re.search(r"sniadani|\bbb\b", breakfast_text):
         meals.append("bed_and_breakfast")
+    if re.search(r"bez wyzywienia|wyzywienie wlasne|wlasne wyzywienie|samoobslug|\bro\b", text):
+        meals.append("self_catering")
     if meals:
         raw["meal_types"] = meals
 
@@ -414,7 +417,9 @@ def parse_with_rules(
     else:
         months = [mo for mo, pat in MONTH_PATTERNS.items() if re.search(pat, text)]
         if months:
-            ranges = [_month_range(mo, today) for mo in months]
+            ym = re.search(r"\b(20[2-9]\d)\b", text)
+            year = int(ym.group(1)) if ym and int(ym.group(1)) >= today.year else None
+            ranges = [_month_range(mo, today, year) for mo in months]
             raw["date_from"] = min(r[0] for r in ranges).isoformat()
             raw["date_to"] = max(r[1] for r in ranges).isoformat()
 
