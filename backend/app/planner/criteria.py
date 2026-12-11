@@ -388,7 +388,9 @@ def parse_with_rules(
         meals.append("full_board")
     if re.search(r"obiadokolac|\bhb\b|dwa posilki", text):
         meals.append("half_board")
-    if re.search(r"sniadani|\bbb\b", text):
+    # "śniadania i obiadokolacje" is half board, not breakfast only.
+    breakfast_text = re.sub(r"sniadani\w*\s+i\s+obiadokolac\w*", "", text)
+    if re.search(r"sniadani|\bbb\b", breakfast_text):
         meals.append("bed_and_breakfast")
     if meals:
         raw["meal_types"] = meals

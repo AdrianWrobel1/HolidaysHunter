@@ -76,6 +76,13 @@ def test_rules_budget_formats(query, budget):
     assert c.budget == Decimal(budget)
 
 
+def test_rules_half_board_is_not_breakfast_only():
+    c, _ = _crit("Grecja, śniadania i obiadokolacje")
+    assert c.meal_types == ["half_board"]
+    c, _ = _crit("same śniadania")
+    assert c.meal_types == ["bed_and_breakfast"]
+
+
 def test_sanitize_rejects_model_garbage():
     raw = {
         "countries": ["Grecja", "Narnia", "greece"],
@@ -105,6 +112,9 @@ def test_numbers_guard():
     assert numbers_are_grounded("Ocena 8,7/10, ok. 26°C.", allowed)  # small numbers are free
     assert not numbers_are_grounded("Tylko 1999 zł!", allowed)
     assert not numbers_are_grounded("Oszczędzasz 300 zł.", allowed)
+    assert not numbers_are_grounded("Cena 9,9 tys. zł", allowed)  # multiplier
+    assert not numbers_are_grounded("Tylko 10k!", allowed)
+    assert numbers_are_grounded("Cena 2,45 tys. zł", allowed)
     assert not numbers_are_grounded("Cena 9.999,00 zł", allowed)  # mixed separators
     assert not numbers_are_grounded("Cena 9,999.00 zł", allowed)
     assert numbers_are_grounded("Cena 2.450,00 zł", allowed)

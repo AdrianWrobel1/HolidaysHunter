@@ -160,27 +160,40 @@ _NUMBER_RE = re.compile(r"\d+(?:[\s\u00a0]\d{3}(?!\d))*(?:[.,]\d+)*")
 def _numbers(text: str) -> list[float]:
     """Numbers in ``text``. Unparseable tokens yield inf, so the guard fails closed."""
     out: list[float] = []
-    for raw in _NUMBER_RE.findall(text):
-        token = re.sub(r"[\s\u00a0]", "", raw)
-        try:
-            if "." in token and "," in token:
-                # Mixed: the last separator is the decimal one ("9.999,00", "9,999.00").
-                dec = "," if token.rfind(",") > token.rfind(".") else "."
-                other = "." if dec == "," else ","
-                parts = token.split(dec)
-                if len(parts) != 2 or not re.fullmatch(r"\d{1,3}(\%s\d{3})*" % other, parts[0]):
-                    raise ValueError(token)
-                out.append(float(parts[0].replace(other, "") + "." + parts[1]))
-            elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", token):
-                out.append(float(re.sub(r"[.,]", "", token)))  # "3.500" = thousands
-            elif token.count(".") + token.count(",") <= 1:
-                out.append(float(token.replace(",", ".")))  # "8,5", "2100"
-            else:
-                # Dates like "15.03.2031": check each part on its own.
-                out.extend(float(p) for p in re.split(r"[.,]", token))
-        except ValueError:
-            out.append(float("inf"))
+    for match in _NUMBER_RE.finditer(text):
+        before = len(out)
+        _parse_token(match.group(0), out)
+        # "9,9 tys. zł" / "10k" / "1,2 mln": scale, so the small-number exemption can't hide it.
+        suffix = _MULTIPLIER_RE.match(text, match.end())
+        if suffix:
+            factor = 1_000_000 if suffix.group(1).lower().startswith("mln") else 1000
+            out[before:] = [n * factor for n in out[before:]]
     return out
+
+
+_MULTIPLIER_RE = re.compile(r"[\s\u00a0]*(tys|k\b|mln)", re.I)
+
+
+def _parse_token(raw: str, out: list[float]) -> None:
+    token = re.sub(r"[\s\u00a0]", "", raw)
+    try:
+        if "." in token and "," in token:
+            # Mixed: the last separator is the decimal one ("9.999,00", "9,999.00").
+            dec = "," if token.rfind(",") > token.rfind(".") else "."
+            other = "." if dec == "," else ","
+            parts = token.split(dec)
+            if len(parts) != 2 or not re.fullmatch(r"\d{1,3}(\%s\d{3})*" % other, parts[0]):
+                raise ValueError(token)
+            out.append(float(parts[0].replace(other, "") + "." + parts[1]))
+        elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", token):
+            out.append(float(re.sub(r"[.,]", "", token)))  # "3.500" = thousands
+        elif token.count(".") + token.count(",") <= 1:
+            out.append(float(token.replace(",", ".")))  # "8,5", "2100"
+        else:
+            # Dates like "15.03.2031": check each part on its own.
+            out.extend(float(p) for p in re.split(r"[.,]", token))
+    except ValueError:
+        out.append(float("inf"))
 
 
 def _collect_numbers(obj: Any, acc: set[float]) -> None:
