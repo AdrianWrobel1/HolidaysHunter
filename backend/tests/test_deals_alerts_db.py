@@ -17,7 +17,7 @@ from app.main import app
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
 from app.models.travel_profile import TravelProfile
-from app.models.watchlist import OfferWatchlist
+from app.models.watchlist import OfferIgnore, OfferWatchlist
 
 
 @pytest.fixture
@@ -202,3 +202,19 @@ async def test_variant_compared_with_cheapest_announced_price(ctx):
     deal.price_per_person, deal.price_total = Decimal(2600), Decimal(5200)
     await evaluate_deal_alerts(session, [deal], sender=out)  # dearer than 2500: silence
     assert len(out.messages) == 2
+
+
+async def test_ignored_watched_offer_stays_silent(ctx):
+    session, country = ctx
+    market, _deal, _twin = await _seed(session, country)
+    watched = market[5]
+    session.add(OfferWatchlist(user_chat_id="chat", offer_id=watched.id,
+                               last_notified_price=watched.price_per_person))
+    session.add(OfferIgnore(user_chat_id="chat", offer_id=watched.id))
+    await session.flush()
+    await rescore_countries(session, [country])
+    watched.price_per_person -= Decimal(400)
+    watched.price_total = watched.price_per_person * 2
+    out = Outbox()
+    await evaluate_deal_alerts(session, [watched], sender=out)
+    assert out.messages == []

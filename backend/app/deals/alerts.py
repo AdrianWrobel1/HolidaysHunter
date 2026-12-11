@@ -155,7 +155,10 @@ async def _watch_alerts(session: AsyncSession, offers: dict, now: datetime) -> l
         await session.execute(select(OfferWatchlist).where(OfferWatchlist.offer_id.in_(list(offers))))
     ).scalars().all()
     out: list[PendingAlert] = []
+    ignored = await _ignored_offer_ids(session, [r.offer_id for r in rows])
     for row in rows:
+        if row.offer_id in ignored:
+            continue  # "Ignoruj" wins over an older "Obserwuj"
         offer = offers[row.offer_id]
         current = Decimal(offer.price_per_person)
         if row.last_notified_price is None:
