@@ -281,7 +281,7 @@ def summarize_trip(
                 entry[name] = fc[name]
             elif name in normal:
                 entry[name] = normal[name]
-        entry["source"] = "forecast" if fc else "climate"
+        entry["source"] = "forecast" if fc else "climate" if normal else "none"
         days.append(entry)
         current += timedelta(days=1)
 
@@ -289,21 +289,27 @@ def summarize_trip(
         values = [d[name] for d in days if name in d]
         return round(mean(values), 1) if values else None
 
+    # Whole-trip totals only when every day has data; a partial sum would look like less rain.
+    covered = [d for d in days if d["source"] != "none"]
+    partial = len(covered) < len(days)
     rain_probs = [d["rain_prob"] for d in days if "rain_prob" in d]
-    rainy_days = round(sum(rain_probs), 1) if rain_probs else None
-    sources = {d["source"] for d in days}
+    complete_rain = bool(days) and len(rain_probs) == len(days)
+    rainy_days = round(sum(rain_probs), 1) if complete_rain else None
+    rain_mm = [d["rain_mm"] for d in days if "rain_mm" in d]
+    sources = {d["source"] for d in covered}
     source = "forecast" if sources == {"forecast"} else "mixed" if len(sources) > 1 else "climate"
     tmax, sea = avg("tmax"), avg("sea")
-    rain_share = (rainy_days / len(days)) if rainy_days is not None and days else None
+    rain_share = sum(rain_probs) / len(rain_probs) if rain_probs else None
     return {
+        "partial": partial,
+        "covered_days": len(covered),
         "source": source,
         "air_temp_max": tmax,
         "air_temp_min": avg("tmin"),
         "sea_temp": sea,
         "sunshine_hours": avg("sun_h"),
         "rainy_days": rainy_days,
-        "precipitation_mm": round(sum(d["rain_mm"] for d in days if "rain_mm" in d), 1)
-        if any("rain_mm" in d for d in days) else None,
+        "precipitation_mm": round(sum(rain_mm), 1) if days and len(rain_mm) == len(days) else None,
         "trip_days": len(days),
         "summary": _label(tmax, sea, rain_share),
         "daily": days,
@@ -353,7 +359,10 @@ async def trip_weather(
         "sea_years": normals.get("sea_years", []),
         "provider": "Open-Meteo (ERA5, Marine API, Forecast API)",
         "note": (
-            "Średnie z tych samych dni w poprzednich latach, nie prognoza."
+            f"Dane tylko dla {result['covered_days']} z {result['trip_days']} dni; "
+            "sumy opadów pominięte."
+            if result["partial"]
+            else "Średnie z tych samych dni w poprzednich latach, nie prognoza."
             if result["source"] == "climate"
             else "Prognoza Open-Meteo; dni poza zasięgiem prognozy uzupełnione średnimi z lat."
         ),

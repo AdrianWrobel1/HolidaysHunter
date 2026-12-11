@@ -330,3 +330,37 @@ async def test_cache_writes_do_not_collide_on_unique_keys(db_session):
         select(DestinationLocation.latitude).where(DestinationLocation.key == key))).scalar_one()
     assert stored == {"n": 2} and lat == 1.0
     await db_session.rollback()
+
+
+def test_partial_weather_has_no_whole_trip_rain_totals():
+    soon = date.today()
+    forecast = {(soon + timedelta(days=i)).isoformat(): {"tmax": 30.0, "rain_prob": 1.0, "rain_mm": 5.0}
+                for i in range(2)}
+    s = summarize_trip(soon, soon + timedelta(days=7), {}, forecast)
+    assert s["partial"] and s["covered_days"] == 2 and s["trip_days"] == 7
+    assert s["rainy_days"] is None and s["precipitation_mm"] is None
+    assert s["source"] == "forecast"
+    assert s["summary"].endswith("często pada")  # share from the days we do know
+
+
+@pytest.mark.asyncio
+async def test_reviews_match_hotel_names_with_accents(db_session):
+    from app.enrichment.reviews import review_summary
+
+    now = datetime.now(UTC)
+    tag = uuid.uuid4().hex[:6]
+    common = dict(
+        title="t", country="Tunezja", region="Djerba", departure_city="Katowice", adults=2, children=0,
+        transport_type="flight", currency="PLN", is_available=True, first_seen_at=now, last_seen_at=now,
+        meal_type="all_inclusive", departure_date=date(2027, 6, 1), return_date=date(2027, 6, 8),
+        duration_nights=7, price_total=Decimal("5000"), price_per_person=Decimal("2500"),
+    )
+    rated = Offer(external_id=f"r{tag}", provider="itaka", hotel_name=f"Méditerranée Thalasso {tag}",
+                  hotel_rating=8.8, review_count=400, review_source="itaka", **common)
+    unrated = Offer(external_id=f"u{tag}", provider="tui", hotel_name=f"Mediterranee Thalasso {tag}",
+                    **common)
+    db_session.add_all([rated, unrated])
+    await db_session.flush()
+    s = await review_summary(db_session, unrated)
+    assert s["has_data"] and s["sources"][0]["source"] == "itaka"
+    await db_session.rollback()

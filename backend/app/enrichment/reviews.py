@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import lazyload
 
@@ -35,6 +35,10 @@ SOURCE_LABELS = {
     "tripadvisor": "TripAdvisor (przez TUI)",
 }
 
+# Lowercase accented letters seen in hotel names -> plain letters (same result as fold()).
+_ACCENTED = "ąćęłńóśźżáàâäãåéèêëíìîïñòôöõúùûüçýÿšžčřďťňőű"
+_PLAIN = "acelnoszzaaaaaaeeeeiiiinoooouuuucyyszcrdtnou"
+
 PRO_SCORE = 8.5
 CON_SCORE = 7.0
 FEW_REVIEWS = 20
@@ -57,7 +61,9 @@ async def _same_hotel_offers(session: AsyncSession, offer: Offer) -> list[Offer]
         .where(Offer.country == offer.country, Offer.hotel_rating.is_not(None))
     )
     if len(longest_word) >= 3:
-        stmt = stmt.where(Offer.hotel_name.ilike(f"%{longest_word}%"))
+        # Compare folded to folded: "Méditerranée" must match the key word "mediterranee".
+        folded_name = func.translate(func.lower(Offer.hotel_name), _ACCENTED, _PLAIN)
+        stmt = stmt.where(folded_name.like(f"%{longest_word}%"))
     candidates = (await session.execute(stmt)).scalars().all()
     return [o for o in candidates if hotel_key(o.hotel_name) == key] or (
         [offer] if offer.hotel_rating is not None else []

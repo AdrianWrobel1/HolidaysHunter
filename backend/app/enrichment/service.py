@@ -112,7 +112,12 @@ async def compare_offers(session: AsyncSession, ids: list[UUID]) -> dict:
             })
 
     def weather_value(name):
-        return lambda e: e["weather"].get(name) if e["weather"].get("available") else None
+        # Offers with incomplete weather data don't take part: a partial trip isn't comparable.
+        return lambda e: (
+            e["weather"].get(name)
+            if e["weather"].get("available") and not e["weather"].get("partial")
+            else None
+        )
 
     best = {
         "lowest_package_price_per_person": _pick(entries, lambda e: e["offer"]["price_per_person"], highest=False),
