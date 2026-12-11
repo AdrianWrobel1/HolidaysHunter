@@ -102,3 +102,14 @@ def test_not_enough_history_is_said_honestly():
     rec = recommend(curve, usable, lead_days=80)
     assert rec["verdict"] == "insufficient_data"
     assert "Za mało historii" in rec["message"]
+
+
+def test_missing_later_history_is_not_a_buy_now():
+    # tracked only from 200 to 40 days before departure: nothing known closer in
+    tracked = []
+    for i in range(12):
+        t = _tracked(date(2027, 7, 1) + timedelta(days=i), [(200, 0), (80, -5)])
+        t.last_seen_at = t.last_seen_at - timedelta(days=39)
+        tracked.append(t)
+    curve, usable = build_curve(tracked)
+    assert recommend(curve, usable, lead_days=45)["verdict"] == "insufficient_data"

@@ -139,9 +139,16 @@ def recommend(curve: list[dict], usable: int, lead_days: int | None) -> dict:
             "cheapest_bucket": cheapest["bucket"],
         }
     if not later:
+        if lead_days <= 7:  # final booking window: nothing left to wait for
+            return {
+                "verdict": "buy_now",
+                "message": "Do wylotu zostało niewiele czasu, nie ma na co czekać.",
+                "cheapest_bucket": cheapest["bucket"],
+            }
         return {
-            "verdict": "buy_now",
-            "message": "Do wylotu zostało niewiele czasu, nie ma na co czekać.",
+            "verdict": "insufficient_data",
+            "message": "Brak historii cen z okresu bliżej wylotu, więc nie wiemy, czy warto czekać.",
+            "current_bucket": current_label,
             "cheapest_bucket": cheapest["bucket"],
         }
     best_later = min(later, key=lambda c: c["relative_price_pct"])
