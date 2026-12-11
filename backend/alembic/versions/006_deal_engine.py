@@ -1,7 +1,7 @@
 """Deal engine: deal score columns on offers + saved search notification state.
 
-Revision ID: 005_deal_engine
-Revises: 004_v3_alerts_watchlist_timeline
+Revision ID: 006_deal_engine
+Revises: 005_offer_enrichments (PR #5)
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from alembic import op
 
-revision = "005_deal_engine"
-down_revision = "004_v3_alerts_watchlist_timeline"
+revision = "006_deal_engine"
+down_revision = "005_offer_enrichments"
 branch_labels = None
 depends_on = None
 
