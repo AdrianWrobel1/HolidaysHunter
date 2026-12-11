@@ -66,6 +66,9 @@ def test_rules_majorka_is_not_may_and_months_inflect():
         ("do 4 000 zł", 4000),
         ("do 4.000 zł", 4000),
         ("budżet 3500", 3500),
+        ("Egipt za 7 dni, budżet 4000 zł", 4000),
+        ("Grecja za 7 nocy do 3000", 3000),
+        ("za 12 dni do 3500", 3500),
     ],
 )
 def test_rules_budget_formats(query, budget):
@@ -102,6 +105,11 @@ def test_numbers_guard():
     assert numbers_are_grounded("Ocena 8,7/10, ok. 26°C.", allowed)  # small numbers are free
     assert not numbers_are_grounded("Tylko 1999 zł!", allowed)
     assert not numbers_are_grounded("Oszczędzasz 300 zł.", allowed)
+    assert not numbers_are_grounded("Cena 9.999,00 zł", allowed)  # mixed separators
+    assert not numbers_are_grounded("Cena 9,999.00 zł", allowed)
+    assert numbers_are_grounded("Cena 2.450,00 zł", allowed)
+    assert not numbers_are_grounded("Wylot 7, 9999 zł", allowed)  # not "7.9999"
+    assert numbers_are_grounded("Wylot 15.03.2031, 2 450 zł", allowed)
 
 
 # --------------------------------------------------------------------------- DB scenarios

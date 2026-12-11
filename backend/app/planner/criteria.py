@@ -340,9 +340,12 @@ def parse_with_rules(
         raw["departure_cities"] = deps
 
     # Budget: "do 4000 zł", "4k", "budżet 5 tys"
-    m = re.search(
-        rf"(?:do|max|maks\w*|budzet\w*|za)\s*{_NUM}\s*(k\b|tys\.?|zl|pln)?", text
-    ) or re.search(rf"{_NUM}\s*(k\b|tys\.?|zl|pln)", text)
+    # Prefer amounts with a currency/thousands suffix; a bare number after
+    # "do/za/budżet" must not be a duration, head count or star rating.
+    m = re.search(rf"{_NUM}\s*(k\b|tys\.?|zl|pln)", text) or re.search(
+        rf"(?:do|max|maks\w*|budzet\w*|za)\s*{_NUM}(?![\d.,])(?!\s*(?:noc|dni|dzien|tydz|os|dorosl|dzieci|\*|gwiazd))()",
+        text,
+    )
     if m:
         value = _amount(m.group(1), m.group(2))
         if value is not None:

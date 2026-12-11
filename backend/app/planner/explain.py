@@ -151,21 +151,35 @@ Twarde zasady:
 Zwróć wyłącznie obiekt JSON."""
 
 
-_NUMBER_RE = re.compile(r"\d[\d\s .,]*\d|\d")
+# A number: digits, optional space-grouped thousands ("2 100"), then optional
+# "."/"," groups ("9.999,00", "8,5", "15.03.2031"). Separators must sit between
+# digits, so "7, 2100" is two numbers, not 7.21.
+_NUMBER_RE = re.compile(r"\d+(?:[\s\u00a0]\d{3}(?!\d))*(?:[.,]\d+)*")
 
 
 def _numbers(text: str) -> list[float]:
-    out = []
+    """Numbers in ``text``. Unparseable tokens yield inf, so the guard fails closed."""
+    out: list[float] = []
     for raw in _NUMBER_RE.findall(text):
-        cleaned = re.sub(r"[\s ]", "", raw)
-        # "3.500" / "3,500" as thousands separators vs "8,5" decimals
-        if re.fullmatch(r"\d{1,3}([.,]\d{3})+", cleaned):
-            cleaned = re.sub(r"[.,]", "", cleaned)
-        cleaned = cleaned.replace(",", ".").rstrip(".")
+        token = re.sub(r"[\s\u00a0]", "", raw)
         try:
-            out.append(float(cleaned))
+            if "." in token and "," in token:
+                # Mixed: the last separator is the decimal one ("9.999,00", "9,999.00").
+                dec = "," if token.rfind(",") > token.rfind(".") else "."
+                other = "." if dec == "," else ","
+                parts = token.split(dec)
+                if len(parts) != 2 or not re.fullmatch(r"\d{1,3}(\%s\d{3})*" % other, parts[0]):
+                    raise ValueError(token)
+                out.append(float(parts[0].replace(other, "") + "." + parts[1]))
+            elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", token):
+                out.append(float(re.sub(r"[.,]", "", token)))  # "3.500" = thousands
+            elif token.count(".") + token.count(",") <= 1:
+                out.append(float(token.replace(",", ".")))  # "8,5", "2100"
+            else:
+                # Dates like "15.03.2031": check each part on its own.
+                out.extend(float(p) for p in re.split(r"[.,]", token))
         except ValueError:
-            continue
+            out.append(float("inf"))
     return out
 
 
