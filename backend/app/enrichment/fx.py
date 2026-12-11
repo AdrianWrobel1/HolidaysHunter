@@ -9,6 +9,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.enrichment.store import upsert
 from app.models.enrichment import AppSetting
 
 logger = logging.getLogger(__name__)
@@ -52,11 +53,7 @@ async def get_rates(
     if len(rates) == 2:
         rates["source"] = f"NBP {effective}"
         value = {"rates": rates, "fetched_at": now.isoformat()}
-        if row:
-            row.value = value
-        else:
-            session.add(AppSetting(key=FX_KEY, value=value))
-        await session.flush()
+        await upsert(session, AppSetting, "key", {"key": FX_KEY, "value": value})
         return rates
     if row:  # stale NBP rates beat the configured fallback
         return row.value["rates"]

@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enrichment.locations import Location
+from app.enrichment.store import upsert
 from app.models.enrichment import ClimateNormals
 
 logger = logging.getLogger(__name__)
@@ -181,16 +182,10 @@ async def get_normals(
         raise WeatherUnavailable(str(exc)) from exc
     if not data["days"]:
         raise WeatherUnavailable("no climate data for this location")
-    if row:
-        row.data, row.fetched_at = data, now
-    else:
-        session.add(
-            ClimateNormals(
-                grid_key=key, latitude=location.latitude, longitude=location.longitude,
-                data=data, fetched_at=now,
-            )
-        )
-    await session.flush()
+    await upsert(session, ClimateNormals, "grid_key", {
+        "grid_key": key, "latitude": location.latitude, "longitude": location.longitude,
+        "data": data, "fetched_at": now,
+    })
     return data
 
 
@@ -327,8 +322,12 @@ async def trip_weather(
     today = today or date.today()
     own_client = client is None
     client = client or httpx.AsyncClient(timeout=30)
+    normals_error: WeatherUnavailable | None = None
     try:
-        normals = await get_normals(session, location, client, today)
+        try:
+            normals = await get_normals(session, location, client, today)
+        except WeatherUnavailable as exc:
+            normals, normals_error = {}, exc
         forecast = None
         if departure <= today + timedelta(days=FORECAST_DAYS - 1) and return_date >= today:
             try:
@@ -338,6 +337,8 @@ async def trip_weather(
     finally:
         if own_client:
             await client.aclose()
+    if normals_error and not forecast:
+        raise normals_error
 
     result = summarize_trip(departure, return_date, normals, forecast)
     result["location"] = {

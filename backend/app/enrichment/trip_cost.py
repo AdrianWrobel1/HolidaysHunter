@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enrichment.locations import SINAI_REGIONS, fold
+from app.enrichment.store import upsert
 from app.models.enrichment import AppSetting
 
 SETTINGS_KEY = "trip_cost_settings"
@@ -66,15 +67,7 @@ async def load_settings(session: AsyncSession) -> TripCostSettings:
 
 
 async def save_settings(session: AsyncSession, settings: TripCostSettings) -> TripCostSettings:
-    row = (
-        await session.execute(select(AppSetting).where(AppSetting.key == SETTINGS_KEY))
-    ).scalar_one_or_none()
-    value = settings.model_dump()
-    if row:
-        row.value = value
-    else:
-        session.add(AppSetting(key=SETTINGS_KEY, value=value))
-    await session.flush()
+    await upsert(session, AppSetting, "key", {"key": SETTINGS_KEY, "value": settings.model_dump()})
     return settings
 
 

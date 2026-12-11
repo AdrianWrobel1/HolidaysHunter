@@ -17,6 +17,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.enrichment.store import upsert
 from app.models.enrichment import DestinationLocation
 
 logger = logging.getLogger(__name__)
@@ -210,22 +211,17 @@ async def resolve_location(
         return None
 
     lat, lon, label, source = found
-    row = DestinationLocation(key=key, label=label, latitude=lat, longitude=lon, source=source)
-    session.add(row)
-    await session.flush()
+    # A concurrent request may have stored this destination meanwhile: keep the first one.
+    await upsert(session, DestinationLocation, "key", {
+        "key": key, "label": label, "latitude": lat, "longitude": lon, "source": source,
+    }, overwrite=False)
     return Location(key, label, lat, lon, source)
 
 
 async def set_manual_location(
     session: AsyncSession, key: str, label: str, latitude: float, longitude: float
 ) -> Location:
-    row = (
-        await session.execute(select(DestinationLocation).where(DestinationLocation.key == key))
-    ).scalar_one_or_none()
-    if row is None:
-        row = DestinationLocation(key=key, label=label, latitude=latitude, longitude=longitude, source="manual")
-        session.add(row)
-    else:
-        row.label, row.latitude, row.longitude, row.source = label, latitude, longitude, "manual"
-    await session.flush()
+    await upsert(session, DestinationLocation, "key", {
+        "key": key, "label": label, "latitude": latitude, "longitude": longitude, "source": "manual",
+    })
     return Location(key, label, latitude, longitude, "manual")

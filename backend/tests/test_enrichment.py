@@ -291,3 +291,42 @@ async def test_api_compare_and_single_endpoints(db_session, fake_web):
     assert client.get(f"/api/offers/{uuid.uuid4()}/weather").status_code == 404
     assert client.get("/api/weather/locations").status_code == 200
     client.put("/api/trip-cost/settings", json={})  # reset for other tests
+
+
+@pytest.mark.asyncio
+async def test_forecast_still_used_when_climate_archive_fails(db_session):
+    class ArchiveDown(FakeWeb):
+        def handler(self, request):
+            if request.url.host == "archive-api.open-meteo.com":
+                return httpx.Response(502)
+            return super().handler(request)
+
+    fake = ArchiveDown()
+    async with fake.client() as client:
+        loc = await resolve_location(db_session, "Turcja", "Kemer", None, client)
+        soon = date.today() + timedelta(days=1)
+        near = await trip_weather(db_session, loc, soon, soon + timedelta(days=5), client=client)
+        assert near["source"] == "forecast" and near["air_temp_max"] == 40.0
+        far = date.today() + timedelta(days=200)
+        with pytest.raises(Exception, match="502|Weather"):
+            await trip_weather(db_session, loc, far, far + timedelta(days=5), client=client)
+    await db_session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_cache_writes_do_not_collide_on_unique_keys(db_session):
+    from app.enrichment.store import upsert
+    from app.models.enrichment import AppSetting, DestinationLocation
+
+    key = f"race-{uuid.uuid4().hex}"
+    for value in ({"n": 1}, {"n": 2}):  # second insert of the same key used to fail
+        await upsert(db_session, AppSetting, "key", {"key": key, "value": value})
+    loc = {"key": key, "label": "x", "latitude": 1.0, "longitude": 2.0, "source": "curated"}
+    await upsert(db_session, DestinationLocation, "key", loc, overwrite=False)
+    await upsert(db_session, DestinationLocation, "key", {**loc, "latitude": 9.0}, overwrite=False)
+    from sqlalchemy import select
+    stored = (await db_session.execute(select(AppSetting.value).where(AppSetting.key == key))).scalar_one()
+    lat = (await db_session.execute(
+        select(DestinationLocation.latitude).where(DestinationLocation.key == key))).scalar_one()
+    assert stored == {"n": 2} and lat == 1.0
+    await db_session.rollback()
