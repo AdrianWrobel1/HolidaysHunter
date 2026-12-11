@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -68,8 +69,12 @@ class Offer(Base):
     offer_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
 
-    # Scoring
+    # Scoring. deal_score is the single score (app.deals.engine); travel_score
+    # mirrors it for older clients.
     travel_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deal_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    deal_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    deal_scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Status
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
@@ -103,6 +108,7 @@ class Offer(Base):
         Index("ix_offer_departure_date", "departure_date"),
         Index("ix_offer_price_per_person", "price_per_person"),
         Index("ix_offer_travel_score", "travel_score"),
+        Index("ix_offer_deal_score", "deal_score"),
         Index("ix_offer_is_available", "is_available"),
     )
 
