@@ -24,7 +24,8 @@ async def telegram_webhook(
 ) -> dict[str, bool]:
     # Commands are accepted only in webhook mode. A webhook left registered after
     # switching to "off" (or "polling") must not keep executing commands.
-    if not telegram_bot_listener.is_configured or settings.resolved_telegram_mode != "webhook":
+    # Muting notifications (set_enabled(False)) must not disable commands.
+    if not telegram_bot_listener.has_token or settings.resolved_telegram_mode != "webhook":
         raise HTTPException(status_code=404, detail="Not found")
     if not telegram_bot_listener.is_valid_webhook_secret(x_telegram_bot_api_secret_token):
         raise HTTPException(status_code=401, detail="Invalid secret")
