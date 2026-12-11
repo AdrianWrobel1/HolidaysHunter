@@ -26,6 +26,8 @@ export function similarQuery(o: OfferDetailResponse): { params: OfferQueryParams
       meal_type: o.meal_type,
       hotel_stars: o.hotel_stars ?? undefined,
       adults: o.adults,
+      // Cena za osobę zależy od składu (zniżki dla dzieci), więc porównujemy ten sam skład.
+      children: o.children,
       date_from: from,
       date_to: to,
       page_size: 100,

@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BookmarkCheck, BookmarkPlus, ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 
 import { OfferListCard, OfferListCardSkeleton } from '@/components/offers/OfferListCard';
@@ -13,6 +13,7 @@ import { createTravelProfile, fetchFilterOptions, fetchOffers } from '@/lib/api'
 import { filtersToProfile } from '@/lib/profiles';
 import { countActive, parseFilters, serializeFilters, SORTS, summarize, toQueryParams, type SearchFilters, type SortKey } from '@/lib/searchParams';
 import { FiltersSheet } from './FiltersSheet';
+import { LAST_SEARCH_KEY } from './lastSearch';
 
 const PAGE_SIZE = 20;
 const offerWord = (n: number) =>
@@ -32,6 +33,11 @@ export function SearchScreen() {
   const savedKey = serializeFilters(filters);
   const [savedFor, setSavedFor] = useState<string | null>(null);
   const saved = savedFor === savedKey;
+
+  // Zapamiętujemy ostatnie wyszukiwanie, żeby "Wróć" na stronie oferty wracało do tych samych filtrów.
+  useEffect(() => {
+    sessionStorage.setItem(LAST_SEARCH_KEY, savedKey ? `/?${savedKey}` : '/');
+  }, [savedKey]);
 
   const update = (next: SearchFilters) => {
     const qs = serializeFilters(next);

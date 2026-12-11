@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronLeft } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 import { OfferImage } from '@/components/offers/OfferImage';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/format';
 import { resolveOfferBookingUrl } from '@/lib/urlUtils';
 import { cn } from '@/lib/utils';
+import { BackToSearch } from './BackToSearch';
 import { PriceComparisonBar } from './PriceComparisonBar';
 import { PriceHistoryChart } from './PriceHistoryChart';
 import { useSameHotel, useSimilarOffers } from './useOfferContext';
@@ -71,9 +72,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
     <article className="pb-28">
       <div className="relative">
         <OfferImage src={offer.image_url} alt={offer.hotel_name} className="h-[260px] w-full" />
-        <Link href="/" aria-label="Wróć" className="absolute left-3 top-3 flex size-11 items-center justify-center rounded-full bg-card shadow-sm">
-          <ChevronLeft className="size-5" aria-hidden="true" />
-        </Link>
+        <BackToSearch />
       </div>
 
       <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 pt-4">
