@@ -23,7 +23,6 @@ from app.planner.climate import (
     COUNTRY_MAX_TEMP_C,
     REGION_MAX_TEMP_C,
     max_temp,
-    months_between,
 )
 from app.planner.schemas import TripCriteria
 
@@ -80,6 +79,8 @@ def _conditions(c: TripCriteria, today: date, budget_tolerance: Decimal) -> list
                         Offer.region.ilike(f"%{r}%"),
                         Offer.city.ilike(f"%{r}%"),
                         Offer.title.ilike(f"%{r}%"),
+                    # e.g. Itaka stores "Wyspy Kanaryjskie" as the country.
+                    Offer.country.ilike(f"%{r}%"),
                     )
                     for r in c.regions
                 ]
@@ -314,22 +315,8 @@ async def select_offers(
 ) -> Selection:
     warnings: list[str] = []
     c = criteria
-    if c.min_temp_c is not None and not c.countries:
-        # Restrict the SQL query to destinations that can be warm enough at all.
-        # Without an upper date any future month is searchable, so check all of them.
-        start = c.date_from or today
-        end = c.date_to or (start + timedelta(days=365))
-        months = months_between(start, end)
-        warm = [
-            country
-            for country, temps in COUNTRY_MAX_TEMP_C.items()
-            if any(temps[m - 1] >= c.min_temp_c for m in months)
-        ]
-        canary_warm = any(max_temp("Hiszpania", "Teneryfa", m) >= c.min_temp_c for m in months)
-        if canary_warm and "Hiszpania" not in warm:
-            warm.append("Hiszpania")
-        c = replace_criteria(c, countries=warm)
-
+    # Temperature is enforced by the SQL predicate in _conditions, per departure
+    # month, so relaxed date ranges are re-evaluated automatically.
     relaxations: list[str] = []
     tol = Decimal(1)
     offers = await _fetch(session, c, today, tol)

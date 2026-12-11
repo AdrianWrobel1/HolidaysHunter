@@ -58,6 +58,21 @@ def test_rules_majorka_is_not_may_and_months_inflect():
     assert c.date_from == date(2031, 5, 1) and c.countries == ["Turcja"]
 
 
+@pytest.mark.parametrize(
+    ("query", "budget"),
+    [
+        ("tydzień do 4,5 tys zł", 4500),
+        ("do 4.5k", 4500),
+        ("do 4 000 zł", 4000),
+        ("do 4.000 zł", 4000),
+        ("budżet 3500", 3500),
+    ],
+)
+def test_rules_budget_formats(query, budget):
+    c, _ = _crit(query)
+    assert c.budget == Decimal(budget)
+
+
 def test_sanitize_rejects_model_garbage():
     raw = {
         "countries": ["Grecja", "Narnia", "greece"],
@@ -207,6 +222,32 @@ async def test_temperature_filter_runs_before_candidate_limit(db_session, seeded
         db_session, PlannerRequest(query="tydzień, gorąco"), today=TODAY
     )
     assert [o.hotel_name for o in resp.offers] == ["Kreta Lato"]
+
+
+async def test_canaries_region_matches_stored_country(db_session, seeded, no_gemini):
+    resp = await service_mod.plan_trip(
+        db_session, PlannerRequest(query="Wyspy Kanaryjskie w czerwcu"), today=TODAY
+    )
+    assert [o.hotel_name for o in resp.offers] == ["Fuerte Hotel"]
+
+
+async def test_date_relaxation_reevaluates_temperature(db_session, no_gemini):
+    # Greece: April ~21°C, May ~25°C. Wish "end of April, warm" relaxes into early May.
+    offer = _offer(hotel_name="Kreta Maj", country="Grecja", region="Kreta",
+                   price_per_person=2500, departure_date=date(2031, 5, 3))
+    db_session.add(offer)
+    await db_session.commit()
+    try:
+        from app.planner.schemas import TripCriteria
+        from app.planner.selector import select_offers
+
+        crit = TripCriteria(date_from=date(2031, 4, 25), date_to=date(2031, 4, 30), min_temp_c=24)
+        sel = await select_offers(db_session, crit, limit=5, today=TODAY)
+        assert [r.offer.hotel_name for r in sel.ranked] == ["Kreta Maj"]
+        assert sel.relaxations and "7 dni" in sel.relaxations[0]
+    finally:
+        await db_session.delete(offer)
+        await db_session.commit()
 
 
 async def test_plan_relaxes_budget_and_flags_it(db_session, seeded, no_gemini):

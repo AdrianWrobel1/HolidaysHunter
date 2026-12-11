@@ -287,15 +287,22 @@ def build_criteria_prompt(
 # --------------------------------------------------------------------------
 
 
+_NUM = r"(\d+(?:[.,]\d+)?(?:[\s\u00a0]\d{3})*)"
+
+
 def _amount(num: str, suffix: str | None) -> Decimal | None:
-    digits = re.sub(r"[\s. ]", "", num).replace(",", ".")
+    """Parse "4000", "4 000", "4.000", "4,5" (+ "tys"/"k") into PLN."""
+    compact = re.sub(r"[\s\u00a0]", "", num)
+    thousands = bool(suffix and _fold(suffix).startswith(("k", "tys")))
+    if not thousands and re.fullmatch(r"\d{1,3}([.,]\d{3})+", compact):
+        compact = re.sub(r"[.,]", "", compact)  # thousands grouping
+    else:
+        compact = compact.replace(",", ".")  # decimal fraction
     try:
-        value = Decimal(digits)
+        value = Decimal(compact)
     except InvalidOperation:
         return None
-    if suffix and _fold(suffix).startswith(("k", "tys")):
-        value *= 1000
-    return value
+    return value * 1000 if thousands else value
 
 
 def parse_with_rules(
@@ -334,8 +341,8 @@ def parse_with_rules(
 
     # Budget: "do 4000 zł", "4k", "budżet 5 tys"
     m = re.search(
-        r"(?:do|max|maks\w*|budzet\w*|za)\s*(\d[\d\s. ]*\d|\d)\s*(k\b|tys\.?|zl|pln)?", text
-    ) or re.search(r"(\d[\d\s. ]*\d|\d)\s*(k\b|tys\.?|zl|pln)", text)
+        rf"(?:do|max|maks\w*|budzet\w*|za)\s*{_NUM}\s*(k\b|tys\.?|zl|pln)?", text
+    ) or re.search(rf"{_NUM}\s*(k\b|tys\.?|zl|pln)", text)
     if m:
         value = _amount(m.group(1), m.group(2))
         if value is not None:
