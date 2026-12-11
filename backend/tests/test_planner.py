@@ -258,6 +258,23 @@ async def test_date_relaxation_reevaluates_temperature(db_session, no_gemini):
         await db_session.commit()
 
 
+def test_diversify_keeps_same_name_hotels_in_different_countries():
+    from app.planner.selector import Ranked, _diversify
+
+    def r(name, country, provider):
+        o = _offer(hotel_name=name, country=country, provider=provider, price_per_person=2000)
+        return Ranked(o, 50, 50, 50, None, None, 0, None, None, False, Decimal(4000))
+
+    picked = _diversify(
+        [r("Grand Hotel", "Grecja", "itaka"), r("Grand Hotel", "Grecja", "tui"),
+         r("Grand Hotel", "Turcja", "itaka")],
+        limit=5,
+    )
+    assert [(p.offer.country, p.offer.provider) for p in picked] == [
+        ("Grecja", "itaka"), ("Turcja", "itaka")
+    ]
+
+
 async def test_plan_relaxes_budget_and_flags_it(db_session, seeded, no_gemini):
     resp = await service_mod.plan_trip(
         db_session, PlannerRequest(query="Egipt w marcu do 2000 zł"), today=TODAY

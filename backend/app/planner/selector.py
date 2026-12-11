@@ -283,12 +283,12 @@ def _rank(
 
 def _diversify(ranked: list[Ranked], limit: int) -> list[Ranked]:
     """One offer per hotel; then at most 2 per region while alternatives exist."""
-    seen_hotels: set[str] = set()
+    # Same hotel name in the same country = same property, whichever provider sells it.
+    seen_hotels: set[tuple[str, str]] = set()
     per_hotel: list[Ranked] = []
     for r in ranked:
-        key = f"{r.offer.provider}|{r.offer.hotel_name}".lower()
-        hotel_key = r.offer.hotel_name.lower()
-        if hotel_key in seen_hotels or key in seen_hotels:
+        hotel_key = (r.offer.hotel_name.strip().lower(), r.offer.country.strip().lower())
+        if hotel_key in seen_hotels:
             continue
         seen_hotels.add(hotel_key)
         per_hotel.append(r)
