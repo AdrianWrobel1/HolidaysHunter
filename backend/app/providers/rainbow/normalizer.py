@@ -178,6 +178,12 @@ class RainbowNormalizer(BaseNormalizer):
             hotel_name=hotel_name,
             hotel_stars=stars_or_none(base.get("GwiazdkiHotelu")),
             hotel_rating=hotel_rating,
+            review_count=(
+                int(rating["IloscOcen"])
+                if hotel_rating is not None and isinstance(rating.get("IloscOcen"), int | float)
+                else None
+            ),
+            review_source="rainbow" if hotel_rating is not None else None,
             departure_date=departure_date,
             return_date=return_date,
             duration_nights=nights,

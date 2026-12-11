@@ -122,6 +122,15 @@ class TuiNormalizer(BaseNormalizer):
             hotel_name=hotel_name,
             hotel_stars=stars_or_none(raw_offer.get("hotelStandard")),
             hotel_rating=rating_to_10(raw_offer.get("tripAdvisorRating"), TUI_RATING_SCALE),
+            review_count=(
+                int(raw_offer["tripAdvisorReviewsNo"])
+                if isinstance(raw_offer.get("tripAdvisorReviewsNo"), int)
+                and not isinstance(raw_offer.get("tripAdvisorReviewsNo"), bool)
+                else None
+            ),
+            review_source=(
+                "tripadvisor" if raw_offer.get("tripAdvisorRating") is not None else None
+            ),
             departure_date=departure_date,
             return_date=return_date,
             duration_nights=nights,
