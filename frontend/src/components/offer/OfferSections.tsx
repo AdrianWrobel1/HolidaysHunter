@@ -70,11 +70,11 @@ export function DealScoreCard({ offer }: { offer: OfferDetailResponse }) {
             <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
               <div className="rounded-xl bg-secondary px-3 py-2">
                 <div className="text-xs text-muted-foreground">Ta oferta</div>
-                <div className="tabular font-semibold">{formatPrice(d.offer_ppn)}/os.</div>
+                <div className="tabular font-semibold">{formatPrice(d.offer_ppn)}/os./noc</div>
               </div>
               <div className="rounded-xl bg-secondary px-3 py-2">
                 <div className="text-xs text-muted-foreground">Mediana podobnych</div>
-                <div className="tabular font-semibold">{formatPrice(d.market_ppn)}/os.</div>
+                <div className="tabular font-semibold">{formatPrice(d.market_ppn)}/os./noc</div>
               </div>
               {d.discount_pct !== null && (
                 <div className="rounded-xl bg-secondary px-3 py-2">

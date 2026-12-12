@@ -119,16 +119,25 @@ export function SearchScreen() {
   const panelOpen = prefs.desktopFiltersOpen;
   const tags = activeTags(filters);
 
+  // Zapisane wyszukiwanie (profil w backendzie) nie zna tych filtrów; nie udajemy, że je zapisało.
+  const unsavable = [filters.query && 'nazwa', filters.ratingMin && 'ocena gości', filters.dealMin && 'ocena okazji'].filter(Boolean);
   const saveButton = active > 0 && (
     <Button
+      title={unsavable.length ? `Usuń filtry: ${unsavable.join(', ')}, żeby zapisać (zapisane wyszukiwania ich jeszcze nie obsługują)` : undefined}
       variant="link"
       size="sm"
       className="px-0"
-      disabled={saved || save.isPending}
+      disabled={saved || save.isPending || unsavable.length > 0}
       onClick={() => save.mutate(undefined, { onSuccess: () => setSavedFor(savedKey) })}
     >
       {saved ? <BookmarkCheck aria-hidden="true" /> : <BookmarkPlus aria-hidden="true" />}
-      {saved ? 'Zapisano w Obserwowanych' : save.isError ? 'Nie udało się, spróbuj ponownie' : 'Zapisz wyszukiwanie'}
+      {saved
+        ? 'Zapisano w Obserwowanych'
+        : save.isError
+          ? 'Nie udało się, spróbuj ponownie'
+          : unsavable.length
+            ? `Nie da się zapisać z filtrem: ${unsavable.join(', ')}`
+            : 'Zapisz wyszukiwanie'}
     </Button>
   );
 
