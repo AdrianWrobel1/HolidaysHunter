@@ -22,6 +22,7 @@ export function FiltersPanel({ filters, options, onApply }: Props) {
   const external = serializeFilters(filters);
   const [lastExternal, setLastExternal] = useState(external);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingKey = useRef<string | null>(null);
 
   // Adres zmienił się z zewnątrz (np. wstecz, zapisane wyszukiwanie) -> wczytaj go do formularza.
   if (external !== lastExternal) {
@@ -33,12 +34,25 @@ export function FiltersPanel({ filters, options, onApply }: Props) {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
+  // Adres zmienił się z innego powodu (sortowanie, pigułka ✕) w trakcie pisania:
+  // odkładana zmiana ma stary stan filtrów, więc ją porzucamy, żeby nie cofnęła tej nowej.
+  useEffect(() => {
+    if (timer.current && pendingKey.current !== external) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, [external]);
+
   const change = (patch: Partial<SearchFilters>) => {
     const next = { ...draft, ...patch };
     setDraft(next);
     const typed = ['query', 'nightsMin', 'nightsMax', 'priceMin', 'priceMax', 'adults', 'children'].some((k) => k in patch);
     if (timer.current) clearTimeout(timer.current);
-    const apply = () => onApply(next);
+    const apply = () => {
+      timer.current = null;
+      onApply(next);
+    };
+    pendingKey.current = serializeFilters(next);
     if (typed) timer.current = setTimeout(apply, 500);
     else apply();
   };

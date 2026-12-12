@@ -4,7 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 /** Formularz ustawień trzymanych na serwerze: wersja robocza + zapis. */
-export function useServerSettings<T>(key: string, load: () => Promise<T>, save: (v: T) => Promise<T>) {
+export function useServerSettings<T>(
+  key: string,
+  load: () => Promise<T>,
+  save: (v: T) => Promise<T>,
+  /** Zapytania liczone z tych ustawień, do odświeżenia po zapisie. */
+  dependents: string[][] = [],
+) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['settings', key], queryFn: load });
   const [draft, setDraft] = useState<T | null>(null);
@@ -13,6 +19,7 @@ export function useServerSettings<T>(key: string, load: () => Promise<T>, save: 
     mutationFn: save,
     onSuccess: (saved) => {
       qc.setQueryData(['settings', key], saved);
+      dependents.forEach((queryKey) => qc.invalidateQueries({ queryKey }));
       setDraft(null);
       setSavedAt(Date.now());
     },

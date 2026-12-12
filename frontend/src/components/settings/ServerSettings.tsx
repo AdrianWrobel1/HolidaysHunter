@@ -40,7 +40,7 @@ function LoadError({ what }: { what: string }) {
 
 /** Co i jak często importujemy z biur podróży. */
 export function ImportSettingsForm() {
-  const s = useServerSettings<ImportSettings>('import', fetchImportSettings, saveImportSettings);
+  const s = useServerSettings<ImportSettings>('import', fetchImportSettings, saveImportSettings, [['settings-status']]);
   const options = useQuery({ queryKey: ['import-options'], queryFn: fetchImportOptions, staleTime: 10 * 60_000 });
   const [extra, setExtra] = useState('');
   if (s.query.isPending) return <Loading />;
@@ -250,7 +250,7 @@ export function AlertSettingsForm() {
 
 /** Założenia do "prawdziwego kosztu wyjazdu". */
 export function TripCostSettingsForm() {
-  const s = useServerSettings<TripCostSettings>('trip-cost', fetchTripCostSettings, saveTripCostSettings);
+  const s = useServerSettings<TripCostSettings>('trip-cost', fetchTripCostSettings, saveTripCostSettings, [['trip-cost'], ['compare']]);
   const [newAirport, setNewAirport] = useState('');
   const [newCountry, setNewCountry] = useState('');
   if (s.query.isPending) return <Loading />;
