@@ -94,18 +94,4 @@ Klucz ustawiasz w `backend/.env`: `GEMINI_API_KEY=...` (z https://aistudio.googl
 
 Wszystkie kontenery mają `restart: unless-stopped`, więc gdy Docker Desktop startuje razem z Windowsem, aplikacja wstaje sama. Nie trzeba niczego odpalać ponownie. Jeśli zatrzymasz ją ręcznie (`docker compose -f .\docker-compose.prod.yml stop`), zostanie wyłączona do następnego `up -d`. Po zmianach w kodzie uruchom ponownie polecenie z punktu 2.
 
-## Na telefonie
-
-Aplikacja ma układ na telefon (dolny pasek) i na komputer (boczne menu, filtry obok wyników, siatka ofert). Przełącza się sama od szerokości okna 1024 px.
-
-**W domu (ta sama sieć Wi-Fi):**
-
-1. Na komputerze uruchom `scripts\telefon.ps1` (prawy przycisk → „Uruchom w programie PowerShell”). Skrypt raz doda regułę zapory dla portu 3000 (zapyta o uprawnienia administratora) i wypisze adres w stylu `http://192.168.1.23:3000`.
-2. Otwórz ten adres w przeglądarce telefonu.
-3. Dodaj stronę do ekranu głównego: Android (Chrome) menu ⋮ → „Dodaj do ekranu głównego”, iPhone (Safari) Udostępnij → „Do ekranu początkowego”. Otwiera się wtedy jak zwykła aplikacja, na pełnym ekranie.
-
-Jeśli telefon nie może się połączyć: sprawdź, czy Windows traktuje Wi-Fi jako sieć prywatną (Ustawienia → Sieć i Internet → Wi-Fi → Sieć prywatna), i czy kontenery działają (`docker compose -f .\docker-compose.prod.yml ps`).
-
-**Poza domem (bez wystawiania do internetu):** zainstaluj darmowy [Tailscale](https://tailscale.com/download) na komputerze i telefonie, zaloguj się tym samym kontem i otwórz na telefonie `http://<nazwa-komputera>:3000` (nazwę pokazuje aplikacja Tailscale). Ruch idzie szyfrowanym tunelem tylko między Twoimi urządzeniami, więc nadal nie trzeba hasła. Komputer musi być włączony. Gdy aplikacja ma działać bez włączonego komputera, potrzebny jest hosting (plan w notatkach projektu).
-
 Backend jest wystawiony tylko na `127.0.0.1:8000`. Frontend na porcie 3000 jest widoczny w sieci domowej (np. z telefonu), a przy `AUTH_DISABLED=true` nie wymaga hasła. Przed wystawieniem aplikacji do internetu ustaw `APP_PASSWORD` i usuń `AUTH_DISABLED`.

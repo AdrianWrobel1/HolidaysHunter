@@ -16,7 +16,6 @@ export const metadata: Metadata = {
   description: 'Okazje na wakacje z Itaki, TUI, Rainbow i Wakacje.pl w jednym miejscu',
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
   appleWebApp: { capable: true, title: 'HolidaysHunter', statusBarStyle: 'default' },
-  applicationName: 'HolidaysHunter',
 };
 
 export const viewport: Viewport = {
