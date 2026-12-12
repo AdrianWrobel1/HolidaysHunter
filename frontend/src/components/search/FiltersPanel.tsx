@@ -43,6 +43,14 @@ export function FiltersPanel({ filters, options, onApply }: Props) {
     else apply();
   };
 
+  // "Wyczyść" zastępuje cały szkic (change() tylko dokleja zmiany, więc zostawiłby ceny, daty itd.).
+  const clearAll = () => {
+    if (timer.current) clearTimeout(timer.current);
+    const empty = { ...EMPTY_FILTERS, sort: draft.sort };
+    setDraft(empty);
+    onApply(empty);
+  };
+
   const active = countActive(draft);
 
   return (
@@ -50,7 +58,7 @@ export function FiltersPanel({ filters, options, onApply }: Props) {
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold">Filtry{active > 0 && <span className="ml-1 text-muted-foreground">({active})</span>}</h2>
         {active > 0 && (
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={() => change({ ...EMPTY_FILTERS, sort: draft.sort })}>
+          <Button variant="link" size="sm" className="h-auto px-0" onClick={clearAll}>
             Wyczyść wszystko
           </Button>
         )}
