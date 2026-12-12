@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 
 import { BottomNav } from '@/components/app/BottomNav';
+import { Sidebar } from '@/components/app/Sidebar';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
   description: 'Okazje na wakacje z Itaki, TUI, Rainbow i Wakacje.pl w jednym miejscu',
   icons: { icon: '/icon.svg', apple: '/icon.svg' },
   appleWebApp: { capable: true, title: 'HolidaysHunter', statusBarStyle: 'default' },
+  applicationName: 'HolidaysHunter',
 };
 
 export const viewport: Viewport = {
@@ -32,7 +34,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pl" suppressHydrationWarning className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <Providers>
-          {children}
+          <Sidebar />
+          <div className="lg:pl-60">{children}</div>
           <BottomNav />
         </Providers>
       </body>

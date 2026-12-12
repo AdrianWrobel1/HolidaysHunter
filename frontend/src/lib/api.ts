@@ -1,3 +1,18 @@
+import type {
+  AlertSettings,
+  BestTimeResponse,
+  CompareResponse,
+  DealDetailResponse,
+  DealOffer,
+  ImportOptions,
+  ImportSettings,
+  ReviewsResponse,
+  SettingsStatus,
+  TripCostResponse,
+  TripCostSettings,
+  WatchlistItem,
+  WeatherResponse,
+} from '@/types/api';
 import {
   AlertsListResponse,
   DuplicateCheckResponse,
@@ -496,3 +511,86 @@ export async function createSeasonalWorkspaceSession(params: SeasonalQueryParams
   return res.json();
 }
 
+
+// --- Nowe API: okazje, wzbogacenia, obserwowane oferty, ustawienia ---
+
+function toSearch(params: Record<string, unknown>): string {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '') return;
+    if (Array.isArray(v)) v.forEach((x) => x !== undefined && x !== null && x !== '' && sp.append(k, String(x)));
+    else sp.append(k, String(v));
+  });
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await apiFetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(typeof body.detail === 'string' ? body.detail : `Błąd serwera (${res.status})`);
+  }
+  return res.json();
+}
+
+async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await apiFetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(typeof data.detail === 'string' ? data.detail : `Błąd serwera (${res.status})`);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const fetchDealDetail = (id: string) => getJson<DealDetailResponse>(`/deals/offer/${id}`);
+export const fetchOfferWeather = (id: string) => getJson<WeatherResponse>(`/offers/${id}/weather`);
+export const fetchOfferTripCost = (id: string) => getJson<TripCostResponse>(`/offers/${id}/trip-cost`);
+export const fetchOfferReviews = (id: string) => getJson<ReviewsResponse>(`/offers/${id}/reviews`);
+export const fetchCompare = (ids: string[]) => getJson<CompareResponse>(`/compare${toSearch({ ids })}`);
+
+export interface TopDealsParams {
+  country?: string;
+  departure_city?: string;
+  adults?: number;
+  min_score?: number;
+  limit?: number;
+}
+export const fetchTopDeals = (p: TopDealsParams = {}) => getJson<DealOffer[]>(`/deals/top${toSearch({ ...p })}`);
+
+export interface LastMinuteParams {
+  days?: number;
+  departure_city?: string;
+  country?: string;
+  adults?: number;
+  children?: number;
+  max_price_per_person?: number;
+  min_nights?: number;
+  max_nights?: number;
+  min_stars?: number;
+  meal_type?: string;
+  limit?: number;
+}
+export const fetchLastMinute = (p: LastMinuteParams = {}) => getJson<DealOffer[]>(`/deals/last-minute${toSearch({ ...p })}`);
+
+export const fetchBestTime = (p: { country: string; month?: number; adults?: number; meal_type?: string; departure_date?: string }) =>
+  getJson<BestTimeResponse>(`/deals/best-time${toSearch(p)}`);
+export const rescoreDeals = () => sendJson<{ rescored: number; countries: string[] }>('POST', '/deals/rescore');
+
+export const fetchWatchlist = () => getJson<WatchlistItem[]>('/watchlist');
+export const watchOffer = (id: string) => sendJson<{ watched: boolean }>('POST', `/watchlist/${id}`);
+export const unwatchOffer = (id: string) => sendJson<void>('DELETE', `/watchlist/${id}`);
+
+export const fetchImportSettings = () => getJson<ImportSettings>('/settings/import');
+export const saveImportSettings = (s: ImportSettings) => sendJson<ImportSettings>('PUT', '/settings/import', s);
+export const fetchImportOptions = () => getJson<ImportOptions>('/settings/import/options');
+export const runImportNow = () => sendJson<{ started: boolean; message: string }>('POST', '/settings/import/run');
+export const fetchAlertSettings = () => getJson<AlertSettings>('/settings/alerts');
+export const saveAlertSettings = (s: AlertSettings) => sendJson<AlertSettings>('PUT', '/settings/alerts', s);
+export const fetchSettingsStatus = () => getJson<SettingsStatus>('/settings/status');
+export const fetchTripCostSettings = () => getJson<TripCostSettings>('/trip-cost/settings');
+export const saveTripCostSettings = (s: TripCostSettings) => sendJson<TripCostSettings>('PUT', '/trip-cost/settings', s);

@@ -30,7 +30,21 @@ export interface OfferResponse {
   offer_url: string | null;
   image_url: string | null;
   travel_score: number | null;
+  deal_score?: number | null;
+  deal_details?: DealDetails | null;
   is_available: boolean;
+}
+
+/** Wynik silnika okazji zapisany przy ofercie (backend app/deals/engine.py). */
+export interface DealDetails {
+  score?: number | null;
+  label?: string;
+  confidence?: string;
+  discount_pct?: number | null;
+  market_ppn?: number | null;
+  comparables?: number;
+  market_scope?: string | null;
+  reasons?: string[];
 }
 
 export interface OfferDetailResponse extends OfferResponse {
@@ -154,6 +168,8 @@ export interface OfferQueryParams {
   transport_type?: string;
   hotel_stars?: number | number[];
   hotel_stars_min?: number;
+  hotel_rating_min?: number;
+  deal_score_min?: number;
   price_min?: number;
   price_max?: number;
   date_from?: string;
@@ -610,3 +626,169 @@ export interface SeasonalAnalyticsResponse {
   diagnostics: EmptyStateDiagnostics;
 }
 
+
+// --- Okazje, pogoda, koszt wyjazdu, opinie, porównanie, ustawienia ---
+
+export interface DealDetailResponse {
+  offer_id: string;
+  score: number | null;
+  label: string;
+  confidence: string;
+  discount_pct: number | null;
+  market_ppn: number | null;
+  offer_ppn: number;
+  comparables: number;
+  market_scope: string | null;
+  history: Record<string, unknown>;
+  reasons: string[];
+  valid_for_alerts: boolean;
+  validation_problems: string[];
+}
+
+export interface DealOffer {
+  offer: OfferResponse;
+  reasons: string[];
+}
+
+export interface WatchlistItem {
+  offer: OfferResponse;
+  watched_price_per_person: string | null;
+  price_change_pct: number | null;
+  watched_since: string;
+}
+
+export interface WeatherResponse {
+  available: boolean;
+  reason?: string;
+  partial?: boolean;
+  source?: 'forecast' | 'climate' | 'mixed';
+  air_temp_max?: number | null;
+  air_temp_min?: number | null;
+  sea_temp?: number | null;
+  sunshine_hours?: number | null;
+  rainy_days?: number | null;
+  precipitation_mm?: number | null;
+  trip_days?: number;
+  summary?: string;
+  location?: { label: string; precision: string };
+}
+
+export interface TripCostItem {
+  key: string;
+  label: string;
+  amount_pln: number;
+  kind: string;
+  note: string | null;
+}
+
+export interface TripCostResponse {
+  currency: string;
+  package_price: number;
+  extras_total: number;
+  total: number;
+  total_per_person: number;
+  extras_pct: number | null;
+  items: TripCostItem[];
+  warnings: string[];
+}
+
+export interface ReviewSource {
+  source: string;
+  label: string;
+  rating: number;
+  review_count: number | null;
+  positive_pct: number | null;
+  categories: Record<string, { label: string; score: number }>;
+}
+
+export interface ReviewsResponse {
+  has_data: boolean;
+  rating: number | null;
+  review_count: number | null;
+  sources: ReviewSource[];
+  pros: string[];
+  cons: string[];
+  note: string | null;
+}
+
+export interface BestTimeResponse {
+  country: string;
+  offers_considered: number;
+  offers_with_history: number;
+  lead_days: number | null;
+  curve: { bucket: string; days_to: number; relative_price_pct: number | null }[];
+  recommendation: {
+    verdict: 'insufficient_data' | 'info' | 'buy_now' | 'wait' | 'stable' | string;
+    message: string;
+    cheapest_bucket?: string;
+    current_bucket?: string;
+  };
+}
+
+export interface CompareEntry {
+  offer: OfferResponse;
+  trip_cost: TripCostResponse;
+  weather: WeatherResponse;
+  reviews: ReviewsResponse;
+  real_cost_per_person_per_night: number;
+}
+
+export interface CompareResponse {
+  offers: CompareEntry[];
+  best: Record<string, string | null>;
+  missing_ids: string[];
+}
+
+export interface ImportSettings {
+  countries: string[];
+  departure_cities: string[];
+  interval_minutes: number;
+  include_profile_countries: boolean;
+  paused: boolean;
+}
+
+export interface ImportOptions {
+  countries: string[];
+  departure_cities: string[];
+  env_defaults: { countries: string[]; departure_cities: string[]; interval_minutes: number };
+}
+
+export interface AlertSettings {
+  watch_min_drop_pct: number;
+  watch_min_drop_pln: number;
+  search_min_drop_pct: number;
+  search_min_drop_pln: number;
+  max_per_search: number;
+  good_deal_score: number;
+  great_deal_score: number;
+}
+
+export interface SettingsStatus {
+  offers_total: number;
+  offers_available: number;
+  offers_scored: number;
+  last_seen_at: string | null;
+  providers: { provider: string; offers: number; last_seen_at: string | null }[];
+  countries: { country: string; offers: number }[];
+  scheduler: { enabled: boolean; running: boolean; import_running: boolean; next_runs: Record<string, string | null> };
+  telegram_configured: boolean;
+  auth_disabled: boolean;
+}
+
+export interface AirportCost {
+  transport_round_trip_pln: number;
+  parking_per_day_pln: number;
+}
+
+export interface TripCostSettings {
+  airports: Record<string, AirportCost>;
+  default_airport: AirportCost | null;
+  checked_bag_per_person_pln: number;
+  tips_per_person_per_day_pln: Record<string, number>;
+  default_tips_per_person_per_day_pln: number;
+  extra_per_person_pln: number;
+  include_visa: boolean;
+  include_local_taxes: boolean;
+  eur_pln_fallback: number;
+  usd_pln_fallback: number;
+}

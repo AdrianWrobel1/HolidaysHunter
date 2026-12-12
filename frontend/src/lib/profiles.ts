@@ -5,6 +5,7 @@ import { summarize, type SearchFilters } from './searchParams';
 export function profileToFilters(p: TravelProfile): SearchFilters {
   return {
     countries: p.countries ?? [],
+    regions: p.regions ?? [],
     departureCities: p.departure_cities ?? [],
     meals: p.meal_types ?? [],
     providers: p.providers ?? [],
@@ -13,6 +14,7 @@ export function profileToFilters(p: TravelProfile): SearchFilters {
     nightsMin: p.duration_min ?? undefined,
     nightsMax: p.duration_max ?? undefined,
     starsMin: p.hotel_stars_min ?? undefined,
+    priceMin: p.budget_min ? Number(p.budget_min) : undefined,
     priceMax: p.budget_max ? Number(p.budget_max) : undefined,
     adults: p.adults ?? undefined,
     children: p.children ?? undefined,
@@ -28,6 +30,7 @@ export function filtersToProfile(f: SearchFilters, name?: string): TravelProfile
   return {
     name: name || s.where,
     countries: f.countries.length ? f.countries : undefined,
+    regions: f.regions?.length ? f.regions : undefined,
     departure_cities: f.departureCities.length ? f.departureCities : undefined,
     meal_types: f.meals.length ? f.meals : undefined,
     providers: f.providers.length ? f.providers : undefined,
@@ -36,6 +39,7 @@ export function filtersToProfile(f: SearchFilters, name?: string): TravelProfile
     duration_min: f.nightsMin,
     duration_max: f.nightsMax,
     hotel_stars_min: f.starsMin,
+    budget_min: f.priceMin,
     budget_max: f.priceMax,
     adults: f.adults,
     children: f.children,

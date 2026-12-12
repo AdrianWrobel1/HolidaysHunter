@@ -15,7 +15,7 @@ const OPTIONS = [
 const subscribe = () => () => {};
 
 /** Wybór motywu: jasny, ciemny albo zgodny z telefonem. */
-export function ThemeToggle() {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { theme, setTheme } = useTheme();
   // Motyw jest znany dopiero w przeglądarce; na serwerze nic nie zaznaczamy.
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
@@ -31,13 +31,15 @@ export function ThemeToggle() {
             role="radio"
             aria-checked={active}
             onClick={() => setTheme(value)}
+            title={label}
             className={cn(
-              'flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors',
+              'flex items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-muted-foreground transition-colors',
+              compact ? 'h-8' : 'h-10',
               active && 'bg-card text-foreground shadow-sm',
             )}
           >
             <Icon className="size-4" aria-hidden="true" />
-            {label}
+            {compact ? <span className="sr-only">{label}</span> : label}
           </button>
         );
       })}

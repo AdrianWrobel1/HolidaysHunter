@@ -1,14 +1,16 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUpRight, Check, GitCompareArrows, Heart, Link2 } from 'lucide-react';
 
 import { OfferImage } from '@/components/offers/OfferImage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { fetchOfferDetail } from '@/lib/api';
+import { fetchOfferDetail, fetchWatchlist, unwatchOffer, watchOffer } from '@/lib/api';
+import { useCompare } from '@/lib/compare';
 import { compareToSimilar, explainDeal, priceTrend } from '@/lib/dealAnalysis';
 import {
   formatAgo,
@@ -25,7 +27,9 @@ import {
 } from '@/lib/format';
 import { resolveOfferBookingUrl } from '@/lib/urlUtils';
 import { cn } from '@/lib/utils';
+import type { OfferDetailResponse } from '@/types/api';
 import { BackToSearch } from './BackToSearch';
+import { BestTimeCard, DealScoreCard, ReviewsCard, TripCostCard, WeatherCard } from './OfferSections';
 import { PriceComparisonBar } from './PriceComparisonBar';
 import { PriceHistoryChart } from './PriceHistoryChart';
 import { useSameHotel, useSimilarOffers } from './useOfferContext';
@@ -39,15 +43,85 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Obserwuj (powiadomienie o spadku ceny), porównaj, kopiuj link. */
+function OfferActions({ offer, className }: { offer: OfferDetailResponse; className?: string }) {
+  const qc = useQueryClient();
+  const compare = useCompare();
+  const [copied, setCopied] = useState(false);
+  const watchlist = useQuery({ queryKey: ['watchlist'], queryFn: fetchWatchlist });
+  const watched = watchlist.data?.some((w) => w.offer.id === offer.id) ?? false;
+  const toggleWatch = useMutation({
+    mutationFn: async () => {
+      if (watched) await unwatchOffer(offer.id);
+      else await watchOffer(offer.id);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['watchlist'] }),
+  });
+  const inCompare = compare.has(offer.id);
+
+  return (
+    <div className={cn('grid grid-cols-3 gap-2', className)}>
+      <Button
+        variant={watched ? 'secondary' : 'outline'}
+        size="sm"
+        onClick={() => toggleWatch.mutate()}
+        disabled={toggleWatch.isPending || watchlist.isPending}
+        aria-pressed={watched}
+        title="Dostaniesz powiadomienie, gdy cena spadnie"
+      >
+        <Heart className={cn(watched && 'fill-current text-primary')} aria-hidden="true" />
+        {watched ? 'Obserwujesz' : 'Obserwuj'}
+      </Button>
+      <Button variant={inCompare ? 'secondary' : 'outline'} size="sm" onClick={() => compare.toggle(offer.id)} aria-pressed={inCompare}>
+        <GitCompareArrows className={cn(inCompare && 'text-primary')} aria-hidden="true" />
+        {inCompare ? 'W porównaniu' : 'Porównaj'}
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={async () => {
+          await navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }}
+      >
+        {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+        {copied ? 'Skopiowano' : 'Kopiuj link'}
+      </Button>
+      {inCompare && compare.ids.length >= 2 && (
+        <Link href="/porownaj" className="col-span-3 text-center text-xs font-semibold text-primary hover:underline">
+          Porównaj {compare.ids.length} oferty →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function BookingButton({ offer, className }: { offer: OfferDetailResponse; className?: string }) {
+  const bookingUrl = resolveOfferBookingUrl(offer);
+  return bookingUrl ? (
+    <Button asChild size="lg" className={className}>
+      <a href={bookingUrl} target="_blank" rel="noopener noreferrer">
+        Otwórz w {providerLocative(offer.provider)}
+        <ArrowUpRight aria-hidden="true" />
+      </a>
+    </Button>
+  ) : (
+    <Button size="lg" disabled className={className}>
+      Brak linku do biura
+    </Button>
+  );
+}
+
 export function OfferDetailScreen({ id }: { id: string }) {
   const { data: offer, isPending, isError } = useQuery({ queryKey: ['offer', id], queryFn: () => fetchOfferDetail(id) });
   const similar = useSimilarOffers(offer);
   const sameHotel = useSameHotel(offer);
 
-  if (isPending) return <div className="h-[260px] animate-pulse bg-secondary" aria-label="Ładowanie oferty" />;
+  if (isPending) return <div className="h-[260px] animate-pulse bg-secondary lg:m-8 lg:h-[420px] lg:rounded-3xl" aria-label="Ładowanie oferty" />;
   if (isError || !offer) {
     return (
-      <div className="px-4 pt-6">
+      <div className="px-4 pt-6 lg:px-8">
         <p className="font-semibold">Nie znaleziono tej oferty.</p>
         <p className="mt-1 text-sm text-muted-foreground">Mogła zniknąć z oferty biura albo link jest nieaktualny.</p>
         <Button asChild variant="outline" className="mt-4">
@@ -61,136 +135,188 @@ export function OfferDetailScreen({ id }: { id: string }) {
   const cmp = compareToSimilar(price, similar.others.map((o) => Number(o.price_per_person)));
   const trend = priceTrend(offer.price_history);
   const why = explainDeal(cmp, trend, similar.label);
-  const isDeal = cmp ? cmp.diffPct <= -10 : false;
-  const bookingUrl = resolveOfferBookingUrl(offer);
+  const isDeal = (offer.deal_score ?? 0) >= 62 || (cmp ? cmp.diffPct <= -10 : false);
   const people = offer.adults + offer.children;
   const meta = [offer.hotel_stars ? `${offer.hotel_stars}★` : null, formatRating(offer.hotel_rating) && `ocena gości ${formatRating(offer.hotel_rating)}`]
     .filter(Boolean)
     .join(' · ');
+  const nightly = price / Math.max(offer.duration_nights, 1);
 
   return (
-    <article className="pb-28">
-      <div className="relative">
-        <OfferImage src={offer.image_url} alt={offer.hotel_name} className="h-[260px] w-full" />
+    <article className="pb-28 lg:px-8 lg:pb-12 lg:pt-6">
+      <div className="relative mx-auto lg:max-w-[1400px]">
+        <OfferImage src={offer.image_url} alt={offer.hotel_name} className="h-[260px] w-full lg:h-[340px] lg:rounded-3xl" />
         <BackToSearch />
       </div>
 
-      <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 pt-4">
-        <header className="flex flex-col gap-1">
-          <p className="text-[13px] text-muted-foreground">
-            {placeLabel(offer)} · {providerLabel(offer.provider)}
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight">{offer.hotel_name}</h1>
-          {meta && <p className="text-[13px] text-foreground/80">{meta}</p>}
-          {!offer.is_available && <Badge variant="neutral" className="mt-1">Oferta niedostępna u biura</Badge>}
-        </header>
+      <div className="mx-auto flex max-w-xl flex-col gap-4 px-4 pt-4 lg:grid lg:max-w-[1400px] lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8 lg:px-0 lg:pt-6">
+        {/* Lewa kolumna: wszystko o ofercie */}
+        <div className="flex min-w-0 flex-col gap-4 lg:gap-5">
+          <header className="flex flex-col gap-1">
+            <p className="text-[13px] text-muted-foreground">
+              {placeLabel(offer)} · {providerLabel(offer.provider)}
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight lg:text-4xl">{offer.hotel_name}</h1>
+            {meta && <p className="text-[13px] text-foreground/80 lg:text-sm">{meta}</p>}
+            {!offer.is_available && <Badge variant="neutral" className="mt-1">Oferta niedostępna u biura</Badge>}
+          </header>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Fact label="Termin" value={`${formatDateRange(offer.departure_date, offer.return_date)}, ${formatNights(offer.duration_nights)}`} />
-          <Fact label="Wylot" value={`${offer.departure_city}, ${transportLabel(offer.transport_type)}`} />
-          <Fact label="Wyżywienie" value={mealLabel(offer.meal_type)} />
-          <Fact label="Osoby" value={formatPeople(offer.adults, offer.children)} />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            <Fact label="Termin" value={formatDateRange(offer.departure_date, offer.return_date)} />
+            <Fact label="Długość" value={formatNights(offer.duration_nights)} />
+            <Fact label="Wylot" value={`${offer.departure_city}, ${transportLabel(offer.transport_type)}`} />
+            <Fact label="Wyżywienie" value={mealLabel(offer.meal_type)} />
+            <Fact label="Osoby" value={formatPeople(offer.adults, offer.children)} />
+            <Fact label="Za noc / os." value={formatPrice(nightly, offer.currency)} />
+          </div>
+
+          {/* Telefon: cena i akcje zaraz pod faktami */}
+          <Card className="flex flex-col gap-3 p-4 lg:hidden">
+            <div className="flex items-start justify-between gap-3">
+              <div className="tabular">
+                <div className="text-[28px] font-bold tracking-tight">
+                  {formatPrice(offer.price_per_person, offer.currency)} <span className="text-sm font-medium text-muted-foreground">/ os.</span>
+                </div>
+                <div className="text-[13px] text-muted-foreground">
+                  {formatPrice(offer.price_total, offer.currency)} łącznie za {people} os.
+                </div>
+              </div>
+              {isDeal && <Badge variant="deal" className="px-2.5 py-1 text-[13px]">Okazja</Badge>}
+            </div>
+            <OfferActions offer={offer} />
+          </Card>
+
+          <DealScoreCard offer={offer} />
+
+          <Card className="flex flex-col gap-3 p-4 lg:p-5">
+            <h2 className="text-[15px] font-semibold lg:text-base">Na tle podobnych ofert</h2>
+            {similar.isPending ? (
+              <p className="text-sm text-muted-foreground">Porównuję z podobnymi ofertami…</p>
+            ) : (
+              <p className="text-sm leading-relaxed text-foreground/80">{why || 'Za mało podobnych ofert i sprawdzeń ceny, żeby ocenić tę cenę.'}</p>
+            )}
+            {cmp && <PriceComparisonBar price={price} cmp={cmp} />}
+          </Card>
+
+          <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
+            <WeatherCard offer={offer} />
+            <BestTimeCard offer={offer} />
+          </div>
+
+          <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
+            <TripCostCard offer={offer} />
+            <ReviewsCard offer={offer} />
+          </div>
+
+          <Card className="flex flex-col gap-2.5 p-4 lg:p-5">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-[15px] font-semibold lg:text-base">Historia ceny</h2>
+              <span className="text-xs text-muted-foreground">
+                od {new Date(offer.first_seen_at).toLocaleDateString('pl-PL')}
+                {offer.price_change_pct !== null && offer.price_change_pct !== 0 && ` · ${offer.price_change_pct > 0 ? '+' : ''}${offer.price_change_pct}%`}
+              </span>
+            </div>
+            <PriceHistoryChart history={offer.price_history} />
+          </Card>
+
+          <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
+            {sameHotel.dates.length > 1 && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-[15px] font-semibold">Inne terminy tego hotelu</h2>
+                <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+                  {sameHotel.dates.slice(0, 12).map((o) => {
+                    const current = o.id === offer.id;
+                    return (
+                      <li key={o.id} className="border-b border-border last:border-0">
+                        <Link
+                          href={`/oferta/${o.id}`}
+                          aria-current={current ? 'page' : undefined}
+                          className={cn('tabular flex justify-between gap-3 px-3.5 py-3 text-sm hover:bg-secondary', current && 'bg-accent font-semibold')}
+                        >
+                          <span>
+                            {formatDateRange(o.departure_date, o.return_date)} · {formatNights(o.duration_nights)} · {o.departure_city}
+                            {current && ' (ta)'}
+                          </span>
+                          <span className="font-semibold">{formatPrice(o.price_per_person, o.currency)}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {similar.others.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-[15px] font-semibold">Podobne oferty, taniej</h2>
+                {[...similar.others]
+                  .filter((o) => o.hotel_name !== offer.hotel_name)
+                  .sort((a, b) => Number(a.price_per_person) - Number(b.price_per_person))
+                  .slice(0, 5)
+                  .map((o) => (
+                    <Link
+                      key={o.id}
+                      href={`/oferta/${o.id}`}
+                      className="tabular flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-sm hover:bg-secondary"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">
+                          {o.hotel_name} {o.hotel_stars ? `${o.hotel_stars}★` : ''}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {formatDateRange(o.departure_date, o.return_date)} · {o.city || o.region || o.country} · {providerLabel(o.provider)}
+                        </span>
+                      </span>
+                      <span className="flex-none font-semibold">{formatPrice(o.price_per_person, o.currency)}</span>
+                    </Link>
+                  ))}
+              </section>
+            )}
+          </div>
         </div>
 
-        <Card className="flex flex-col gap-3 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="tabular">
-              <div className="text-[28px] font-bold tracking-tight">
-                {formatPrice(offer.price_per_person, offer.currency)} <span className="text-sm font-medium text-muted-foreground">/ os.</span>
+        {/* Prawa kolumna (komputer): cena, rezerwacja i akcje zawsze na widoku */}
+        <aside className="sticky top-6 hidden flex-col gap-4 lg:flex">
+          <Card className="flex flex-col gap-4 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="tabular">
+                <div className="text-[32px] font-bold leading-tight tracking-tight">
+                  {formatPrice(offer.price_per_person, offer.currency)} <span className="text-sm font-medium text-muted-foreground">/ os.</span>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {formatPrice(offer.price_total, offer.currency)} łącznie za {people} os.
+                </div>
               </div>
-              <div className="text-[13px] text-muted-foreground">
-                {formatPrice(offer.price_total, offer.currency)} łącznie za {people} os.
-              </div>
+              {isDeal && <Badge variant="deal" className="px-2.5 py-1 text-[13px]">Okazja</Badge>}
             </div>
-            {isDeal && <Badge variant="deal" className="px-2.5 py-1 text-[13px]">Okazja</Badge>}
-          </div>
-          <h2 className="text-[15px] font-semibold">{isDeal ? 'Dlaczego to okazja' : 'Jak wypada cena'}</h2>
-          {similar.isPending ? (
-            <p className="text-sm text-muted-foreground">Porównuję z podobnymi ofertami…</p>
-          ) : (
-            <p className="text-sm leading-relaxed text-foreground/80">
-              {why || 'Za mało podobnych ofert i sprawdzeń ceny, żeby ocenić tę cenę.'}
-            </p>
-          )}
-          {cmp && <PriceComparisonBar price={price} cmp={cmp} />}
-        </Card>
-
-        <Card className="flex flex-col gap-2.5 p-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[15px] font-semibold">Historia ceny</h2>
-            <span className="text-xs text-muted-foreground">od {new Date(offer.first_seen_at).toLocaleDateString('pl-PL')}</span>
-          </div>
-          <PriceHistoryChart history={offer.price_history} />
-        </Card>
-
-        {sameHotel.dates.length > 1 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="text-[15px] font-semibold">Inne terminy tego hotelu</h2>
-            <ul className="overflow-hidden rounded-2xl border border-border bg-card">
-              {sameHotel.dates.slice(0, 8).map((o) => {
-                const current = o.id === offer.id;
-                return (
-                  <li key={o.id} className="border-b border-border last:border-0">
-                    <Link
-                      href={`/oferta/${o.id}`}
-                      aria-current={current ? 'page' : undefined}
-                      className={cn('tabular flex justify-between px-3.5 py-3 text-sm', current && 'bg-accent font-semibold')}
-                    >
-                      <span>
-                        {formatDateRange(o.departure_date, o.return_date)} · {formatNights(o.duration_nights)}
-                        {current && ' (ta)'}
-                      </span>
-                      <span className="font-semibold">{formatPrice(o.price_per_person, o.currency)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        {similar.others.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className="text-[15px] font-semibold">Podobne oferty</h2>
-            {[...similar.others]
-              .filter((o) => o.hotel_name !== offer.hotel_name)
-              .sort((a, b) => Number(a.price_per_person) - Number(b.price_per_person))
-              .slice(0, 3)
-              .map((o) => (
-                <Link key={o.id} href={`/oferta/${o.id}`} className="tabular flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-sm">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">
-                      {o.hotel_name} {o.hotel_stars ? `${o.hotel_stars}★` : ''}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {formatDateRange(o.departure_date, o.return_date)} · {o.city || o.region || o.country} · {providerLabel(o.provider)}
-                    </span>
-                  </span>
-                  <span className="flex-none font-semibold">{formatPrice(o.price_per_person, o.currency)}</span>
-                </Link>
-              ))}
-          </section>
-        )}
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted-foreground">Termin</dt>
+              <dd className="text-right font-medium">{formatDateRange(offer.departure_date, offer.return_date)}</dd>
+              <dt className="text-muted-foreground">Noce</dt>
+              <dd className="text-right font-medium">{offer.duration_nights}</dd>
+              <dt className="text-muted-foreground">Wylot z</dt>
+              <dd className="truncate text-right font-medium">{offer.departure_city}</dd>
+              <dt className="text-muted-foreground">Biuro</dt>
+              <dd className="text-right font-medium">{providerLabel(offer.provider)}</dd>
+              <dt className="text-muted-foreground">Sprawdzono</dt>
+              <dd className="text-right font-medium">{formatAgo(offer.last_seen_at)}</dd>
+              <dt className="text-muted-foreground">W bazie od</dt>
+              <dd className="text-right font-medium">{offer.days_available} dni</dd>
+            </dl>
+            <BookingButton offer={offer} className="w-full" />
+            <OfferActions offer={offer} />
+          </Card>
+        </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
+      {/* Telefon: dolny pasek z ceną i przyciskiem do biura */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4">
           <div className="tabular flex-1">
             <div className="text-lg font-bold">{formatPrice(offer.price_per_person, offer.currency)} / os.</div>
             <div className="text-xs text-muted-foreground">sprawdzono {formatAgo(offer.last_seen_at)}</div>
           </div>
-          {bookingUrl ? (
-            <Button asChild size="lg">
-              <a href={bookingUrl} target="_blank" rel="noopener noreferrer">
-                Otwórz w {providerLocative(offer.provider)}
-                <ArrowUpRight aria-hidden="true" />
-              </a>
-            </Button>
-          ) : (
-            <Button size="lg" disabled>
-              Brak linku do biura
-            </Button>
-          )}
+          <BookingButton offer={offer} />
         </div>
       </div>
     </article>
