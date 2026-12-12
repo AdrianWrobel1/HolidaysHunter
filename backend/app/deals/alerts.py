@@ -34,10 +34,12 @@ from app.models.offer import Offer
 from app.models.saved_search_notification import SavedSearchNotification
 from app.models.travel_profile import TravelProfile
 from app.models.watchlist import OfferIgnore, OfferWatchlist
+from app.services.app_settings_service import AlertSettings, load_alert_settings, policy_min_score
 from app.services.scoring_service import offer_matches_profile
 
 logger = logging.getLogger(__name__)
 
+# Defaults; the values actually used come from AlertSettings (editable in Ustawienia).
 WATCH_MIN_DROP_PCT = 2.0
 WATCH_MIN_DROP_PLN = 30.0
 SEARCH_MIN_DROP_PCT = 3.0
@@ -164,7 +166,10 @@ def _search_marker(
     return mark
 
 
-async def _watch_alerts(session: AsyncSession, offers: dict, now: datetime) -> list[PendingAlert]:
+async def _watch_alerts(
+    session: AsyncSession, offers: dict, now: datetime, cfg: AlertSettings | None = None
+) -> list[PendingAlert]:
+    cfg = cfg or AlertSettings()
     rows = (
         await session.execute(select(OfferWatchlist).where(OfferWatchlist.offer_id.in_(list(offers))))
     ).scalars().all()
@@ -183,7 +188,7 @@ async def _watch_alerts(session: AsyncSession, offers: dict, now: datetime) -> l
         if baseline <= 0 or drop <= 0:
             continue
         drop_pct = float(drop / baseline * 100)
-        if drop_pct < WATCH_MIN_DROP_PCT or float(drop) < WATCH_MIN_DROP_PLN:
+        if drop_pct < cfg.watch_min_drop_pct or float(drop) < cfg.watch_min_drop_pln:
             continue
         check = validate_offer(offer, now=now)
         if not check.ok:
@@ -203,8 +208,9 @@ async def _watch_alerts(session: AsyncSession, offers: dict, now: datetime) -> l
 
 
 async def _search_alerts(
-    session: AsyncSession, offers: dict, now: datetime
+    session: AsyncSession, offers: dict, now: datetime, cfg: AlertSettings | None = None
 ) -> tuple[list[PendingAlert], list[tuple[str, list[Callable[[], None]]]]]:
+    cfg = cfg or AlertSettings()
     profiles = (
         await session.execute(select(TravelProfile).where(TravelProfile.is_active.is_(True)))
     ).scalars().all()
@@ -215,7 +221,7 @@ async def _search_alerts(
     summaries: list[tuple[str, list[Callable[[], None]]]] = []
 
     for profile in profiles:
-        min_score = POLICY_MIN_SCORE.get(profile.notification_policy or "HIGH_AND_MUST_SEE", 62)
+        min_score = policy_min_score(profile.notification_policy, cfg)
         if min_score is None:
             continue
         matching = [
@@ -273,7 +279,7 @@ async def _search_alerts(
                 if prev_price <= 0 or drop <= 0:
                     continue
                 drop_pct = float(drop / Decimal(prev_price) * 100)
-                if drop_pct < SEARCH_MIN_DROP_PCT or float(drop) < SEARCH_MIN_DROP_PLN:
+                if drop_pct < cfg.search_min_drop_pct or float(drop) < cfg.search_min_drop_pln:
                     continue
                 candidates.append(
                     PendingAlert(
@@ -289,8 +295,8 @@ async def _search_alerts(
         for a in candidates:
             a.mark_sent = _search_marker(session, profile, a.offer, state_by_offer, now)
         candidates.sort(key=lambda a: (-(a.offer.deal_score or 0), float(a.offer.price_per_person)))
-        alerts += candidates[:MAX_PER_PROFILE]
-        rest = candidates[MAX_PER_PROFILE:]
+        alerts += candidates[: cfg.max_per_search]
+        rest = candidates[cfg.max_per_search :]
         if rest:
             summaries.append(
                 (
@@ -344,8 +350,9 @@ async def evaluate_deal_alerts(
     by_id = {o.id: o for o in offers if o.id is not None}
     if not by_id:
         return []
-    pending = await _watch_alerts(session, by_id, now)
-    search_alerts, summaries = await _search_alerts(session, by_id, now)
+    cfg = await load_alert_settings(session)
+    pending = await _watch_alerts(session, by_id, now, cfg)
+    search_alerts, summaries = await _search_alerts(session, by_id, now, cfg)
     # a watched-offer alert already covers that offer
     watched = {a.offer.id: a for a in pending}
     for a in search_alerts:

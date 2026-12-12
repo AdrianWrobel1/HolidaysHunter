@@ -36,6 +36,8 @@ async def list_offers(
     transport_type: str | None = None,
     hotel_stars: float | list[float] | None = None,
     hotel_stars_min: float | None = None,
+    hotel_rating_min: float | None = None,
+    deal_score_min: int | None = None,
     price_min: Decimal | None = None,
     price_max: Decimal | None = None,
     date_from: date | None = None,
@@ -185,6 +187,12 @@ async def list_offers(
                 filter_conditions.append(("hotel_stars_min", Offer.hotel_stars >= 0))
         except (ValueError, TypeError):
             pass
+
+    if hotel_rating_min is not None:
+        filter_conditions.append(("hotel_rating_min", Offer.hotel_rating >= hotel_rating_min))
+
+    if deal_score_min is not None:
+        filter_conditions.append(("deal_score_min", Offer.deal_score >= deal_score_min))
 
     if price_min is not None:
         filter_conditions.append(("price_min", Offer.price_per_person >= price_min))

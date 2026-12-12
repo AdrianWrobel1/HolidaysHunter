@@ -45,6 +45,8 @@ Na serwerze bot odbiera komendy przez webhook: ustaw `TELEGRAM_WEBHOOK_URL=https
 
 ## Import ofert
 
+Kraje, lotniska, częstotliwość i wstrzymanie importu zmienisz w aplikacji: **Ustawienia → Co sprawdzamy** (zapisuje się w bazie, w tabeli `app_settings`, i działa od razu, bez restartu). Tam jest też przycisk „Importuj teraz”, stan danych i „Przelicz oceny okazji”. Dopóki nic tam nie zapiszesz, obowiązują wartości z `.env` opisane niżej.
+
 Scheduler co `IMPORT_INTERVAL_MINUTES` pobiera z każdego biura wszystkie kraje z `IMPORT_COUNTRIES` (domyślnie Hiszpania, Grecja, Turcja, Egipt, Bułgaria, Chorwacja, Cypr, Tunezja, Albania) oraz kraje z aktywnych profili alertów. `IMPORT_DEPARTURE_CITIES` (np. `Warszawa,Katowice`) jest przekazywane do importerów (same importery jeszcze tego filtra nie obsługują). Import jednego kraju nie oznacza już ofert z innych krajów jako niedostępnych.
 
 ## Okazje i alerty
@@ -60,7 +62,7 @@ Endpointy:
 - `GET/POST/DELETE /api/watchlist[/{id}]` — obserwowane oferty (ta sama lista co przycisk „Obserwuj” w Telegramie).
 - `POST /api/deals/rescore` — przelicz wszystko od nowa (robi się też samo po starcie).
 
-Alerty na Telegramie idą tylko dla ofert, które przejdą walidację (link, sensowna cena, zgodne daty, potwierdzenie w ostatnim imporcie, a podejrzanie duży spadek ceny musi się powtórzyć w kolejnym imporcie). Obserwowana oferta: wiadomość, gdy stanieje o co najmniej 2% i 30 zł/os. Zapisane wyszukiwanie (profil): wiadomość raz, gdy pojawi się okazja (domyślnie od „Dobra cena”), potem tylko przy dalszym spadku o 3% i 50 zł/os. Ten sam hotel i termin z różnych lotnisk to jedna wiadomość, a na jedno wyszukiwanie przychodzi najwyżej 5 wiadomości na import. Komenda `/lastminute` w bocie pokazuje radar last minute.
+Alerty na Telegramie idą tylko dla ofert, które przejdą walidację (link, sensowna cena, zgodne daty, potwierdzenie w ostatnim imporcie, a podejrzanie duży spadek ceny musi się powtórzyć w kolejnym imporcie). Obserwowana oferta: wiadomość, gdy stanieje o co najmniej 2% i 30 zł/os. Zapisane wyszukiwanie (profil): wiadomość raz, gdy pojawi się okazja (domyślnie od „Dobra cena”), potem tylko przy dalszym spadku o 3% i 50 zł/os. Ten sam hotel i termin z różnych lotnisk to jedna wiadomość, a na jedno wyszukiwanie przychodzi najwyżej 5 wiadomości na import. Komenda `/lastminute` w bocie pokazuje radar last minute. Wszystkie te progi (procenty, kwoty, próg „dobra cena” i „super okazja”, limit wiadomości) zmienisz w **Ustawienia → Powiadomienia**. Endpointy ustawień: `GET/PUT /api/settings/import`, `GET/PUT /api/settings/alerts`, `GET /api/settings/status`, `POST /api/settings/import/run`.
 
 ## Pogoda, koszty, opinie i porównanie ofert
 

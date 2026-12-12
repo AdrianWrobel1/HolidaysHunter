@@ -19,6 +19,7 @@ from app.database.session import async_session_factory
 from app.models.enums import Provider
 from app.models.travel_profile import TravelProfile
 from app.providers.registry import get_all_providers
+from app.services.app_settings_service import ImportSettings, load_import_settings
 from app.services.import_service import run_import
 
 logger = logging.getLogger(__name__)
@@ -55,28 +56,44 @@ async def _profile_countries() -> list[str]:
         return []
 
 
-async def get_import_countries() -> list[str]:
+async def get_import_settings() -> ImportSettings:
+    """Import scope saved in Ustawienia, or the env defaults when nothing is saved."""
+    try:
+        async with async_session_factory() as session:
+            return await load_import_settings(session)
+    except Exception:
+        logger.exception("Scheduler: could not read import settings, using env defaults")
+        return ImportSettings()
+
+
+async def get_import_countries(cfg: ImportSettings | None = None) -> list[str]:
     """Configured countries followed by any extra countries from active profiles."""
-    countries = list(settings.import_country_list)
-    if settings.import_profile_countries:
+    cfg = cfg or await get_import_settings()
+    countries = list(cfg.countries)
+    if cfg.include_profile_countries:
         countries += await _profile_countries()
     return _dedupe_countries(countries)
 
 
-def build_filter_params(country: str) -> dict:
+def build_filter_params(country: str, departure_cities: list[str] | None = None) -> dict:
     params: dict = {"country": [country]}
-    departure_cities = settings.import_departure_city_list
+    if departure_cities is None:
+        departure_cities = settings.import_departure_city_list
     if departure_cities:
         params["departure_city"] = departure_cities
     return params
 
 
-async def import_provider_country(provider: Provider, country: str) -> bool:
+async def import_provider_country(
+    provider: Provider, country: str, departure_cities: list[str] | None = None
+) -> bool:
     """Import one provider for one country in its own session. Never raises."""
     async with _import_lock:
         try:
             async with async_session_factory() as session:
-                await run_import(provider, session, filter_params=build_filter_params(country))
+                await run_import(
+                    provider, session, filter_params=build_filter_params(country, departure_cities)
+                )
                 await session.commit()
             return True
         except Exception:
@@ -86,11 +103,15 @@ async def import_provider_country(provider: Provider, country: str) -> bool:
 
 async def run_provider_import(provider: Provider) -> None:
     """Scheduled job: import every configured country for one provider."""
-    countries = await get_import_countries()
+    cfg = await get_import_settings()
+    if cfg.paused:
+        logger.info("Scheduler: import %s skipped, paused in settings", provider.value)
+        return
+    countries = await get_import_countries(cfg)
     logger.info("Scheduler: import %s, countries=%s", provider.value, countries)
     ok = 0
     for country in countries:
-        ok += await import_provider_country(provider, country)
+        ok += await import_provider_country(provider, country, cfg.departure_cities)
     logger.info("Scheduler: import %s done, %d/%d countries ok", provider.value, ok, len(countries))
 
 
@@ -99,13 +120,41 @@ async def run_full_import() -> dict[str, int]:
 
     Returns number of successful country imports per provider.
     """
-    countries = await get_import_countries()
+    cfg = await get_import_settings()
+    countries = await get_import_countries(cfg)
     results: dict[str, int] = {}
     for provider in get_all_providers():
         results[provider.value] = 0
         for country in countries:
-            results[provider.value] += await import_provider_country(provider, country)
+            results[provider.value] += await import_provider_country(
+                provider, country, cfg.departure_cities
+            )
     return results
+
+
+def import_running() -> bool:
+    return _import_lock.locked()
+
+
+def reschedule_imports(interval_minutes: int) -> None:
+    """Apply a new import interval to the running scheduler (no-op when it isn't running)."""
+    if not scheduler.running:
+        return
+    for provider in get_all_providers():
+        job = scheduler.get_job(f"import_{provider.value}")
+        if job is not None:
+            job.reschedule(trigger="interval", minutes=interval_minutes)
+    logger.info("Scheduler: import interval changed to %d minutes", interval_minutes)
+
+
+def next_import_runs() -> dict[str, str | None]:
+    if not scheduler.running:
+        return {}
+    out: dict[str, str | None] = {}
+    for provider in get_all_providers():
+        job = scheduler.get_job(f"import_{provider.value}")
+        out[provider.value] = job.next_run_time.isoformat() if job and job.next_run_time else None
+    return out
 
 
 async def rescore_all_offers() -> None:
@@ -126,9 +175,22 @@ async def rescore_all_offers() -> None:
         logger.exception("Scheduler: startup rescore failed")
 
 
+async def _apply_saved_interval() -> None:
+    cfg = await get_import_settings()
+    if cfg.interval_minutes != settings.import_interval_minutes:
+        reschedule_imports(cfg.interval_minutes)
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
+    scheduler.add_job(
+        _apply_saved_interval,
+        trigger="date",
+        run_date=now + timedelta(seconds=5),
+        id="apply_saved_interval",
+        replace_existing=True,
+    )
     scheduler.add_job(
         rescore_all_offers,
         trigger="date",

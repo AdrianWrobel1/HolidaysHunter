@@ -6,6 +6,7 @@ import type { OfferQueryParams } from '@/types/api';
  */
 export interface SearchFilters {
   countries: string[];
+  regions?: string[];
   departureCities: string[];
   meals: string[];
   providers: string[];
@@ -14,7 +15,11 @@ export interface SearchFilters {
   nightsMin?: number;
   nightsMax?: number;
   starsMin?: number;
+  priceMin?: number;
   priceMax?: number;
+  ratingMin?: number;
+  dealMin?: number;
+  query?: string;
   adults?: number;
   children?: number;
   transport?: string;
@@ -23,13 +28,21 @@ export interface SearchFilters {
 
 export const SORTS = {
   cena: { label: 'Najtańsze', sort_by: 'price_per_person', sort_order: 'asc' },
+  okazja: { label: 'Najlepsze okazje', sort_by: 'deal_score', sort_order: 'desc' },
   termin: { label: 'Najbliższy termin', sort_by: 'departure_date', sort_order: 'asc' },
+  termin_pozno: { label: 'Najpóźniejszy termin', sort_by: 'departure_date', sort_order: 'desc' },
   ocena: { label: 'Najlepiej oceniane', sort_by: 'hotel_rating', sort_order: 'desc' },
+  gwiazdki: { label: 'Najwięcej gwiazdek', sort_by: 'hotel_stars', sort_order: 'desc' },
+  najdrozsze: { label: 'Najdroższe', sort_by: 'price_per_person', sort_order: 'desc' },
+  cena_calosc: { label: 'Najniższa cena łączna', sort_by: 'price_total', sort_order: 'asc' },
+  najdluzej: { label: 'Najdłuższe pobyty', sort_by: 'duration_nights', sort_order: 'desc' },
+  najkrocej: { label: 'Najkrótsze pobyty', sort_by: 'duration_nights', sort_order: 'asc' },
 } as const;
 export type SortKey = keyof typeof SORTS;
 
 const KEYS = {
   countries: 'kraj',
+  regions: 'region',
   departureCities: 'wylot',
   meals: 'wyzywienie',
   providers: 'biuro',
@@ -38,7 +51,11 @@ const KEYS = {
   nightsMin: 'noce_od',
   nightsMax: 'noce_do',
   starsMin: 'gwiazdki',
+  priceMin: 'cena_od',
   priceMax: 'cena_do',
+  ratingMin: 'ocena_od',
+  dealMin: 'okazja_od',
+  query: 'q',
   adults: 'dorosli',
   children: 'dzieci',
   transport: 'transport',
@@ -62,6 +79,7 @@ export function parseFilters(sp: URLSearchParams): SearchFilters {
   const sort = sp.get(KEYS.sort);
   return {
     countries: sp.getAll(KEYS.countries),
+    regions: sp.getAll(KEYS.regions),
     departureCities: sp.getAll(KEYS.departureCities),
     meals: sp.getAll(KEYS.meals),
     providers: sp.getAll(KEYS.providers),
@@ -70,7 +88,11 @@ export function parseFilters(sp: URLSearchParams): SearchFilters {
     nightsMin: num(sp.get(KEYS.nightsMin)),
     nightsMax: num(sp.get(KEYS.nightsMax)),
     starsMin: num(sp.get(KEYS.starsMin)),
+    priceMin: num(sp.get(KEYS.priceMin)),
     priceMax: num(sp.get(KEYS.priceMax)),
+    ratingMin: num(sp.get(KEYS.ratingMin)),
+    dealMin: num(sp.get(KEYS.dealMin)),
+    query: (sp.get(KEYS.query) || '').trim() || undefined,
     adults: num(sp.get(KEYS.adults)),
     children: intOrUndef(sp.get(KEYS.children)),
     transport: sp.get(KEYS.transport) || undefined,
@@ -80,10 +102,24 @@ export function parseFilters(sp: URLSearchParams): SearchFilters {
 
 export function serializeFilters(f: SearchFilters): string {
   const sp = new URLSearchParams();
-  (['countries', 'departureCities', 'meals', 'providers'] as const).forEach((k) =>
-    f[k].forEach((v) => sp.append(KEYS[k], v)),
+  (['countries', 'regions', 'departureCities', 'meals', 'providers'] as const).forEach((k) =>
+    (f[k] ?? []).forEach((v) => sp.append(KEYS[k], v)),
   );
-  (['dateFrom', 'dateTo', 'nightsMin', 'nightsMax', 'starsMin', 'priceMax', 'adults', 'children', 'transport'] as const).forEach((k) => {
+  ([
+    'query',
+    'dateFrom',
+    'dateTo',
+    'nightsMin',
+    'nightsMax',
+    'starsMin',
+    'ratingMin',
+    'dealMin',
+    'priceMin',
+    'priceMax',
+    'adults',
+    'children',
+    'transport',
+  ] as const).forEach((k) => {
     const v = f[k];
     if (v !== undefined && v !== '') sp.set(KEYS[k], String(v));
   });
@@ -95,6 +131,7 @@ export function toQueryParams(f: SearchFilters): OfferQueryParams {
   const sort = SORTS[f.sort];
   return {
     country: f.countries.length ? f.countries : undefined,
+    region: f.regions?.length ? f.regions : undefined,
     departure_city: f.departureCities.length ? f.departureCities : undefined,
     meal_type: f.meals.length ? f.meals : undefined,
     provider: f.providers.length ? f.providers : undefined,
@@ -103,7 +140,11 @@ export function toQueryParams(f: SearchFilters): OfferQueryParams {
     duration_min: f.nightsMin,
     duration_max: f.nightsMax,
     hotel_stars_min: f.starsMin,
+    price_min: f.priceMin,
     price_max: f.priceMax,
+    hotel_rating_min: f.ratingMin,
+    deal_score_min: f.dealMin,
+    search: f.query && f.query.length >= 2 ? f.query : undefined,
     adults: f.adults,
     children: f.children,
     transport_type: f.transport,
@@ -117,10 +158,22 @@ export function toQueryParams(f: SearchFilters): OfferQueryParams {
 export function countActive(f: SearchFilters): number {
   return (
     f.countries.length +
+    (f.regions?.length ?? 0) +
     f.departureCities.length +
     f.meals.length +
     f.providers.length +
-    [f.dateFrom || f.dateTo, f.nightsMin || f.nightsMax, f.starsMin, f.priceMax, f.adults, f.children !== undefined, f.transport].filter(Boolean).length
+    [
+      f.dateFrom || f.dateTo,
+      f.nightsMin || f.nightsMax,
+      f.starsMin,
+      f.priceMin || f.priceMax,
+      f.ratingMin,
+      f.dealMin,
+      f.query,
+      f.adults,
+      f.children !== undefined,
+      f.transport,
+    ].filter(Boolean).length
   );
 }
 
@@ -128,7 +181,8 @@ const monthShort = new Intl.DateTimeFormat('pl-PL', { month: 'short' });
 
 /** Jednolinijkowe podsumowanie wyszukiwania do "paska wyszukiwania". */
 export function summarize(f: SearchFilters): { where: string; details: string } {
-  const where = f.countries.length ? f.countries.join(', ') : 'Wszystkie kierunki';
+  const place = [...f.countries, ...(f.regions ?? [])];
+  const where = f.query ? `„${f.query}”${place.length ? ` · ${place.join(', ')}` : ''}` : place.length ? place.join(', ') : 'Wszystkie kierunki';
   const parts: string[] = [];
   if (f.dateFrom || f.dateTo) {
     const m = (iso?: string) => (iso ? monthShort.format(new Date(iso)).replace('.', '') : '…');
@@ -146,3 +200,5 @@ export function summarize(f: SearchFilters): { where: string; details: string } 
   if (f.departureCities.length) parts.push(`z ${f.departureCities.join(', ')}`);
   return { where, details: parts.join(' · ') };
 }
+
+export const EMPTY_FILTERS: SearchFilters = { countries: [], regions: [], departureCities: [], meals: [], providers: [], sort: 'cena' };

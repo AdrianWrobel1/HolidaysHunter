@@ -2,40 +2,73 @@ import type { Metadata } from 'next';
 
 import { PageShell } from '@/components/app/PageShell';
 import { ThemeToggle } from '@/components/app/ThemeToggle';
+import { DisplaySettings, SearchDefaults } from '@/components/settings/LocalSettings';
+import { SettingsSection } from '@/components/settings/parts';
+import { PhoneAccess } from '@/components/settings/PhoneAccess';
+import { AlertSettingsForm, DataStatus, ImportSettingsForm, TripCostSettingsForm } from '@/components/settings/ServerSettings';
 import { TelegramSetting } from '@/components/settings/TelegramSetting';
 
 export const metadata: Metadata = { title: 'Ustawienia' };
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
-      {children}
-    </section>
-  );
-}
+const SECTIONS = [
+  { id: 'wyglad', label: 'Wygląd' },
+  { id: 'wyszukiwanie', label: 'Wyszukiwanie' },
+  { id: 'powiadomienia', label: 'Powiadomienia' },
+  { id: 'import', label: 'Co sprawdzamy' },
+  { id: 'dane', label: 'Dane' },
+  { id: 'koszty', label: 'Koszty wyjazdu' },
+  { id: 'telefon', label: 'Telefon' },
+];
 
 export default function SettingsPage() {
   return (
-    <PageShell title="Ustawienia">
-      <div className="flex flex-col gap-6">
-        <Section title="Wygląd">
-          <ThemeToggle />
-        </Section>
-        <Section title="Powiadomienia">
-          <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <TelegramSetting />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Które wyszukiwania wysyłają powiadomienia, ustawisz dzwonkiem w Obserwowanych.
-          </p>
-        </Section>
-        <Section title="Co sprawdzamy">
-          <p className="rounded-2xl border border-dashed border-input bg-card p-4 text-sm text-muted-foreground">
-            Kraje, lotniska i częstotliwość importu pojawią się tutaj, gdy serwer udostępni je do zmiany. Na razie ustawia się
-            je w konfiguracji backendu.
-          </p>
-        </Section>
+    <PageShell title="Ustawienia" width="narrow">
+      <div className="lg:grid lg:grid-cols-[180px_minmax(0,1fr)] lg:gap-10">
+        <nav aria-label="Sekcje ustawień" className="sticky top-8 hidden self-start lg:block">
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {SECTIONS.map((s) => (
+              <li key={s.id}>
+                <a href={`#${s.id}`} className="block rounded-lg px-3 py-2 text-muted-foreground hover:bg-secondary hover:text-foreground">
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="flex flex-col gap-8">
+          <SettingsSection id="wyglad" title="Wygląd">
+            <ThemeToggle />
+            <DisplaySettings />
+          </SettingsSection>
+
+          <SettingsSection id="wyszukiwanie" title="Wyszukiwanie" description="Zapamiętane w tej przeglądarce.">
+            <SearchDefaults />
+          </SettingsSection>
+
+          <SettingsSection id="powiadomienia" title="Powiadomienia" description="Które wyszukiwania wysyłają powiadomienia, ustawisz w Obserwowanych.">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+              <TelegramSetting />
+            </div>
+            <AlertSettingsForm />
+          </SettingsSection>
+
+          <SettingsSection id="import" title="Co sprawdzamy" description="Kraje, lotniska i częstotliwość automatycznego importu z biur.">
+            <ImportSettingsForm />
+          </SettingsSection>
+
+          <SettingsSection id="dane" title="Dane">
+            <DataStatus />
+          </SettingsSection>
+
+          <SettingsSection id="koszty" title="Koszty wyjazdu" description="Założenia do „prawdziwego kosztu wyjazdu” na stronie oferty i w porównaniu.">
+            <TripCostSettingsForm />
+          </SettingsSection>
+
+          <SettingsSection id="telefon" title="Telefon">
+            <PhoneAccess />
+          </SettingsSection>
+        </div>
       </div>
     </PageShell>
   );
