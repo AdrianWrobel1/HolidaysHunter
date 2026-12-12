@@ -13,7 +13,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: { default: 'HolidaysHunter', template: '%s · HolidaysHunter' },
   description: 'Okazje na wakacje z Itaki, TUI, Rainbow i Wakacje.pl w jednym miejscu',
-  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
   appleWebApp: { capable: true, title: 'HolidaysHunter', statusBarStyle: 'default' },
 };
 
