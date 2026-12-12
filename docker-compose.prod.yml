@@ -46,7 +46,9 @@ services:
     depends_on:
       - backend
     ports:
-      - "3000:3000"
+      # Tylko ten komputer. Telefon łączy się przez Tailscale ("tailscale serve"),
+      # który sam przekazuje ruch na localhost:3000 — patrz TELEFON.md.
+      - "127.0.0.1:3000:3000"
 
 volumes:
   postgres_data:

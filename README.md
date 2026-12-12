@@ -24,6 +24,10 @@ Adresy lokalne:
 - Backend API: `http://localhost:8000`
 - Healthcheck backendu: `http://localhost:8000/health`
 
+## Na telefonie
+
+Jak otworzyć i zainstalować aplikację na telefonie (w domu i poza domem): [TELEFON.md](TELEFON.md).
+
 ## Najczęstsze problemy
 
 - `localhost:5432` nie działa: backend ma połączenie do Postgresa w `backend/.env`, więc bez uruchomionej bazy endpointy `/api/*` będą zwracały błędy.
