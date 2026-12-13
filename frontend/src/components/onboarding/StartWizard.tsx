@@ -63,11 +63,15 @@ export function StartWizard({ tutorialOnly = false }: { tutorialOnly?: boolean }
     save.mutate({ ...p, onboarded: true, tutorial_done: true }, { onSuccess: () => router.push('/okazje') });
 
   if (tutorialOnly) {
+    // zapisujemy cały profil, więc najpierw musi być wczytany (inaczej nadpisalibyśmy go domyślnymi)
     return (
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
         <TutorialCards />
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => save.mutate({ ...p, tutorial_done: true }, { onSuccess: () => router.push(p.onboarded ? '/okazje' : '/start') })}>
+          <Button
+            disabled={!loaded || save.isPending}
+            onClick={() => loaded && save.mutate({ ...p, tutorial_done: true }, { onSuccess: () => router.push(p.onboarded ? '/okazje' : '/start') })}
+          >
             <Check aria-hidden="true" />
             {p.onboarded ? 'Jasne, pokaż okazje' : 'Jasne, przejdź do pytań'}
           </Button>

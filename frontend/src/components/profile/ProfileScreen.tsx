@@ -150,11 +150,11 @@ export function ProfileScreen() {
   );
 }
 
-function Tag({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+function Tag({ children, onRemove, disabled }: { children: React.ReactNode; onRemove: () => void; disabled?: boolean }) {
   return (
     <li className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pl-3 pr-1 text-sm">
       {children}
-      <button type="button" onClick={onRemove} className="flex size-6 items-center justify-center rounded-full hover:bg-background" aria-label="Usuń z czarnej listy">
+      <button type="button" onClick={onRemove} disabled={disabled} className="flex size-6 items-center justify-center rounded-full hover:bg-background" aria-label="Usuń z czarnej listy">
         <X className="size-3.5" aria-hidden="true" />
       </button>
     </li>
@@ -164,7 +164,11 @@ function Tag({ children, onRemove }: { children: React.ReactNode; onRemove: () =
 function BlacklistEditor({ countries }: { countries: string[] }) {
   const { blacklist: bl, save } = useBlacklist();
   const [region, setRegion] = useState('');
-  const put = (next: Partial<Blacklist>) => save.mutate({ ...bl, ...next });
+  // jedna zmiana naraz: każdy zapis wysyła całą listę, więc równoległe kliknięcia by się nadpisały
+  const busy = save.isPending;
+  const put = (next: Partial<Blacklist>) => {
+    if (!busy) save.mutate({ ...bl, ...next });
+  };
   const total = bl.countries.length + bl.regions.length + bl.hotels.length + bl.providers.length + bl.offer_ids.length;
 
   return (
@@ -173,7 +177,7 @@ function BlacklistEditor({ countries }: { countries: string[] }) {
         <span className="text-xs font-semibold text-muted-foreground">Kraje</span>
         <div className="flex flex-wrap gap-1.5">
           {countries.map((c) => (
-            <Chip key={c} className="h-8 text-xs" selected={bl.countries.includes(c)} onClick={() => put({ countries: bl.countries.includes(c) ? bl.countries.filter((x) => x !== c) : [...bl.countries, c] })}>
+            <Chip key={c} className="h-8 text-xs" disabled={busy} selected={bl.countries.includes(c)} onClick={() => put({ countries: bl.countries.includes(c) ? bl.countries.filter((x) => x !== c) : [...bl.countries, c] })}>
               {c}
             </Chip>
           ))}
@@ -184,7 +188,7 @@ function BlacklistEditor({ countries }: { countries: string[] }) {
         <span className="text-xs font-semibold text-muted-foreground">Biura</span>
         <div className="flex flex-wrap gap-1.5">
           {PROVIDERS.map((pr) => (
-            <Chip key={pr} className="h-8 text-xs" selected={bl.providers.includes(pr)} onClick={() => put({ providers: bl.providers.includes(pr) ? bl.providers.filter((x) => x !== pr) : [...bl.providers, pr] })}>
+            <Chip key={pr} className="h-8 text-xs" disabled={busy} selected={bl.providers.includes(pr)} onClick={() => put({ providers: bl.providers.includes(pr) ? bl.providers.filter((x) => x !== pr) : [...bl.providers, pr] })}>
               {providerLabel(pr)}
             </Chip>
           ))}
@@ -202,24 +206,24 @@ function BlacklistEditor({ countries }: { countries: string[] }) {
           Region (np. Złote Piaski)
           <Input value={region} onChange={(e) => setRegion(e.target.value)} />
         </label>
-        <Button type="submit" variant="outline" size="sm" disabled={!region.trim()}>
+        <Button type="submit" variant="outline" size="sm" disabled={!region.trim() || busy}>
           Dodaj
         </Button>
       </form>
       {(bl.regions.length > 0 || bl.hotels.length > 0 || bl.offer_ids.length > 0) && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Ukryte regiony i hotele">
           {bl.regions.map((r) => (
-            <Tag key={`r-${r}`} onRemove={() => put({ regions: bl.regions.filter((x) => x !== r) })}>
+            <Tag key={`r-${r}`} disabled={busy} onRemove={() => put({ regions: bl.regions.filter((x) => x !== r) })}>
               Region: {r}
             </Tag>
           ))}
           {bl.hotels.map((h) => (
-            <Tag key={`h-${h.name}-${h.country}`} onRemove={() => put({ hotels: bl.hotels.filter((x) => x !== h) })}>
+            <Tag key={`h-${h.name}-${h.country}`} disabled={busy} onRemove={() => put({ hotels: bl.hotels.filter((x) => x !== h) })}>
               {h.name} ({h.country})
             </Tag>
           ))}
           {bl.offer_ids.length > 0 && (
-            <Tag onRemove={() => put({ offer_ids: [] })}>Pojedyncze oferty: {bl.offer_ids.length}</Tag>
+            <Tag disabled={busy} onRemove={() => put({ offer_ids: [] })}>Pojedyncze oferty: {bl.offer_ids.length}</Tag>
           )}
         </ul>
       )}
