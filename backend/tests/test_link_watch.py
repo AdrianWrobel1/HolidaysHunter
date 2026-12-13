@@ -340,3 +340,57 @@ async def test_target_alert_for_imported_match(session):
     await check_link(s, watch, read_page=_no_page, sender=sender)
     assert len(sent) == 1  # same price: no repeat
     await s.execute(delete(OfferWatchlist).where(OfferWatchlist.offer_id == offer.id))
+
+
+async def test_price_hint_is_not_an_alert_baseline(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    _, url = _tui_url(tag, dep)
+    from app.providers.schemas import NormalizedOffer
+
+    async def hint(_link):
+        return PageResult(True, price_hint=Decimal(6000), available=True)  # maybe a total for two
+
+    async def trusted(_link):
+        o = NormalizedOffer(
+            external_id="x", provider=Provider.TUI, title="Hotel Test", country="Grecja", hotel_name="Hotel Test",
+            departure_date=dep, return_date=dep + timedelta(days=7), duration_nights=7, departure_city="Katowice",
+            adults=2, meal_type="all_inclusive", transport_type="flight", price_total=Decimal(6000),
+            price_per_person=Decimal(3000),
+        )
+        return PageResult(True, offer=o, available=True)
+
+    sent: list[str] = []
+
+    async def sender(text, _m):
+        sent.append(text)
+        return True
+
+    watch, _ = await add_link(s, url, read_page=hint)
+    await check_link(s, watch, read_page=trusted, sender=sender, force_page=True)
+    assert not sent and watch.last_notified_price == Decimal(3000)
+
+
+async def test_hotel_link_gets_drop_alerts(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    hotel_url = f"https://www.tui.pl/wypoczynek/grecja/kreta/hotel-test-{tag}-her{int(tag, 16) % 99999}"
+    code, url = _tui_url(tag, dep)
+    offer = _offer(tag, external_id=code, url=url, dep=dep, price=3000)
+    s.add(offer)
+    await s.flush()
+    sent: list[str] = []
+
+    async def sender(text, _m):
+        sent.append(text)
+        return True
+
+    watch, _ = await add_link(s, hotel_url, read_page=_no_page)
+    assert watch.match_kind == "same_hotel" and watch.status == "hotel"
+    await check_link(s, watch, read_page=_no_page, sender=sender)
+    assert not sent
+    cheaper = _offer(tag, external_id=code + "B", url=url + "B", dep=dep + timedelta(days=7), price=2700)
+    s.add(cheaper)
+    await s.flush()
+    await check_link(s, watch, read_page=_no_page, sender=sender)
+    assert watch.offer_id == cheaper.id and len(sent) == 1 and "2700" in sent[0]
