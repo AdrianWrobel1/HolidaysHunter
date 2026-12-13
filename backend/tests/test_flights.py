@@ -442,3 +442,32 @@ async def test_verify_keeps_only_itineraries_the_watch_accepts():
                     avoid_night=False, max_price=Decimal(400), is_active=True)
     got = await flight_alerts.verify_fare(Api(), f, accept=lambda x: service.matches(x, direct=w.direct_only))
     assert got is not None and got.price == Decimal("289.00") and got.transfers == 0
+
+
+async def test_direct_variant_kept_next_to_cheaper_connection(clean_flights):
+    s = clean_flights
+    direct = _fare(price=250)
+    with_stop = _fare(price=200, transfers=1)
+    await service.save_fares(s, [direct, with_stop], "collect")
+    await s.commit()
+    rows = {r.variant: r for r in (await s.execute(select(FlightFare))).scalars()}
+    assert rows["any"].price == Decimal("200.00") and rows["any"].transfers == 1
+    assert rows["direct"].price == Decimal("250.00")
+    w = FlightWatch(name="d", origins=["WAW"], destinations=["BCN"], one_way=False, direct_only=True,
+                    avoid_night=False, max_price=Decimal(300), is_active=True)
+    s.add(w)
+    await s.commit()
+    hits = await flight_alerts.preview_watch(s, w)
+    assert [h["price"] for h in hits] == [250.0]
+
+
+async def test_same_price_refreshes_observation(clean_flights):
+    s = clean_flights
+    await service.save_fares(s, [_fare(price=300)], "collect")
+    await s.commit()
+    first = (await s.execute(select(FlightFare.observed_at))).scalar_one()
+    await service.save_fares(s, [_fare(price=300)], "collect")
+    await s.commit()
+    s.expire_all()
+    again = (await s.execute(select(FlightFare.observed_at))).scalar_one()
+    assert again > first

@@ -58,6 +58,9 @@ class FlightFare(Base):
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # "collect" (scheduler), "search" (user search), "special" (Aviasales special offer).
     source: Mapped[str] = mapped_column(String(20), nullable=False, default="collect")
+    # "any" (cheapest; used for history/stats), "direct" or "day" (cheapest of that kind
+    # when the cheapest itinerary has a stopover / night leg). See save_fares().
+    variant: Mapped[str] = mapped_column(String(10), nullable=False, default="any")
 
     __table_args__ = (
         UniqueConstraint(
@@ -66,6 +69,7 @@ class FlightFare(Base):
             "depart_date",
             "trip_days",
             "observed_on",
+            "variant",
             name="uq_flight_fare_daily",
         ),
         Index("ix_flight_fares_route", "origin", "destination", "trip_days", "depart_date"),

@@ -51,6 +51,7 @@ def upgrade() -> None:
         sa.Column("observed_on", sa.Date(), nullable=False),
         sa.Column("observed_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("source", sa.String(20), nullable=False),
+        sa.Column("variant", sa.String(10), nullable=False, server_default="any"),
         *_ts(),
         sa.UniqueConstraint(
             "origin",
@@ -58,6 +59,7 @@ def upgrade() -> None:
             "depart_date",
             "trip_days",
             "observed_on",
+            "variant",
             name="uq_flight_fare_daily",
         ),
     )

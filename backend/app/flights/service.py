@@ -87,16 +87,32 @@ def row_to_fare(row: FlightFare) -> Fare:
 
 
 async def save_fares(session: AsyncSession, fares: list[Fare], source: str) -> int:
-    """Upsert observations: per route/date/trip length/day keep the lowest price."""
+    """Upsert observations: per route/date/trip length/day keep the lowest price.
+
+    Variant "any" is the cheapest itinerary (price history and statistics use only it).
+    When that one has a stopover or a night leg, the cheapest direct ("direct") and the
+    cheapest daytime ("day") itineraries are kept too, so alerts that require them
+    still see a matching fare.
+    """
     if not fares:
         return 0
     now = _now()
     today = now.date()
     best: dict[tuple, Fare] = {}
     for f in fares:
-        k = (f.origin, f.destination, f.depart_date, f.trip_days)
-        if k not in best or f.price < best[k].price:
-            best[k] = f
+        variants = ["any"]
+        if f.transfers == 0 and (f.return_transfers or 0) == 0:
+            variants.append("direct")
+        if not fare_warnings(f.departure_at, f.return_at, 0):
+            variants.append("day")
+        for v in variants:
+            k = (f.origin, f.destination, f.depart_date, f.trip_days, v)
+            if k not in best or f.price < best[k].price:
+                best[k] = f
+    # Drop "direct"/"day" rows that are the same itinerary as "any".
+    for k in [k for k in best if k[4] != "any"]:
+        if best[k] is best.get((*k[:4], "any")):
+            del best[k]
     rows = [
         {
             "origin": f.origin[:3],
@@ -120,8 +136,9 @@ async def save_fares(session: AsyncSession, fares: list[Fare], source: str) -> i
             "observed_on": today,
             "observed_at": now,
             "source": source,
+            "variant": k[4],
         }
-        for f in best.values()
+        for k, f in best.items()
     ]
     total = 0
     for i in range(0, len(rows), 500):
@@ -130,12 +147,14 @@ async def save_fares(session: AsyncSession, fares: list[Fare], source: str) -> i
         updatable = {
             c: stmt.excluded[c]
             for c in chunk[0]
-            if c not in ("origin", "destination", "depart_date", "trip_days", "observed_on")
+            if c
+            not in ("origin", "destination", "depart_date", "trip_days", "observed_on", "variant")
         }
+        # Equal price: refresh freshness (observed_at, found_on, link) as well.
         stmt = stmt.on_conflict_do_update(
             constraint="uq_flight_fare_daily",
             set_=updatable,
-            where=stmt.excluded.price < FlightFare.price,
+            where=stmt.excluded.price <= FlightFare.price,
         )
         await session.execute(stmt)
         total += len(chunk)
@@ -182,7 +201,7 @@ def route_stats_query(since: date, where=()):
             func.percentile_cont(0.5).within_group(FlightFare.price).label("p"),
             func.min(FlightFare.price).label("lo"),
         )
-        .where(FlightFare.observed_on >= since, *where)
+        .where(FlightFare.observed_on >= since, FlightFare.variant == "any", *where)
         .group_by(
             FlightFare.origin, FlightFare.destination, FlightFare.depart_date, FlightFare.trip_days
         )
@@ -247,7 +266,11 @@ async def previous_prices(session: AsyncSession, fares: list[Fare]) -> dict[str,
         )
         latest = (
             select(*key_cols, func.max(FlightFare.observed_on).label("last_on"))
-            .where(FlightFare.observed_on < today, tuple_(*key_cols).in_(chunk))
+            .where(
+                FlightFare.observed_on < today,
+                FlightFare.variant == "any",
+                tuple_(*key_cols).in_(chunk),
+            )
             .group_by(*key_cols)
             .subquery()
         )
@@ -257,7 +280,8 @@ async def previous_prices(session: AsyncSession, fares: list[Fare]) -> dict[str,
             & (FlightFare.destination == latest.c.destination)
             & (FlightFare.depart_date == latest.c.depart_date)
             & (FlightFare.trip_days == latest.c.trip_days)
-            & (FlightFare.observed_on == latest.c.last_on),
+            & (FlightFare.observed_on == latest.c.last_on)
+            & (FlightFare.variant == "any"),
         )
         for r in (await session.execute(q)).all():
             out[f"{r.origin}|{r.destination}|{r.depart_date}|{r.trip_days}"] = Decimal(r.price)
@@ -649,6 +673,7 @@ async def route_history(
             FlightFare.origin == origin,
             FlightFare.destination == destination,
             FlightFare.observed_on >= since,
+            FlightFare.variant == "any",
             (FlightFare.trip_days == 0) if one_way else (FlightFare.trip_days > 0),
         )
         .group_by(FlightFare.observed_on)
@@ -669,6 +694,7 @@ async def route_history(
         FlightFare.origin == origin,
         FlightFare.destination == destination,
         FlightFare.observed_on >= since,
+        FlightFare.variant == "any",
         (FlightFare.trip_days == 0) if one_way else (FlightFare.trip_days > 0),
     )
     if depart_month:
