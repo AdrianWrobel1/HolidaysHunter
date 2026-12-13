@@ -27,6 +27,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.deals.value import offer_value
 from app.deals.validation import validate_offer
 from app.models.alert_event import AlertEvent
 from app.models.enums import AlertType
@@ -116,6 +117,11 @@ def format_offer_message(alert: PendingAlert) -> str:
         f"🍽 {_MEAL_LABELS.get(o.meal_type, e(o.meal_type))} · 👥 {people}",
         f"💰 <b>{_pln(o.price_per_person)}/os.</b> ({_pln(o.price_total)} razem) · {e(o.provider.upper())}",
     ]
+    value = offer_value(o)
+    if value and value["pct"] >= 1:
+        lines.append(
+            f"🏷 <b>−{value['pct']:.0f}% · {_pln(value['amount_pp'])} taniej niż zwykle</b> ({e(value['proof'])})"
+        )
     if alert.lines:
         lines.append("")
         lines += [f"• {e(x)}" for x in alert.lines]

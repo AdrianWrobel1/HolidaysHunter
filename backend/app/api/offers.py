@@ -370,7 +370,6 @@ async def get_offer_endpoint(
     return OfferDetailResponse(
         **OfferResponse.model_validate(offer).model_dump(),
         first_seen_at=offer.first_seen_at,
-        last_seen_at=offer.last_seen_at,
         price_history=[
             PriceHistoryResponse.model_validate(ph) for ph in offer.price_history
         ],

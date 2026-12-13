@@ -60,6 +60,12 @@ class TravelProfile(Base):
     # Hotel standard
     hotel_stars_min: Mapped[float | None] = mapped_column(Numeric(2, 1), nullable=True)
 
+    # Guest rating 0-10
+    hotel_rating_min: Mapped[float | None] = mapped_column(Numeric(3, 1), nullable=True)
+
+    # Value threshold: alert only when at least this % cheaper than similar offers
+    min_value_pct: Mapped[float | None] = mapped_column(Numeric(4, 1), nullable=True)
+
     # Meal types (multiple allowed)
     meal_types: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(50)), nullable=True

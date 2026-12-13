@@ -69,8 +69,10 @@ def group_airports(raw_names: Iterable[str]) -> dict[str, list[str]]:
 def expand_airports(selected: Iterable[str], raw_names: Iterable[str]) -> list[str]:
     """Raw names in the data that belong to any selected airport (canonical or raw spelling)."""
     wanted = {canonical_airport(s) for s in selected if s and s.strip()}
-    return [r for r in raw_names if r and canonical_airport(r) in wanted]
+    return [r for r in raw_names if isinstance(r, str) and r and canonical_airport(r) in wanted]
 
 
 def same_airport(a: str | None, b: str | None) -> bool:
+    if not isinstance(a, str) or not isinstance(b, str):
+        return a == b and a is not None
     return bool(a and b) and canonical_airport(a) == canonical_airport(b)

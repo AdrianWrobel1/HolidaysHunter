@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.airports import canonical_airport
 from app.core.config import DEFAULT_IMPORT_COUNTRIES, settings
 from app.database.session import get_session
 from app.models.offer import Offer
@@ -14,10 +15,13 @@ from app.scheduler import scheduler as sched
 from app.services.app_settings_service import (
     AlertSettings,
     ImportSettings,
+    UserPreferences,
     load_alert_settings,
     load_import_settings,
+    load_preferences,
     save_alert_settings,
     save_import_settings,
+    save_preferences,
 )
 
 logger = logging.getLogger(__name__)
@@ -60,7 +64,7 @@ async def import_options(session: AsyncSession = Depends(get_session)) -> dict:
     airports = (await session.execute(select(Offer.departure_city).distinct())).scalars().all()
     return {
         "countries": sorted({*SUGGESTED_COUNTRIES, *[c for c in countries if c]}),
-        "departure_cities": sorted({*SUGGESTED_AIRPORTS, *[a for a in airports if a]}),
+        "departure_cities": sorted({*SUGGESTED_AIRPORTS, *[canonical_airport(a) for a in airports if a]}),
         "env_defaults": {
             "countries": settings.import_country_list,
             "departure_cities": settings.import_departure_city_list,
@@ -88,6 +92,19 @@ async def get_alert_settings(session: AsyncSession = Depends(get_session)):
 @router.put("/alerts", response_model=AlertSettings)
 async def put_alert_settings(body: AlertSettings, session: AsyncSession = Depends(get_session)):
     saved = await save_alert_settings(session, body)
+    await session.commit()
+    return saved
+
+
+@router.get("/preferences", response_model=UserPreferences)
+async def get_preferences(session: AsyncSession = Depends(get_session)):
+    """Answers from the start wizard (what "Okazje" shows)."""
+    return await load_preferences(session)
+
+
+@router.put("/preferences", response_model=UserPreferences)
+async def put_preferences(body: UserPreferences, session: AsyncSession = Depends(get_session)):
+    saved = await save_preferences(session, body)
     await session.commit()
     return saved
 

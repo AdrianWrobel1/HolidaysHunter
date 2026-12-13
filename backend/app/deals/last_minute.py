@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from app.deals.alerts import package_key
 from app.deals.validation import validate_offer
+from app.core.airports import expand_airports
 from app.models.offer import Offer
 
 MAX_DAYS = 30
@@ -54,7 +55,9 @@ async def last_minute_radar(
         .options(selectinload(Offer.price_history))
     )
     if filters.departure_cities:
-        stmt = stmt.where(Offer.departure_city.in_(filters.departure_cities))
+        raw_names = (await session.execute(select(Offer.departure_city).distinct())).scalars().all()
+        expanded = expand_airports(filters.departure_cities, raw_names)
+        stmt = stmt.where(Offer.departure_city.in_(expanded or filters.departure_cities))
     if filters.countries:
         stmt = stmt.where(Offer.country.in_(filters.countries))
     if filters.adults is not None:
