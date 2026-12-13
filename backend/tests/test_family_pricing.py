@@ -241,3 +241,33 @@ async def test_scheduler_adds_family_import(monkeypatch, provider, family_import
     assert sched.build_filter_params("Egipt", [], FAMILY)["party"] == {
         "adults": 2, "child_birth_dates": ["2018-05-10", "2021-03-02"],
     }
+
+
+# --- "Okazje dla Ciebie": only this family's prices, not other ages ----------------------
+
+
+def test_party_key_periods_follow_birthdays():
+    from app.core.party import party_key_periods
+
+    periods = party_key_periods(FAMILY, date(2027, 1, 1), date(2027, 12, 31))
+    assert periods == [
+        (date(2027, 1, 1), date(2027, 3, 1), "2+2:5,8"),
+        (date(2027, 3, 2), date(2027, 5, 9), "2+2:6,8"),
+        (date(2027, 5, 10), date(2027, 12, 31), "2+2:6,9"),
+    ]
+
+
+async def test_for_me_filter_skips_prices_for_other_ages(session, monkeypatch):
+    from app.api.deals import _party_conditions
+    from app.services.offer_service import list_offers
+
+    family_raw = _with_query(LIVE["itaka_family"], itaka_party_query(FAMILY))
+    await _import(session, monkeypatch, family_raw, FAMILY)
+    today = date(2026, 12, 1)
+    kw = dict(provider="itaka", adults=2, children=2, date_from=None, page_size=50)
+    mine, _ = await list_offers(session, extra_conditions=_party_conditions(FAMILY, today), **kw)
+    assert len(mine) == len(family_raw)
+    # profile edited: children are now 3 and 12 -> the old family prices must not show
+    other = Party(adults=2, child_birth_dates=(date(2014, 1, 1), date(2023, 1, 1)))
+    theirs, _ = await list_offers(session, extra_conditions=_party_conditions(other, today), **kw)
+    assert theirs == []

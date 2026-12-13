@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 ADULT_AGE = 18
 # Birth date sent for adults. Providers only use it to check "adult"; Rainbow's own
@@ -114,3 +114,26 @@ def party_key(adults: int, children: int, child_ages: Sequence[int] | None) -> s
     """Key stored on offers priced for an explicit party (see module docstring)."""
     ages = ",".join(str(a) for a in sorted(child_ages or []))
     return f"{adults}+{children}" + (f":{ages}" if ages else "")
+
+
+def party_key_periods(party: Party, start: date, end: date) -> list[tuple[date, date, str]]:
+    """Departure-date ranges [from, to] and the party_key a price for ``party`` has on them.
+
+    Children's ages (and so the key) change on their birthdays; between birthdays the key
+    is constant. Used to select only prices for exactly this family, never for the same
+    number of children of other ages (e.g. after the profile's ages were edited)."""
+    cuts = {start}
+    for birth in party.child_birth_dates:
+        for year in range(start.year, end.year + 1):
+            try:
+                day = birth.replace(year=year)
+            except ValueError:  # 29 Feb: the age changes on 1 Mar
+                day = date(year, 3, 1)
+            if start < day <= end:
+                cuts.add(day)
+    points = sorted(cuts)
+    periods = []
+    for i, frm in enumerate(points):
+        to = points[i + 1] - timedelta(days=1) if i + 1 < len(points) else end
+        periods.append((frm, to, party_key(party.adults, party.children, party.ages_on(frm))))
+    return periods

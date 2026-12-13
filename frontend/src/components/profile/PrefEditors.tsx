@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Flame, Snowflake, Sun } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
@@ -26,11 +27,15 @@ export function PartyEditor({ p, set }: { p: UserPreferences; set: (patch: Parti
     while (ages.length < children) ages.push(7);
     set({ children, child_ages: ages, child_birth_dates: p.child_birth_dates.slice(0, children) });
   };
-  const births = Array.from({ length: p.children }, (_, j) => p.child_birth_dates[j] ?? '');
+  // Pola trzymają swoje miejsce (puste też); do zapisu idą tylko wypełnione daty.
+  const [birthSlots, setBirthSlots] = useState<string[]>(() => [...p.child_birth_dates]);
+  // gdy zapisane daty przyszły z serwera później (albo zmieniły się gdzie indziej), pokaż je
+  const slots = birthSlots.filter(Boolean).join() === p.child_birth_dates.join() ? birthSlots : p.child_birth_dates;
+  const births = Array.from({ length: p.children }, (_, j) => slots[j] ?? '');
   const setBirth = (i: number, value: string) => {
     const next = [...births];
     next[i] = value;
-    // serwer przyjmuje daty tylko komplet: puste pola pomijamy
+    setBirthSlots(next);
     set({ child_birth_dates: next.filter(Boolean) });
   };
   return (

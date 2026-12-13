@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -16,7 +16,7 @@ from app.services.personal_service import daytime_flights_sql, load_blacklist
 from app.api.schemas import OfferResponse
 from app.core.airports import expand_airports
 from app.core.config import settings
-from app.core.party import party_from_preferences
+from app.core.party import party_from_preferences, party_key_periods
 from app.database.session import get_session
 from app.deals.best_time import best_time_to_buy
 from app.deals.last_minute import RadarFilters, last_minute_radar
@@ -133,6 +133,22 @@ class ForMeResponse(BaseModel):
     matching_total: int
 
 
+def _party_conditions(party, today: date) -> list:
+    """Only prices for exactly this family: the children's ages on each departure day must
+    match, not just their number (ages edited in the profile leave older prices behind)."""
+    if party is None:
+        return []
+    periods = party_key_periods(party, today, today + timedelta(days=3 * 366))
+    return [
+        or_(
+            *(
+                and_(Offer.departure_date.between(frm, to), Offer.party_key == key)
+                for frm, to, key in periods
+            )
+        )
+    ]
+
+
 @router.get("/for-me", response_model=ForMeResponse)
 async def deals_for_me(
     limit: int = Query(60, ge=1, le=100),
@@ -161,6 +177,7 @@ async def deals_for_me(
         fresh_hours=prefs.max_price_age_hours,
         price_total_max=Decimal(prefs.budget_total_max) if prefs.budget_total_max else None,
         extra_conditions=[
+            *_party_conditions(party, now.date()),
             *(await load_blacklist(session)).conditions(),
             *(daytime_flights_sql() if prefs.flights.avoid_night_flights else []),
         ],
