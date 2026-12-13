@@ -169,7 +169,9 @@ def match_score(o: NormalizedOffer, link: OfferLink) -> int:
         if canonical_airport(o.departure_city) != link.airport:
             return -1
         score += 5
-    if link.meal_type and str(o.meal_type) == link.meal_type:
+    if link.meal_type:
+        if str(o.meal_type) != link.meal_type:
+            return -1
         score += 2
     if link.adults and o.adults == link.adults:
         score += 1

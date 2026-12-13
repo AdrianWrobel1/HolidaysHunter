@@ -461,3 +461,20 @@ async def test_wakacje_match_respects_date_and_meal(session):
     assert await find_offer(s, parse_offer_link(f"{base}?od-{dep},z-katowic,sniadania")) == (bb, "same_trip")
     # all inclusive asked, only breakfast on that day -> no match
     assert await find_offer(s, parse_offer_link(f"{base}?od-{dep},7-dni,all-inclusive,z-katowic")) == (None, None)
+
+
+def test_page_candidate_with_other_meal_plan_is_ignored():
+    from app.linkwatch.page import match_score
+    from app.providers.schemas import NormalizedOffer
+
+    link = parse_offer_link(
+        "https://www.wakacje.pl/oferty/turcja/side/club-side-coast-15957.html?od-2027-10-20,7-dni,all-inclusive,z-katowic"
+    )
+    kw = dict(
+        external_id="wak:15957:2027-10-20:7n:KTW:sniadania:X", provider=Provider.WAKACJE_PL, title="Club Side Coast",
+        country="Turcja", hotel_name="Club Side Coast", departure_date=date(2027, 10, 20),
+        return_date=date(2027, 10, 27), duration_nights=7, departure_city="Katowice", adults=2,
+        transport_type="flight", price_total=Decimal(4000), price_per_person=Decimal(2000),
+    )
+    assert match_score(NormalizedOffer(meal_type="bed_and_breakfast", **kw), link) == -1
+    assert match_score(NormalizedOffer(meal_type="all_inclusive", **kw), link) > 0
