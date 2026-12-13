@@ -519,6 +519,8 @@ class TelegramBotListener:
             await self._cmd_szukaj(chat_id, " ".join(args))
         elif cmd == "/skanuj":
             await self._cmd_skanuj(chat_id)
+        elif cmd in ("/raport", "/report"):
+            await self._cmd_raport(chat_id)
         else:
             await self._send_reply(
                 chat_id,
@@ -625,6 +627,7 @@ class TelegramBotListener:
             "• /profile_info [id/nr] — Szczegóły kryteriów profilu",
             "• /edit_profile [id/nr] [pole=wartość] — Edytuj profil (np. <code>/edit_profile 1 budget_max=3500</code>)",
             "• /szukaj [kraj/region] — Wyszukaj oferty w bazie",
+            "• /raport — raport tygodniowy teraz (co potaniało, co zniknęło, co warto kupić)",
             "• /help — Wyświetl tę pomoc",
         ]
         await self._send_reply(chat_id, "\n".join(lines))
@@ -697,6 +700,17 @@ class TelegramBotListener:
             f"Zaktualizowano oferty z biur: {', '.join(success_providers)}.\n"
             f"Wpisz /promocje aby zobaczyć aktualne TOP okazje!"
         )
+
+    async def _cmd_raport(self, chat_id: int | str) -> None:
+        from app.trips.weekly import build_report, format_report
+        from app.trips.store import load_weekly_settings
+
+        async with async_session_factory() as session:
+            cfg = await load_weekly_settings(session)
+            text = format_report(await build_report(session, max_items=cfg.max_items))
+        if len(text) > 4000:
+            text = text[:3990] + "\n…"
+        await self._send_reply(chat_id, text)
 
     async def _cmd_lastminute(self, chat_id: int | str, args: list[str]) -> None:
         import html as _html
