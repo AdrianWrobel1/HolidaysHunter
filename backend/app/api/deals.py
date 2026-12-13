@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.services.personal_service import load_blacklist
+from app.services.personal_service import daytime_flights_sql, load_blacklist
 from app.api.schemas import OfferResponse
 from app.core.airports import expand_airports
 from app.core.config import settings
@@ -147,7 +147,10 @@ async def deals_for_me(
         children=prefs.children,
         fresh_hours=prefs.max_price_age_hours,
         price_total_max=Decimal(prefs.budget_total_max) if prefs.budget_total_max else None,
-        extra_conditions=(await load_blacklist(session)).conditions(),
+        extra_conditions=[
+            *(await load_blacklist(session)).conditions(),
+            *(daytime_flights_sql() if prefs.flights.avoid_night_flights else []),
+        ],
     )
     _, matching_total = await list_offers(session, **common, page_size=1)
     offers, _ = await list_offers(

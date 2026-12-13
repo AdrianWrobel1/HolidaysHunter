@@ -29,6 +29,19 @@ def hotel_norm(name: str | None) -> str:
     return " ".join((name or "").lower().split())
 
 
+def hotel_norm_sql():
+    """SQL twin of hotel_norm: lowercase, trimmed, inner whitespace collapsed."""
+    return func.regexp_replace(func.lower(func.trim(Offer.hotel_name)), r"\s+", " ", "g")
+
+
+def daytime_flights_sql() -> list:
+    """Flights between 06:00 and 21:59 ("HH:MM" compares as text); unknown times pass."""
+    return [
+        or_(col.is_(None), and_(col >= "06:00", col < "22:00"))
+        for col in (Offer.outbound_time, Offer.return_time)
+    ]
+
+
 class HotelRef(BaseModel):
     name: str = Field(min_length=1, max_length=500)
     country: str = Field(min_length=1, max_length=100)
@@ -94,7 +107,7 @@ class Blacklist(BaseModel):
             conds.append(_id_not_in(self.offer_ids))
         if self.hotels:
             conds.append(
-                tuple_(func.lower(func.trim(Offer.hotel_name)), Offer.country).not_in([h.key for h in self.hotels])
+                tuple_(hotel_norm_sql(), Offer.country).not_in([h.key for h in self.hotels])
             )
         return conds
 
@@ -153,7 +166,7 @@ async def save_watched_hotels(session: AsyncSession, value: WatchedHotels) -> Wa
 
 
 def hotel_condition(name: str, country: str):
-    return and_(func.lower(func.trim(Offer.hotel_name)) == hotel_norm(name), Offer.country == country)
+    return and_(hotel_norm_sql() == hotel_norm(name), Offer.country == country)
 
 
 # --- offers that came back ------------------------------------------------------------------

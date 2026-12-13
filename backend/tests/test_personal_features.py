@@ -201,3 +201,22 @@ async def test_last_minute_blacklist_before_limit(ctx):
         assert r.status_code == 200, r.text
         names = [x["offer"]["hotel_name"] for x in r.json()]
         assert names == ["Allowed"]
+
+
+async def test_hotel_whitespace_and_night_flights(ctx):
+    session, country = ctx
+    day = _offer(country, 3000, hotel="Sunny  Beach")
+    day.outbound_time, day.return_time = "09:00", "15:00"
+    night = _offer(country, 2900, hotel="Night Owl")
+    night.outbound_time, night.return_time = "23:30", "12:00"
+    session.add_all([day, night])
+    await session.commit()
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        r = await client.get("/api/hotels", params={"name": "sunny beach", "country": country})
+        assert r.status_code == 200 and r.json()["hotel"]["available"] == 1
+        prefs = {"onboarded": True, "countries": [country], "min_value_pct": 0, "flights": {"avoid_night_flights": True}}
+        await client.put("/api/settings/preferences", json=prefs)
+        assert (await client.get("/api/deals/for-me")).json()["matching_total"] == 1
+        await client.post("/api/settings/blacklist/add", json={"kind": "hotel", "value": "Sunny Beach", "country": country})
+        assert (await client.get("/api/deals/for-me")).json()["matching_total"] == 0
