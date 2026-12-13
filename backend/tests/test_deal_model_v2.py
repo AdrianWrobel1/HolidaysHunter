@@ -217,7 +217,7 @@ def test_label_samples_outcomes_and_censoring():
     assert max(x.t for x in s) <= NOW - timedelta(days=7)  # no look-ahead
     gone = _variant("g", dep, [(t0, 1000.0)], last=t0 + timedelta(days=3), available=False)
     sg = label_samples([gone], as_of=NOW)
-    assert [x.outcome for x in sg] == ["gone"]
+    assert sg and {x.outcome for x in sg} == {"gone"}  # every observed anchor reaching it
 
 
 def test_forecaster_learns_and_recommends():
@@ -338,3 +338,12 @@ def test_gone_after_last_sighting_still_labelled():
                        gone_observed_at=datetime(2027, 10, 11, 13, tzinfo=UTC))
     outcomes = [s.outcome for s in label_samples([v], as_of=datetime(2027, 11, 1, tzinfo=UTC))]
     assert outcomes[-1] == "gone" and outcomes.count("flat") == 3
+
+
+def test_gone_labels_reach_close_departure_bucket():
+    first = datetime(2026, 12, 20, 12, tzinfo=UTC)
+    last = datetime(2027, 1, 15, 12, tzinfo=UTC)
+    v = TrackedVariant("g", date(2027, 1, 20), first, last, False, [(first, 1000.0)],
+                       gone_observed_at=datetime(2027, 1, 16, 8, tzinfo=UTC))
+    gone = [s for s in label_samples([v], as_of=datetime(2027, 2, 1, tzinfo=UTC)) if s.outcome == "gone"]
+    assert {s.lead_days <= 7 for s in gone} == {True, False}  # both 8-14 and 0-7 strata

@@ -136,3 +136,39 @@ async def test_wakacje_operators_are_never_merged_by_variant(session):
     from app.services.import_service import VARIANT_TAKEOVER_PROVIDERS
 
     assert VARIANT_TAKEOVER_PROVIDERS == {"itaka"}
+
+
+def test_migrated_history_gets_a_segment_boundary():
+    from types import SimpleNamespace as NS
+
+    from app.deals.variant import current_segment
+    from app.services.import_service import _update_offer
+
+    d = datetime(2027, 1, 17).date()
+    existing = Offer(
+        external_id="x", provider="itaka", title="H", country="Hiszpania", region=None, city=None,
+        hotel_name="H", hotel_stars=4, hotel_rating=8, departure_date=d, return_date=d + timedelta(days=7),
+        duration_nights=7, departure_city="Warszawa", adults=2, children=0, meal_type="all_inclusive",
+        transport_type="flight", price_total=Decimal(4000), price_per_person=Decimal(2000),
+    )
+    old_row = PriceHistory(price_total=Decimal(4000), price_per_person=Decimal(2000))
+    existing.price_history = [old_row]
+    from app.models.enums import MealType, TransportType
+    from app.providers.schemas import NormalizedOffer
+
+    base = dict(
+        external_id="x", provider=Provider.ITAKA, title="H", country="Hiszpania", hotel_name="H",
+        departure_date=d, return_date=d + timedelta(days=7), duration_nights=7,
+        departure_city="Warszawa", adults=2, children=0, transport_type=TransportType.FLIGHT,
+        price_total=Decimal(4000), price_per_person=Decimal(2000), hotel_code="HC",
+    )
+    # unchanged first v2 import: no product change, history stamped
+    _, change = _update_offer(existing, NormalizedOffer(meal_type=MealType.ALL_INCLUSIVE, **base))
+    assert change is None
+    stamped = existing.product_fp
+    assert stamped and old_row.product_fp == stamped
+    # board downgrade later: fingerprint moves, so old prices fall out of the segment
+    _, change = _update_offer(existing, NormalizedOffer(meal_type=MealType.BED_AND_BREAKFAST, **base))
+    assert change is not None and existing.product_fp != stamped
+    rows = [NS(product_fp=stamped), NS(product_fp=existing.product_fp)]
+    assert len(current_segment(rows, existing.product_fp)) == 1

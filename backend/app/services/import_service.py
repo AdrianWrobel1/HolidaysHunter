@@ -337,6 +337,18 @@ def _update_offer(existing: Offer, normalized: NormalizedOffer) -> tuple[bool, d
     )
     new_vkey = variant_key_for(normalized)
     new_fp = product_fp_for(normalized)
+    if existing.product_fp is None:
+        # first v2 import of a migrated row: its old history belongs to the product it
+        # had then, which is the current one; stamp it so a later change has a boundary
+        # pre-v2 rows have no hotel/room codes; take them from this import so the
+        # stamp differs from today's fingerprint only if the product really changed
+        existing.hotel_code = existing.hotel_code or normalized.hotel_code
+        existing.room_code = existing.room_code or normalized.room_code
+        old_fp = product_fp_for(existing)
+        for row in existing.price_history or []:
+            if row.product_fp is None:
+                row.product_fp = old_fp
+        existing.product_fp = old_fp
     product_change = None
     if (existing.product_fp and existing.product_fp != new_fp) or (
         existing.variant_key and existing.variant_key != new_vkey

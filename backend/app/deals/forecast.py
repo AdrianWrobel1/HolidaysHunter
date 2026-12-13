@@ -148,6 +148,8 @@ def label_samples(
                 gone_at = None
         t = first
         while t < dep:
+            if gone_at is not None and t > last:
+                break  # not observed after the last sighting
             lead = (v.departure_date - t.date()).days
             if lead < 1:
                 break
@@ -159,8 +161,11 @@ def label_samples(
                 continue
             high = is_high_season(v.departure_date)
             if gone_at is not None and t <= last and t <= gone_at <= end:
+                # every observed anchor whose horizon reaches the disappearance counts
+                # (they may fall in different lead-time strata; fit() reweights per variant)
                 out.append(Sample(v.key, t, lead, high, "gone", 0.0, p0))
-                break
+                t += timedelta(days=1)
+                continue
             if end > observed_until:
                 if gone_at is not None and t <= last:
                     # this window ends between the last sighting and the observed
