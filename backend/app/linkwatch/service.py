@@ -432,7 +432,18 @@ async def check_all(
     now: datetime | None = None,
 ) -> dict[str, int]:
     now = now or datetime.now(UTC)
-    rows = (await session.execute(select(LinkWatch).where(LinkWatch.active.is_(True)))).scalars().all()
+    # never-checked and longest-unchecked first, so the page-read cap can't starve later watches
+    rows = (
+        (
+            await session.execute(
+                select(LinkWatch)
+                .where(LinkWatch.active.is_(True))
+                .order_by(LinkWatch.last_checked_at.asc().nulls_first(), LinkWatch.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     pages = 0
     for w in rows:
         # only a link to one trip expires; a hotel link moves on to the next cheapest departure

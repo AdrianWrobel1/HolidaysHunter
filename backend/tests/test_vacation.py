@@ -163,3 +163,22 @@ async def test_plan_api_ranks_by_leave_efficiency(country):
         assert [o["offer"]["hotel_name"] for o in r.json()["offers"]] == ["Piatek-Wtorek"]
         cal = await c.get("/api/vacation/calendar", params={"year": 2027, "voivodeship": "śląskie"})
         assert cal.status_code == 200 and len(cal.json()["holidays"]) == 14
+
+
+def test_school_only_weekend_before_ferie_is_not_school():
+    # Sat 16 - Sun 24 Jan 2027, ferie in śląskie start Mon 18 Jan
+    opts = TripOptions(school_only=True, voivodeship="śląskie")
+    fit = trip_fit(_trip(date(2027, 1, 16), 8), WorkSchedule(), opts)
+    assert fit["school_ok"] is True
+    wins = best_windows(
+        WorkSchedule(), 10, date(2027, 1, 10), date(2027, 2, 10), min_days=6, max_days=16,
+        school_only=True, voivodeship="śląskie",
+    )
+    assert any(w.start == date(2027, 1, 16) for w in wins)  # the weekend before ferie counts
+
+
+def test_worked_departure_day_does_not_join_the_weekend_before():
+    # Monday 7 Jun 2027 at 20:00 after work, back Monday 14 Jun
+    fit = trip_fit(_trip(date(2027, 6, 7), 7, out="20:00"), WorkSchedule(), TripOptions(work_end="16:00"))
+    assert fit["block_start"] == "2027-06-08"
+    assert fit["days_off"] == 7 and fit["leave_days"] == 5  # Tue 8 .. Mon 14; leave Tue-Fri + Mon 14

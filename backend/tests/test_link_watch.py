@@ -498,3 +498,30 @@ def test_wakacje_page_without_price_basis_is_not_trusted():
     html = f'<script id="__NEXT_DATA__" type="application/json">{_json.dumps(state)}</script>'
     res = parse_offer_page(html, link)
     assert res.offer is None
+
+
+async def test_check_all_reads_longest_unchecked_pages_first(session, monkeypatch):
+    from app.linkwatch import service
+    from app.linkwatch.service import check_all
+
+    s, tag = session
+    now = datetime.now(UTC)
+    _, url_a = _tui_url(tag, now.date() + timedelta(days=50))
+    _, url_b = _tui_url(tag, now.date() + timedelta(days=51))
+    async def blocked(_link):
+        return PageResult(False, reason="blocked")
+
+    a, _ = await add_link(s, url_a, read_page=blocked)
+    b, _ = await add_link(s, url_b, read_page=blocked)
+    a.last_checked_at = now - timedelta(hours=7)
+    b.last_checked_at = None
+    await s.flush()
+    monkeypatch.setattr(service, "MAX_PAGE_READS_PER_RUN", 1)
+    read: list[str] = []
+
+    async def reader(link):
+        read.append(link.url)
+        return await blocked(link)
+
+    await check_all(s, read_page=reader, now=now)
+    assert [u for u in read if tag in u] == [url_b]

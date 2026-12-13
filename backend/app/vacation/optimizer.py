@@ -26,6 +26,7 @@ from app.vacation.days_off import (
     ferie_known,
     holiday_name,
     school_break,
+    school_free,
 )
 
 
@@ -75,9 +76,11 @@ def trip_fit(offer: Any, schedule: WorkSchedule, opts: TripOptions = TripOptions
 
     out_min = _minutes(getattr(offer, "outbound_time", None))
     end_min = _minutes(opts.work_end)
+    worked_departure = False
     if leave and leave[0] == dep and out_min is not None and end_min is not None:
         if out_min >= end_min + opts.after_work_gap_h * 60:
             leave = leave[1:]
+            worked_departure = True
             notes.append(f"Wylot o {offer.outbound_time}: w dniu wylotu pracujesz, bez urlopu.")
 
     end = ret
@@ -86,7 +89,12 @@ def trip_fit(offer: Any, schedule: WorkSchedule, opts: TripOptions = TripOptions
         end = ret + timedelta(days=1)
         notes.append("Dzień po powrocie wzięty na odpoczynek.")
 
-    block_start, block_end = free_block(dep, end, schedule)
+    if worked_departure and end > dep:
+        # the departure day is worked, so the days off in a row start the day after
+        block_start, block_end = free_block(dep + timedelta(days=1), end, schedule)
+        block_start = max(block_start, dep + timedelta(days=1))
+    else:
+        block_start, block_end = free_block(dep, end, schedule)
     days_off = (block_end - block_start).days + 1
     holidays = sorted({n for d in _days(block_start, block_end) if (n := holiday_name(d))})
 
@@ -94,9 +102,10 @@ def trip_fit(offer: Any, schedule: WorkSchedule, opts: TripOptions = TripOptions
     rest_days = fq["effective_days"] if fq else float(offer.duration_nights)
 
     school_names = [school_break(d, opts.voivodeship) for d in days]
-    school_ok = all(school_names)
+    school_days = [d for d in days if not school_free(d, opts.voivodeship)]
+    school_ok = not school_days
     if opts.school_only and not school_ok:
-        missing = sum(1 for n in school_names if not n)
+        missing = len(school_days)
         notes.append(f"{missing} dni wyjazdu wypada w dni szkolne.")
     if opts.school_only and not ferie_known(dep.year) and dep.month in (1, 2):
         notes.append(f"Brak oficjalnych dat ferii na {dep.year} r., sprawdź w kuratorium.")
@@ -153,7 +162,7 @@ def best_windows(
     span = (date_to - date_from).days + 1
     days = [date_from + timedelta(days=i) for i in range(span)]
     free = [schedule.is_free(d) for d in days]
-    school = [bool(school_break(d, voivodeship)) for d in days] if school_only else None
+    school = [school_free(d, voivodeship) for d in days] if school_only else None
 
     cands: list[Window] = []
     for i, d in enumerate(days):

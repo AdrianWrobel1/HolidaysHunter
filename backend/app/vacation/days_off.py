@@ -68,6 +68,11 @@ def school_break(d: date, voivodeship: str | None) -> str | None:
     return None
 
 
+def school_free(d: date, voivodeship: str | None) -> bool:
+    """No lessons on day d: a school break, a weekend or a public holiday."""
+    return d.weekday() >= 5 or bool(holiday_name(d)) or bool(school_break(d, voivodeship))
+
+
 def ferie_known(year: int) -> bool:
     return year in FERIE
 
