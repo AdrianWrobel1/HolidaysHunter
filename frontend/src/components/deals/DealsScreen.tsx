@@ -90,7 +90,7 @@ export function DealsScreen() {
             aria-selected={tab === v}
             onClick={() => set({ widok: v === 'me' ? undefined : v })}
             className={cn(
-              'flex h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground sm:px-4',
+              'flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-muted-foreground sm:px-4',
               tab === v && 'bg-card text-foreground shadow-sm',
             )}
           >
