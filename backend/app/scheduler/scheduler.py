@@ -14,12 +14,17 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select
 
 from app.core.config import settings
+from app.core.party import FAMILY_PRICING_PROVIDERS, Party, party_from_preferences
 from app.core.countries import normalize_country_name
 from app.database.session import async_session_factory
 from app.models.enums import Provider
 from app.models.travel_profile import TravelProfile
 from app.providers.registry import get_all_providers
-from app.services.app_settings_service import ImportSettings, load_import_settings
+from app.services.app_settings_service import (
+    ImportSettings,
+    load_import_settings,
+    load_preferences,
+)
 from app.services.import_service import run_import
 
 logger = logging.getLogger(__name__)
@@ -75,30 +80,63 @@ async def get_import_countries(cfg: ImportSettings | None = None) -> list[str]:
     return _dedupe_countries(countries)
 
 
-def build_filter_params(country: str, departure_cities: list[str] | None = None) -> dict:
+def build_filter_params(
+    country: str, departure_cities: list[str] | None = None, party: Party | None = None
+) -> dict:
     params: dict = {"country": [country]}
     if departure_cities is None:
         departure_cities = settings.import_departure_city_list
     if departure_cities:
         params["departure_city"] = departure_cities
+    if party is not None:
+        params["party"] = party.as_dict()
     return params
+
+
+async def get_family_party() -> Party | None:
+    """The profile's party when it differs from the default 2 adults (app.core.party)."""
+    try:
+        async with async_session_factory() as session:
+            return party_from_preferences(await load_preferences(session))
+    except Exception:
+        logger.exception("Scheduler: could not read the family party from the profile")
+        return None
+
+
+async def _import_once(
+    provider: Provider, country: str, departure_cities: list[str] | None, party: Party | None
+) -> bool:
+    async with _import_lock:
+        try:
+            async with async_session_factory() as session:
+                await run_import(
+                    provider,
+                    session,
+                    filter_params=build_filter_params(country, departure_cities, party),
+                )
+                await session.commit()
+            return True
+        except Exception:
+            logger.exception(
+                "Scheduler: import failed for %s / %s%s",
+                provider.value, country, f" ({party.label()})" if party else "",
+            )
+            return False
 
 
 async def import_provider_country(
     provider: Provider, country: str, departure_cities: list[str] | None = None
 ) -> bool:
-    """Import one provider for one country in its own session. Never raises."""
-    async with _import_lock:
-        try:
-            async with async_session_factory() as session:
-                await run_import(
-                    provider, session, filter_params=build_filter_params(country, departure_cities)
-                )
-                await session.commit()
-            return True
-        except Exception:
-            logger.exception("Scheduler: import failed for %s / %s", provider.value, country)
-            return False
+    """Import one provider for one country in its own session. Never raises.
+
+    When the profile has a family (children or other than 2 adults) and the provider takes
+    children's birth dates, a second import fetches the family's own prices."""
+    ok = await _import_once(provider, country, departure_cities, None)
+    if provider.value in FAMILY_PRICING_PROVIDERS:
+        party = await get_family_party()
+        if party is not None:
+            await _import_once(provider, country, departure_cities, party)
+    return ok
 
 
 async def run_provider_import(provider: Provider) -> None:

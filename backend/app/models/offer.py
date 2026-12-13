@@ -55,6 +55,11 @@ class Offer(Base):
     # Travelers
     adults: Mapped[int] = mapped_column(Integer, nullable=False)
     children: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # "" = provider's default listing; "2+2:4,9" = priced for this party (app.core.party)
+    party_key: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="", server_default=""
+    )
+    child_ages: Mapped[list | None] = mapped_column(JSONB, nullable=True)
 
     # Offer details
     meal_type: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -123,8 +128,10 @@ class Offer(Base):
             "departure_city",
             "adults",
             "children",
+            "party_key",
             name="uq_offer_identity",
         ),
+        Index("ix_offer_party_key", "party_key"),
         Index("ix_offer_provider", "provider"),
         Index("ix_offer_country", "country"),
         Index("ix_offer_departure_date", "departure_date"),

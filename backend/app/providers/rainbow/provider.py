@@ -2,9 +2,11 @@ import json
 import logging
 import re
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 
+from app.core.party import ADULT_BIRTH_DATE, Party
 from app.providers.base import BaseProvider
 
 logger = logging.getLogger(__name__)
@@ -64,6 +66,16 @@ def _devalue_unflatten(table: list[Any]) -> Any:
     return hydrate(0)
 
 
+def rainbow_party_query(party: Party) -> str:
+    """Participants as r.pl writes them in its search URL: one ``dorosli`` and one ``dzieci``
+    birth date per person (ISO) plus ``liczbaPokoi=1``. Checked live Dec 2026: the page's
+    ``DatyUrodzenia`` then lists exactly these travellers and the price follows them."""
+    params: list[tuple[str, str]] = [("dorosli", ADULT_BIRTH_DATE.isoformat())] * party.adults
+    params += [("dzieci", d.isoformat()) for d in party.child_birth_dates]
+    params.append(("liczbaPokoi", "1"))
+    return urlencode(params)
+
+
 def parse_rainbow_html(html: str) -> list[dict[str, Any]]:
     """Extract raw Rainbow offers from a search page (no network).
 
@@ -110,6 +122,9 @@ class RainbowProvider(BaseProvider):
             target_slug = get_country_slug(country_param)
 
         target_url = f"https://r.pl/{target_slug}"
+        party = Party.from_dict((filter_params or {}).get("party"))
+        if party:
+            target_url += "?" + rainbow_party_query(party)
         try:
             logger.info("Rainbow: fetching HTML from %s (filters=%s)", target_url, filter_params)
             response = await self._client.get(target_url)

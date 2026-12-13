@@ -16,6 +16,7 @@ from app.services.personal_service import daytime_flights_sql, load_blacklist
 from app.api.schemas import OfferResponse
 from app.core.airports import expand_airports
 from app.core.config import settings
+from app.core.party import party_from_preferences
 from app.database.session import get_session
 from app.deals.best_time import best_time_to_buy
 from app.deals.last_minute import RadarFilters, last_minute_radar
@@ -142,6 +143,7 @@ async def deals_for_me(
     One per hotel and date, biggest value first."""
     prefs = await load_preferences(session)
     now = datetime.now(UTC)
+    party = party_from_preferences(prefs)
     common = dict(
         departure_city=prefs.home_airports or None,
         country=prefs.countries or None,
@@ -154,6 +156,8 @@ async def deals_for_me(
         duration_max=prefs.nights_max,
         adults=prefs.adults,
         children=prefs.children,
+        # a family sees its own prices (ITAKA, Rainbow), never 2-adult prices relabelled
+        party_key_prefix=f"{party.adults}+{party.children}" if party else "",
         fresh_hours=prefs.max_price_age_hours,
         price_total_max=Decimal(prefs.budget_total_max) if prefs.budget_total_max else None,
         extra_conditions=[

@@ -36,6 +36,12 @@ class NormalizedOffer(BaseModel):
 
     adults: int
     children: int = 0
+    # Children's ages on the departure day as the provider priced them (app.core.party);
+    # None when the provider does not say.
+    child_ages: list[int] | None = None
+    # Set by the import, not by normalizers: "" for the default listing, else the party
+    # the price was asked for (app.core.party.party_key).
+    party_key: str = ""
 
     meal_type: MealType
     transport_type: TransportType

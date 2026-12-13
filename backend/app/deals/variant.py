@@ -95,6 +95,7 @@ def variant_key_for(obj: Any) -> str:
         adults=int(getattr(obj, "adults", 0) or 0),
         children=int(getattr(obj, "children", 0) or 0),
         room_code=getattr(obj, "room_code", None),
+        child_ages=getattr(obj, "child_ages", None) or None,
     )
 
 

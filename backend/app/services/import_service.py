@@ -1,10 +1,12 @@
 import logging
+from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.party import Party, party_key
 from app.services.personal_service import remember_reappeared
 from app.models.enums import Provider, TransportType
 from app.models.offer import Offer
@@ -57,6 +59,8 @@ async def run_import(
 
     logger.info("[import_service] %s: fetched %d raw offers from provider", provider.value, len(raw_offers))
 
+    requested_party = Party.from_dict((filter_params or {}).get("party"))
+    party_rejections: Counter[str] = Counter()
     seen_offer_ids: set[str] = set()
     seen_countries: set[str] = set()
     new_offers: list[Offer] = []
@@ -88,6 +92,17 @@ async def run_import(
                 + (normalizer.last_rejection_reason or "brakujące wymagane pola"),
             })
             continue
+
+        # --- Family pricing: keep only prices for exactly the party we asked for ---
+        if requested_party is not None:
+            mismatch = _party_mismatch(normalized, requested_party)
+            if mismatch:
+                skipped_count += 1
+                party_rejections[mismatch] += 1
+                continue
+            normalized.party_key = party_key(
+                normalized.adults, normalized.children, normalized.child_ages
+            )
 
         # --- Transport filter: accept all valid TransportTypes ---
         if not isinstance(normalized.transport_type, TransportType):
@@ -151,6 +166,11 @@ async def run_import(
         provider.value, normalized_count, skipped_count, skipped_transport_count,
         len(new_offers), len(updated_offers), len(seen_offer_ids),
     )
+    if party_rejections:
+        logger.warning(
+            "[import_service] %s: offers not priced for the requested party %s: %s",
+            provider.value, requested_party.label(), dict(party_rejections),
+        )
     if normalizer.rejections:
         logger.info(
             "[import_service] %s: rejected offers by reason: %s",
@@ -161,6 +181,7 @@ async def run_import(
     back_again = await _mark_unavailable(
         session, provider, seen_offer_ids, filter_params=filter_params,
         seen_countries=seen_countries, seen_row_ids={o.id for o in seen_offers},
+        party=requested_party,
     )
 
     await session.flush()
@@ -216,6 +237,7 @@ async def _find_existing_offer(
         Offer.departure_city == normalized.departure_city,
         Offer.adults == normalized.adults,
         Offer.children == normalized.children,
+        Offer.party_key == normalized.party_key,
         Offer.transport_type == normalized.transport_type.value,
     )
     result = await session.execute(stmt)
@@ -235,6 +257,7 @@ async def _find_existing_offer(
             .where(
                 Offer.provider == normalized.provider.value,
                 Offer.variant_key == vkey,
+                Offer.party_key == normalized.party_key,
                 Offer.transport_type == normalized.transport_type.value,
             )
             .order_by(Offer.is_available.desc(), Offer.last_seen_at.desc())
@@ -253,6 +276,7 @@ async def _find_existing_offer(
                 Offer.departure_city == normalized.departure_city,
                 Offer.adults == normalized.adults,
                 Offer.children == normalized.children,
+                Offer.party_key == normalized.party_key,
             )
         )
     ).first()
@@ -260,6 +284,20 @@ async def _find_existing_offer(
         return None
     by_variant.external_id = normalized.external_id
     return by_variant
+
+
+def _party_mismatch(normalized: NormalizedOffer, party: Party) -> str | None:
+    """Why this offer is not a price for the requested party (None = it is).
+
+    Agencies may ignore the participants in a URL (e.g. after a site change) and fall
+    back to 2 adults. Such prices must not be stored as family prices."""
+    if normalized.adults != party.adults or normalized.children != party.children:
+        return f"priced for {normalized.adults}+{normalized.children}"
+    if party.children and normalized.child_ages is None:
+        return "children's ages not confirmed by the provider"
+    if party.children and normalized.child_ages != party.ages_on(normalized.departure_date):
+        return "children's ages differ from the request"
+    return None
 
 
 def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
@@ -281,6 +319,8 @@ def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
         departure_city=normalized.departure_city,
         adults=normalized.adults,
         children=normalized.children,
+        party_key=normalized.party_key,
+        child_ages=normalized.child_ages,
         meal_type=normalized.meal_type.value,
         transport_type=normalized.transport_type.value,
         price_total=normalized.price_total,
@@ -390,6 +430,7 @@ def _update_offer(existing: Offer, normalized: NormalizedOffer) -> tuple[bool, d
     existing.return_time = normalized.return_time
     existing.hotel_code = normalized.hotel_code or existing.hotel_code
     existing.room_code = normalized.room_code
+    existing.child_ages = normalized.child_ages
     existing.variant_key = new_vkey
     existing.product_fp = new_fp
     existing.is_available = True
@@ -432,6 +473,7 @@ async def _mark_unavailable(
     filter_params: dict | None = None,
     seen_countries: set[str] | None = None,
     seen_row_ids: set | None = None,
+    party: Party | None = None,
 ) -> list[Offer]:
     """Mark offers not present in this import as unavailable within the import scope.
 
@@ -455,7 +497,7 @@ async def _mark_unavailable(
 
     if seen_row_ids is not None:
         return await _mark_unavailable_rows(
-            session, provider, seen_row_ids, filter_params, seen_countries
+            session, provider, seen_row_ids, filter_params, seen_countries, party
         )
 
     # Find reappeared offers (were unavailable, now seen again)
@@ -533,6 +575,7 @@ async def _mark_unavailable_rows(
     seen_row_ids: set,
     filter_params: dict | None,
     seen_countries: set[str] | None,
+    party: Party | None = None,
 ) -> list[Offer]:
     from app.core.countries import normalize_country_name
 
@@ -550,6 +593,17 @@ async def _mark_unavailable_rows(
         Offer.is_available.is_(True),
         Offer.country.in_(sorted(scope)),
     )
+    # An import only answers for its own party: the default listing for default rows,
+    # a family search for that family's rows. Otherwise each import would mark the
+    # other's offers as sold out.
+    if party is None:
+        stmt = stmt.where(Offer.party_key == "")
+    else:
+        stmt = stmt.where(
+            Offer.party_key != "",
+            Offer.adults == party.adults,
+            Offer.children == party.children,
+        )
     if seen_row_ids:
         stmt = stmt.where(Offer.id.notin_(list(seen_row_ids)))
     gone = (await session.execute(stmt)).scalars().all()

@@ -25,6 +25,8 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   max_price_age_hours: 6,
   display_name: null,
   child_ages: [],
+  child_birth_dates: [],
+  family_pricing: true,
   budget_total_max: null,
   airports_strict: false,
   weather: { air_min: 24, air_max: 30, sea_min: 22, heat_tolerance: 'medium', rain_matters: true },

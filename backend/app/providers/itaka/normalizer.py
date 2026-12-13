@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import quote
 
 from app.core.countries import normalize_country_name
+from app.core.party import age_on
 from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
 from app.providers.common import money, rating_to_10, resolve_meal_type, slugify, stars_or_none
@@ -100,9 +101,14 @@ class ItakaNormalizer(BaseNormalizer):
         if adults <= 0:
             return self.reject(label, "unknown number of travellers")
         first_adult = next(p for p in participants if p.get("type") == "adult")
-        price_per_person = _grosze_to_pln(first_adult.get("price")) or money(
-            price_total / (adults + children)
-        )
+        if children:
+            # Children pay less than adults: for a family, "per person" is the average,
+            # the same basis Rainbow uses, so family prices compare across providers.
+            price_per_person = money(price_total / (adults + children))
+        else:
+            price_per_person = _grosze_to_pln(first_adult.get("price")) or money(
+                price_total / adults
+            )
 
         segments = [s for s in raw_offer.get("segments") or [] if isinstance(s, dict)]
         stay = next((s for s in segments if s.get("type") == "hotel"), None) or next(
@@ -149,6 +155,10 @@ class ItakaNormalizer(BaseNormalizer):
         )
         if not offer_url:
             return self.reject(label, "cannot build offer link")
+        if raw_offer.get("_party_query"):
+            # without the participants the agency's page shows the 2-adult price
+            offer_url = f"{offer_url}&{raw_offer['_party_query']}"
+        child_ages = _child_ages(participants, departure_date)
 
         stars_raw = content.get("hotelRating")
         hotel_stars = stars_or_none(stars_raw / 10) if isinstance(stars_raw, int | float) else None
@@ -177,6 +187,7 @@ class ItakaNormalizer(BaseNormalizer):
             departure_city=departure_city,
             adults=adults,
             children=children,
+            child_ages=child_ages,
             meal_type=meal_type,
             transport_type=transport,
             price_total=price_total,
@@ -188,6 +199,19 @@ class ItakaNormalizer(BaseNormalizer):
             review_source="itaka" if hotel_rating is not None or review_count else None,
             review_details=review_details,
         )
+
+
+def _child_ages(participants: list[dict], departure: date) -> list[int] | None:
+    """Children's ages on the departure day, from the birth dates ITAKA priced them for."""
+    ages: list[int] = []
+    for p in participants:
+        if p.get("type") not in ("child", "infant"):
+            continue
+        born = _iso_date(p.get("birthDate"))
+        if born is None:
+            return None  # a child without a birth date: ages unknown
+        ages.append(age_on(born, departure))
+    return sorted(ages) or None
 
 
 def _itaka_reviews(reviews: dict) -> tuple[int | None, dict | None]:

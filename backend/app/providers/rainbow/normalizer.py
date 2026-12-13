@@ -20,6 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.countries import normalize_country_name
+from app.core.party import ADULT_AGE, age_on
 from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
 from app.providers.common import (
@@ -49,22 +50,21 @@ def _local_date(value: Any) -> date | None:
     return moment.date()
 
 
-def _age_on(birth: date, day: date) -> int:
-    return day.year - birth.year - ((day.month, day.day) < (birth.month, birth.day))
-
-
-def _count_travellers(birth_dates: list[Any], departure: date) -> tuple[int, int]:
-    adults = children = 0
+def _count_travellers(birth_dates: list[Any], departure: date) -> tuple[int, list[int]]:
+    """Adults and the children's ages on the departure day."""
+    adults = 0
+    child_ages: list[int] = []
     for raw in birth_dates:
         try:
             born = date.fromisoformat(str(raw)[:10])
         except ValueError:
             continue
-        if _age_on(born, departure) >= 18:
+        age = age_on(born, departure)
+        if age >= ADULT_AGE:
             adults += 1
         else:
-            children += 1
-    return adults, children
+            child_ages.append(age)
+    return adults, sorted(child_ages)
 
 
 def _priced_stop(block: dict[str, Any]) -> dict[str, Any] | None:
@@ -111,7 +111,8 @@ class RainbowNormalizer(BaseNormalizer):
             else departure_date + timedelta(days=nights)
         )
 
-        adults, children = _count_travellers(base.get("DatyUrodzenia") or [], departure_date)
+        adults, child_ages = _count_travellers(base.get("DatyUrodzenia") or [], departure_date)
+        children = len(child_ages)
         if adults <= 0:
             return self.reject(label, "unknown number of travellers")
 
@@ -191,6 +192,7 @@ class RainbowNormalizer(BaseNormalizer):
             departure_city=departure_city,
             adults=adults,
             children=children,
+            child_ages=child_ages or None,
             meal_type=meal_type,
             transport_type=transport,
             price_total=price_total,

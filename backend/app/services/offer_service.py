@@ -55,6 +55,7 @@ async def list_offers(
     search: str | None = None,
     available_only: bool = True,
     price_total_max: Decimal | None = None,
+    party_key_prefix: str | None = None,
     extra_conditions: list | None = None,
     sort_by: str = "price_per_person",
     sort_order: str = "asc",
@@ -237,6 +238,15 @@ async def list_offers(
 
     if children is not None:
         filter_conditions.append(("children", Offer.children == children))
+
+    # "" = only default-listing prices; "2+2" = only prices for that family
+    if party_key_prefix is not None:
+        filter_conditions.append((
+            "party",
+            Offer.party_key == ""
+            if party_key_prefix == ""
+            else Offer.party_key.like(f"{party_key_prefix}%"),
+        ))
 
     if search:
         pattern = f"%{search}%"
