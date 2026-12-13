@@ -68,6 +68,13 @@ class NormalizedOffer(BaseModel):
     outbound_time: str | None = None
     return_time: str | None = None
 
+    # Hotel facts the agency shows (app.hotels): coordinates, facility tags
+    # (app.hotels.features), IATA code of the destination airport. None = not given.
+    hotel_lat: float | None = None
+    hotel_lon: float | None = None
+    hotel_features: list[str] | None = None
+    arrival_airport: str | None = None
+
 
 PROVIDER_DOMAINS: dict[str, str] = {
     "itaka": "https://www.itaka.pl",

@@ -23,6 +23,7 @@ from app.core.countries import normalize_country_name
 from app.core.party import ADULT_AGE, age_on
 from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
+from app.hotels.features import rainbow_features
 from app.providers.common import (
     rating_to_10,
     resolve_meal_type,
@@ -170,6 +171,7 @@ class RainbowNormalizer(BaseNormalizer):
         photos = raw_offer.get("Zdjecia") or []
 
         return NormalizedOffer(
+            hotel_features=rainbow_features(raw_offer),
             external_id=external_id,
             hotel_code=str(base.get("KluczProduktHotel") or base.get("ProduktId") or "") or None,
             provider=Provider.RAINBOW,

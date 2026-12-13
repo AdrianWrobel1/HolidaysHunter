@@ -6,6 +6,7 @@ import { ChevronDown, X } from 'lucide-react';
 import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { formatPrice, mealLabel, providerLabel, transportLabel } from '@/lib/format';
+import { BEACH_OPTIONS, FILTER_TAGS, TAG_BY_CODE, TRANSFER_OPTIONS } from '@/lib/hotelInfo';
 import type { SearchFilters } from '@/lib/searchParams';
 import { cn } from '@/lib/utils';
 import type { FilterOptionsResponse } from '@/types/api';
@@ -249,10 +250,23 @@ export function FiltersForm({ value: f, options, onChange: set, dense = false }:
         dense={dense}
         summary={join([
           (f.priceMin || f.priceMax) && `${f.priceMin ?? 0}–${f.priceMax ?? '∞'} zł/os.`,
+          f.priceTotalMax && `do ${f.priceTotalMax} zł razem`,
           f.valueMin && `${f.valueMin}%+ taniej`,
           f.dealMin && `okazja ${f.dealMin}+`,
         ])}
       >
+        <Field label="Budżet za cały wyjazd" hint="(cena oferty za wszystkich)">
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            step={500}
+            placeholder="np. 12000"
+            className={inputCls}
+            value={f.priceTotalMax ?? ''}
+            onChange={(e) => set({ priceTotalMax: numOrUndef(e.target.value) })}
+          />
+        </Field>
         <Field label="Cena za osobę">
           <Chips>
             {PRICE_PRESETS.map((p) => (
@@ -323,6 +337,44 @@ export function FiltersForm({ value: f, options, onChange: set, dense = false }:
             {[7, 8, 8.5, 9].map((r) => (
               <Chip key={r} className={chipCls} selected={f.ratingMin === r} onClick={() => set({ ratingMin: f.ratingMin === r ? undefined : r })}>
                 {r.toLocaleString('pl-PL')}+
+              </Chip>
+            ))}
+          </Chips>
+        </Field>
+      </Group>
+
+      <Group
+        title="Plaża, transfer, dla dzieci"
+        dense={dense}
+        summary={join([
+          f.beachMax && `plaża ${BEACH_OPTIONS.find((o) => o.value === f.beachMax)?.label ?? `do ${f.beachMax} m`}`,
+          f.transferMax && `transfer do ${f.transferMax} min`,
+          ...(f.hotelTags ?? []).map((t) => TAG_BY_CODE[t]?.short ?? t),
+        ])}
+      >
+        <Field label="Odległość od plaży" hint="(mapa OpenStreetMap; bez pomiaru liczy się „przy plaży” od biura)">
+          <Chips>
+            {BEACH_OPTIONS.map((o) => (
+              <Chip key={o.value} className={chipCls} selected={f.beachMax === o.value} onClick={() => set({ beachMax: f.beachMax === o.value ? undefined : o.value })}>
+                {o.label}
+              </Chip>
+            ))}
+          </Chips>
+        </Field>
+        <Field label="Transfer z lotniska" hint="(czas jazdy autem, bez postojów autokaru)">
+          <Chips>
+            {TRANSFER_OPTIONS.map((o) => (
+              <Chip key={o.value} className={chipCls} selected={f.transferMax === o.value} onClick={() => set({ transferMax: f.transferMax === o.value ? undefined : o.value })}>
+                {o.label}
+              </Chip>
+            ))}
+          </Chips>
+        </Field>
+        <Field label="W hotelu" hint="(wg opisów biur; wybrane muszą być wszystkie)">
+          <Chips>
+            {FILTER_TAGS.map((t) => (
+              <Chip key={t.code} className={chipCls} selected={f.hotelTags?.includes(t.code)} onClick={() => set({ hotelTags: toggle(f.hotelTags, t.code) })}>
+                <span aria-hidden="true">{t.icon}</span> {t.label}
               </Chip>
             ))}
           </Chips>

@@ -6,6 +6,7 @@ from typing import Any
 
 from app.core.countries import normalize_country_name
 from app.core.party import age_on
+from app.hotels.features import tui_features
 from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
 from app.providers.common import rating_to_10, resolve_meal_type, stars_or_none
@@ -191,4 +192,25 @@ class TuiNormalizer(BaseNormalizer):
             image_url=image_url,
             outbound_time=_flight_time(raw_offer.get("departureFlight")),
             return_time=_flight_time(raw_offer.get("returnFlight")),
+            hotel_lat=_coord(raw_offer.get("latitude"), 90, raw_offer.get("longitude")),
+            hotel_lon=_coord(raw_offer.get("longitude"), 180, raw_offer.get("latitude")),
+            hotel_features=tui_features(raw_offer),
+            arrival_airport=_arrival_airport(raw_offer.get("departureFlight")),
         )
+
+
+def _coord(value: Any, limit: float, other: Any) -> float | None:
+    """A coordinate only when both lat and lon are real numbers (0,0 = missing)."""
+    ok = [
+        isinstance(v, int | float) and not isinstance(v, bool) and v != 0 for v in (value, other)
+    ]
+    if not all(ok) or not -limit <= value <= limit:
+        return None
+    return float(value)
+
+
+def _arrival_airport(flight: Any) -> str | None:
+    if not isinstance(flight, dict):
+        return None
+    code = str((flight.get("arrival") or {}).get("airportCode") or "").strip().upper()
+    return code if len(code) == 3 and code.isalpha() else None
