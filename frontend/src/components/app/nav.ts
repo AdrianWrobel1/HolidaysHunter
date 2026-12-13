@@ -1,23 +1,135 @@
-import { CalendarDays, CalendarHeart, Compass, Flame, GitCompareArrows, Heart, Plane, Search, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarHeart,
+  Compass,
+  Flame,
+  GitCompareArrows,
+  Heart,
+  LayoutGrid,
+  Plane,
+  Search,
+  SlidersHorizontal,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface NavItem {
   href: string;
   label: string;
+  /** Krótsza nazwa do dolnego paska na telefonie. */
+  short?: string;
+  /** Jedno zdanie do menu „Więcej” na telefonie. */
+  hint: string;
   icon: LucideIcon;
   match: (pathname: string) => boolean;
-  /** Pokazywać w dolnym pasku na telefonie (mieści się 5 pozycji; Ustawienia są w Profilu). */
-  mobile: boolean;
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Szukaj', icon: Search, match: (p) => p === '/' || p.startsWith('/oferta') || p.startsWith('/hotel'), mobile: true },
-  { href: '/okazje', label: 'Okazje', icon: Flame, match: (p) => p.startsWith('/okazje'), mobile: true },
-  { href: '/gdziekolwiek', label: 'Gdziekolwiek', icon: Compass, match: (p) => p.startsWith('/gdziekolwiek'), mobile: false },
-  { href: '/loty', label: 'Loty', icon: Plane, match: (p) => p.startsWith('/loty'), mobile: true },
-  { href: '/kalendarz', label: 'Kalendarz', icon: CalendarDays, match: (p) => p.startsWith('/kalendarz'), mobile: false },
-  { href: '/urlop', label: 'Urlop', icon: CalendarHeart, match: (p) => p.startsWith('/urlop'), mobile: false },
-  { href: '/obserwowane', label: 'Obserwowane', icon: Heart, match: (p) => p.startsWith('/obserwowane'), mobile: true },
-  { href: '/porownaj', label: 'Porównaj', icon: GitCompareArrows, match: (p) => p.startsWith('/porownaj'), mobile: false },
-  { href: '/profil', label: 'Profil', icon: UserRound, match: (p) => p.startsWith('/profil') || p.startsWith('/start'), mobile: true },
-  { href: '/ustawienia', label: 'Ustawienia', icon: SlidersHorizontal, match: (p) => p.startsWith('/ustawienia'), mobile: false },
+export interface NavGroup {
+  id: string;
+  /** Nagłówek grupy; brak = grupa główna bez nagłówka. */
+  title?: string;
+  items: NavItem[];
+}
+
+const item = (i: NavItem) => i;
+
+export const SEARCH = item({
+  href: '/',
+  label: 'Szukaj wycieczek',
+  short: 'Szukaj',
+  hint: 'Wszystkie oferty z filtrami',
+  icon: Search,
+  match: (p) => p === '/' || p.startsWith('/oferta') || p.startsWith('/hotel'),
+});
+export const DEALS = item({
+  href: '/okazje',
+  label: 'Okazje',
+  hint: 'Tańsze niż zwykle, dla Ciebie i last minute',
+  icon: Flame,
+  match: (p) => p.startsWith('/okazje'),
+});
+export const ANYWHERE = item({
+  href: '/gdziekolwiek',
+  label: 'Jadę gdziekolwiek',
+  short: 'Gdziekolwiek',
+  hint: 'Budżet i termin → 3 najlepsze wyjazdy',
+  icon: Compass,
+  match: (p) => p.startsWith('/gdziekolwiek'),
+});
+export const FLIGHTS = item({
+  href: '/loty',
+  label: 'Loty',
+  hint: 'Tanie loty, kalendarz cen i alerty',
+  icon: Plane,
+  match: (p) => p.startsWith('/loty'),
+});
+export const CALENDAR = item({
+  href: '/kalendarz',
+  label: 'Kalendarz cen',
+  short: 'Kalendarz',
+  hint: 'Ceny wycieczek: data × lotnisko',
+  icon: CalendarDays,
+  match: (p) => p.startsWith('/kalendarz'),
+});
+export const VACATION = item({
+  href: '/urlop',
+  label: 'Planer urlopu',
+  short: 'Urlop',
+  hint: 'Najwięcej wolnego za najmniej dni urlopu',
+  icon: CalendarHeart,
+  match: (p) => p.startsWith('/urlop'),
+});
+export const WATCHED = item({
+  href: '/obserwowane',
+  label: 'Obserwowane',
+  hint: 'Zapisane oferty, hotele, linki i zakupy',
+  icon: Heart,
+  match: (p) => p.startsWith('/obserwowane'),
+});
+export const COMPARE = item({
+  href: '/porownaj',
+  label: 'Porównaj',
+  hint: 'Do 4 ofert obok siebie',
+  icon: GitCompareArrows,
+  match: (p) => p.startsWith('/porownaj'),
+});
+export const PROFILE = item({
+  href: '/profil',
+  label: 'Profil',
+  hint: 'Z kim jedziesz, pogoda, loty, czarna lista',
+  icon: UserRound,
+  match: (p) => p.startsWith('/profil') || p.startsWith('/start'),
+});
+export const SETTINGS = item({
+  href: '/ustawienia',
+  label: 'Ustawienia',
+  hint: 'Import, alerty, Telegram, wygląd',
+  icon: SlidersHorizontal,
+  match: (p) => p.startsWith('/ustawienia'),
+});
+
+/**
+ * Menu boczne na komputerze. Kolejność = ważność: najpierw szukanie ofert,
+ * potem planowanie terminu, potem to, co zapisane. Profil i Ustawienia są na dole.
+ */
+export const NAV_GROUPS: NavGroup[] = [
+  { id: 'find', items: [SEARCH, DEALS, ANYWHERE] },
+  { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
+  { id: 'mine', title: 'Zapisane', items: [WATCHED, COMPARE] },
 ];
+export const NAV_FOOTER: NavItem[] = [PROFILE, SETTINGS];
+
+/** Dolny pasek na telefonie: 4 zakładki + „Więcej”. */
+export const MOBILE_TABS: NavItem[] = [SEARCH, DEALS, FLIGHTS, WATCHED];
+
+/** Zawartość „Więcej” na telefonie, w tych samych grupach co na komputerze. */
+export const MORE_GROUPS: NavGroup[] = [
+  { id: 'find', title: 'Szukaj', items: [ANYWHERE] },
+  { id: 'plan', title: 'Planuj', items: [CALENDAR, VACATION] },
+  { id: 'mine', title: 'Zapisane', items: [COMPARE] },
+  { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS] },
+];
+
+export const MORE_TAB = { label: 'Więcej', icon: LayoutGrid } as const;
+
+export const isMoreActive = (pathname: string) => MORE_GROUPS.some((g) => g.items.some((i) => i.match(pathname)));
