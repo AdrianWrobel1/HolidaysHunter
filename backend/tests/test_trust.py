@@ -351,3 +351,20 @@ async def test_plan_b_retried_after_failed_delivery(ctx):
     session.add(OfferWatchlist(user_chat_id="chat", offer_id=old.id, last_notified_price=old.price_per_person))
     await session.flush()
     assert await notify_gone_watched(session, sender=out) == 0  # old news is not sent
+
+
+async def test_manual_check_that_finds_offer_back_resets_plan_b(ctx):
+    session, country = ctx
+    o = _offer(country, 2000, hotel="Powracajacy", seen_ago=timedelta(hours=2))
+    session.add(o)
+    await session.flush()
+    w = OfferWatchlist(user_chat_id="chat", offer_id=o.id, last_notified_price=o.price_per_person,
+                       plan_b_sent_at=datetime.now(UTC) - timedelta(days=1))
+    session.add(w)
+    o.is_available = False
+    o.availability_status = "gone_variant"
+    await session.flush()
+    checks = await verify_offers(session, [o], fetch=_fetcher([_normalized(o)]), force=True)
+    assert checks[o.id].status == "confirmed" and o.is_available
+    await session.refresh(w)
+    assert w.plan_b_sent_at is None

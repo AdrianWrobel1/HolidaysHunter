@@ -159,8 +159,11 @@ async def verify_offers(
     ``force`` re-reads even offers an import confirmed moments ago (the user's
     "Sprawdź cenę teraz").
     """
+    from sqlalchemy import update
+
     from app.deals.variant import variant_key_for
     from app.models.offer_event import OfferEvent
+    from app.models.watchlist import OfferWatchlist
     from app.services.import_service import (
         VARIANT_TAKEOVER_PROVIDERS,
         _mark_back_in_stock,
@@ -223,6 +226,10 @@ async def verify_offers(
                 continue
             if not o.is_available:
                 _mark_back_in_stock(session, o)
+                # back again: a later disappearance must get its own plan B message
+                await session.execute(
+                    update(OfferWatchlist).where(OfferWatchlist.offer_id == o.id).values(plan_b_sent_at=None)
+                )
             price_changed, product_change = _update_offer(o, n)
             o.last_seen_at = now
             if product_change:
