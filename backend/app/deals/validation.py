@@ -12,9 +12,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from app.deals.refresh import max_alert_age
+
 MIN_PPN = 40.0  # zł per person per night; below this it's a parsing error
 MAX_PPN = 5000.0
-MAX_STALE_HOURS = 36  # offer must have been seen by a recent import
+MAX_STALE_HOURS = 36  # absolute limit; the real limit depends on lead time (refresh.py)
 SUSPICIOUS_DROP_PCT = 45.0  # bigger single drop must be seen twice before alerting
 CONFIRMATION_GAP = timedelta(minutes=10)
 
@@ -71,22 +73,38 @@ def validate_offer(offer: Any, now: datetime | None = None, today: date | None =
             problems.append("cena łączna nie zgadza się z ceną za osobę")
 
     last_seen = _aware(getattr(offer, "last_seen_at", None))
+    max_age = (
+        max_alert_age(dep, today) if dep is not None and dep > today else timedelta(hours=MAX_STALE_HOURS)
+    )
     if last_seen is None or now - last_seen > timedelta(hours=MAX_STALE_HOURS):
         problems.append("oferta dawno nie potwierdzona przez import")
+    elif now - last_seen > max_age:
+        hours = int(max_age.total_seconds() // 3600)
+        problems.append(f"cena nie potwierdzona w ostatnich {hours} h (przy tak bliskim wylocie to za długo)")
 
     needs_confirmation = False
     history = sorted(getattr(offer, "price_history", None) or [], key=lambda h: _aware(h.recorded_at))
+    flags = set(((getattr(offer, "deal_details", None) or {}).get("flags")) or [])
     if len(history) >= 2:
         prev = float(history[-2].price_per_person)
         cur = float(history[-1].price_per_person)
-        if prev > 0 and (prev - cur) / prev * 100 >= SUSPICIOUS_DROP_PCT:
-            changed_at = _aware(history[-1].recorded_at)
-            if last_seen is None or changed_at is None or last_seen - changed_at < CONFIRMATION_GAP:
-                needs_confirmation = True
-                problems.append(
-                    f"spadek o {(prev - cur) / prev * 100:.0f}% w jednym imporcie, "
-                    "czekamy na potwierdzenie w kolejnym"
-                )
+        changed_at = _aware(history[-1].recorded_at)
+        unconfirmed = last_seen is None or changed_at is None or last_seen - changed_at < CONFIRMATION_GAP
+        if prev > 0 and (prev - cur) / prev * 100 >= SUSPICIOUS_DROP_PCT and unconfirmed:
+            needs_confirmation = True
+            problems.append(
+                f"spadek o {(prev - cur) / prev * 100:.0f}% w jednym imporcie, "
+                "czekamy na potwierdzenie w kolejnym"
+            )
+        elif "outlier_low" in flags and cur < prev and unconfirmed:
+            # robust outlier vs the market (modified z <= -3.5): re-read before announcing
+            needs_confirmation = True
+            problems.append("cena odstaje od rynku, czekamy na potwierdzenie w kolejnym imporcie")
+    elif "outlier_low" in flags and len(history) == 1:
+        first_seen = _aware(getattr(offer, "first_seen_at", None))
+        if last_seen is None or first_seen is None or last_seen - first_seen < CONFIRMATION_GAP:
+            needs_confirmation = True
+            problems.append("nowa oferta z ceną odstającą od rynku, czekamy na potwierdzenie")
 
     return ValidationResult(ok=not problems, problems=problems, needs_confirmation=needs_confirmation)
 

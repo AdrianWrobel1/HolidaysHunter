@@ -134,6 +134,8 @@ class WakacjePlNormalizer(BaseNormalizer):
 
         return NormalizedOffer(
             external_id=external_id,
+            hotel_code=str(raw_offer.get("hotelId") or offer_id),
+            room_code=str(raw_offer["roomCode"]) if raw_offer.get("roomCode") else None,
             provider=Provider.WAKACJE_PL,
             title=hotel_name,
             country=country,

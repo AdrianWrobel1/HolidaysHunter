@@ -170,6 +170,7 @@ class RainbowNormalizer(BaseNormalizer):
 
         return NormalizedOffer(
             external_id=external_id,
+            hotel_code=str(base.get("KluczProduktHotel") or base.get("ProduktId") or "") or None,
             provider=Provider.RAINBOW,
             title=base.get("OfertaNazwa") or hotel_name,
             country=country,

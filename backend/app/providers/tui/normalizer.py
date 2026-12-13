@@ -127,6 +127,7 @@ class TuiNormalizer(BaseNormalizer):
 
         return NormalizedOffer(
             external_id=str(offer_id),
+            hotel_code=str(raw_offer["hotelCode"]) if raw_offer.get("hotelCode") else None,
             provider=Provider.TUI,
             title=hotel_name,
             country=country,

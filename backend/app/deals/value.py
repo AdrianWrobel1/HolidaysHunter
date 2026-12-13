@@ -81,6 +81,43 @@ def offer_value(offer: Any, now: datetime | None = None, history: list[Any] | No
     }
 
 
+# Usable holiday hours per day: 08:00-22:00. Day 1 starts ~6 h after take-off (flight +
+# transfer + check-in); the last day ends ~3 h before the return flight.
+DAY_START, DAY_END = 8, 22
+ARRIVAL_LAG_H, RETURN_LEAD_H = 6, 3
+LATE_OUTBOUND_HOUR = 15
+EARLY_RETURN_HOUR = 10
+
+
+def _hour(hhmm: str | None) -> float | None:
+    if not hhmm or ":" not in hhmm:
+        return None
+    try:
+        h, m = hhmm.split(":", 1)
+        return int(h) + int(m[:2]) / 60
+    except ValueError:
+        return None
+
+
+def flight_quality(offer: Any) -> dict | None:
+    """Effective holiday days given flight times: {effective_days, lost_days, per_day_pp}."""
+    nights = int(getattr(offer, "duration_nights", 0) or 0)
+    out_h = _hour(getattr(offer, "outbound_time", None))
+    ret_h = _hour(getattr(offer, "return_time", None))
+    if nights <= 0 or (out_h is None and ret_h is None):
+        return None
+    span = DAY_END - DAY_START
+    first = 0.7 if out_h is None else max(0.0, min(1.0, (DAY_END - (out_h + ARRIVAL_LAG_H)) / span))
+    last = 0.5 if ret_h is None else max(0.0, min(1.0, ((ret_h - RETURN_LEAD_H) - DAY_START) / span))
+    effective = (nights - 1) + first + last
+    price = float(getattr(offer, "price_per_person", 0) or 0)
+    return {
+        "effective_days": round(effective, 1),
+        "lost_days": round(nights + 1 - effective, 1),
+        "per_day_pp": round(price / effective) if effective > 0 and price > 0 else None,
+    }
+
+
 def _night(hhmm: str | None) -> bool:
     if not hhmm or ":" not in hhmm:
         return False
@@ -101,6 +138,11 @@ def offer_warnings(offer: Any) -> list[dict]:
         out.append({"code": "night_flight", "label": f"Nocny wylot ({out_time})"})
     if _night(ret_time):
         out.append({"code": "night_return", "label": f"Nocny powrót ({ret_time})"})
+    out_h, ret_h = _hour(out_time), _hour(ret_time)
+    if out_h is not None and not _night(out_time) and out_h >= LATE_OUTBOUND_HOUR:
+        out.append({"code": "late_outbound", "label": f"Późny wylot ({out_time}) – 1. dzień w podróży"})
+    if ret_h is not None and not _night(ret_time) and ret_h < EARLY_RETURN_HOUR:
+        out.append({"code": "early_return", "label": f"Wczesny powrót ({ret_time}) – ostatni dzień stracony"})
 
     meal = getattr(offer, "meal_type", None)
     if meal == "self_catering":
@@ -117,6 +159,10 @@ def offer_warnings(offer: Any) -> list[dict]:
         )
 
     details = getattr(offer, "deal_details", None) or {}
+    if "fake_promo" in (details.get("flags") or []):
+        out.append({"code": "fake_promo", "label": "Pozorna obniżka: cena wraca do poziomu sprzed podwyżki"})
+    if "product_changed" in (details.get("flags") or []):
+        out.append({"code": "product_changed", "label": "Biuro zmieniło szczegóły oferty (lot/pokój/daty)"})
     if details.get("discount_pct") is not None and details.get("confidence") == "low":
         out.append(
             {

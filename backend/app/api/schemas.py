@@ -69,6 +69,12 @@ class OfferResponse(BaseModel):
     value: dict | None = None
     # [{code, label}] small warnings shown as icons on the card
     warnings: list[dict] = []
+    # deal model v2: buy-now/wait forecast {p:{drop,flat,rise,gone}, recommendation{...}, ...}
+    forecast: dict | None = None
+    # usable holiday days given flight times {effective_days, lost_days, per_day_pp}
+    flight: dict | None = None
+    # available | gone_variant | gone_hotel | departed
+    availability_status: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -79,16 +85,19 @@ class OfferResponse(BaseModel):
         if isinstance(data, dict):
             return data
         from app.core.airports import canonical_airport
-        from app.deals.value import offer_value, offer_warnings
+        from app.deals.value import flight_quality, offer_value, offer_warnings
 
-        computed = {"departure_airport", "value", "warnings"}
+        computed = {"departure_airport", "value", "warnings", "forecast", "flight"}
         out = {
             name: getattr(data, name)
             for name in cls.model_fields
             if name not in computed and hasattr(data, name)
         }
         # columns added later may be missing or faked on test doubles
-        for name, kind in (("outbound_time", str), ("return_time", str), ("last_seen_at", datetime)):
+        for name, kind in (
+            ("outbound_time", str), ("return_time", str), ("last_seen_at", datetime),
+            ("availability_status", str),
+        ):
             if not isinstance(out.get(name), kind):
                 out[name] = None
         state = sa_inspect(data, raiseerr=False)
@@ -100,8 +109,12 @@ class OfferResponse(BaseModel):
         try:
             out["value"] = offer_value(data, history=history)
             out["warnings"] = offer_warnings(data)
+            out["flight"] = flight_quality(data)
         except (TypeError, ValueError, AttributeError):
-            out["value"], out["warnings"] = None, []
+            out["value"], out["warnings"], out["flight"] = None, [], None
+        details = getattr(data, "deal_details", None)
+        fc = details.get("forecast") if isinstance(details, dict) else None
+        out["forecast"] = fc if isinstance(fc, dict) else None
         return out
 
 

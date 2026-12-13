@@ -18,10 +18,12 @@ from app.core.config import settings
 from app.database.session import get_session
 from app.deals.best_time import best_time_to_buy
 from app.deals.last_minute import RadarFilters, last_minute_radar
-from app.deals.service import rescore_countries, score_single
+from app.deals.forecast import forecast_offer
+from app.deals.service import get_forecaster, rescore_countries, score_single
 from app.deals.alerts import package_key
 from app.deals.validation import validate_offer
 from app.models.offer import Offer
+from app.models.offer_event import OfferEvent
 from app.services.app_settings_service import UserPreferences, load_preferences
 from app.services.offer_service import list_offers
 from app.models.watchlist import OfferWatchlist
@@ -50,6 +52,13 @@ class DealDetailResponse(BaseModel):
     reasons: list[str]
     valid_for_alerts: bool
     validation_problems: list[str]
+    model_version: str | None = None
+    market: dict = {}
+    components: dict = {}
+    flags: list[str] = []
+    season: dict = {}
+    forecast: dict | None = None
+    events: list[dict] = []
 
 
 class WatchlistItemResponse(BaseModel):
@@ -236,12 +245,70 @@ async def offer_deal(offer_id: UUID, session: AsyncSession = Depends(get_session
         raise HTTPException(status_code=404, detail="Offer not found")
     result = await score_single(session, offer)
     check = validate_offer(offer)
+    model = await get_forecaster(session)
+    fc = forecast_offer(
+        model,
+        departure_date=offer.departure_date,
+        price=float(offer.price_per_person),
+        typical_price=result.market_ppn * offer.duration_nights if result.market_ppn else None,
+    )
+    events = (
+        await session.execute(
+            select(OfferEvent).where(OfferEvent.offer_id == offer.id).order_by(OfferEvent.created_at.desc()).limit(20)
+        )
+    ).scalars().all()
     return DealDetailResponse(
         offer_id=offer.id,
         valid_for_alerts=check.ok,
         validation_problems=check.problems,
+        forecast=fc,
+        events=[{"kind": e.kind, "at": e.created_at.isoformat(), "details": e.details} for e in events],
         **{k: v for k, v in result.to_json().items()},
     )
+
+
+@router.get("/model")
+async def model_info(session: AsyncSession = Depends(get_session)):
+    """Current deal-model parameters: season multipliers (estimated from today's offers)
+    and the forecast's outcome probabilities per lead-time bucket."""
+    from app.deals.forecast import LEAD_BUCKETS
+    from app.deals.seasonality import estimate_factors
+    from app.deals.service import load_market, snapshot_from_offer
+
+    offers = await load_market(session, [
+        c for (c,) in (await session.execute(select(Offer.country).distinct())).all()
+    ])
+    factors = estimate_factors([snapshot_from_offer(o) for o in offers])
+    model = await get_forecaster(session)
+    probe = date.today()
+    table = []
+    for label, lo, hi in LEAD_BUCKETS:
+        lead = min(hi, lo + 3)
+        for high, dep in (
+            (False, date(probe.year + 1, 10, 15)),
+            (True, date(probe.year + 1, 8, 5)),
+        ):
+            f = model.predict(lead, dep)
+            table.append({"lead": label, "high_season": high, "p": f["p"], "n_eff": f["n_eff"]})
+    return {
+        "model_version": "v2",
+        "season_factors": factors.to_json(),
+        "forecast_samples": model.samples,
+        "forecast": table,
+        "docs": "docs/deal-model.md",
+    }
+
+
+@router.post("/backtest")
+async def backtest(weeks: int = Query(8, ge=1, le=52), session: AsyncSession = Depends(get_session)):
+    """Walk-forward backtest on stored history (can take a while on a big database)."""
+    from app.deals.backtest import from_offer, run_backtest
+
+    rows = (
+        await session.execute(select(Offer).options(selectinload(Offer.price_history)))
+    ).scalars().all()
+    offers = [h for h in (from_offer(o) for o in rows) if h is not None]
+    return run_backtest(offers, weeks=weeks)
 
 
 @router.post("/rescore")

@@ -78,6 +78,14 @@ class Offer(Base):
     outbound_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     return_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
 
+    # Variant identity (app.deals.variant): hotel + date + nights + airport + room + board
+    # + party. Prices are compared only within one variant_key; product_fp changes when
+    # the product changes (flight times, return date, room) without the price saying so.
+    hotel_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    room_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    variant_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    product_fp: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
     # Scoring. deal_score is the single score (app.deals.engine); travel_score
     # mirrors it for older clients.
     travel_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -87,6 +95,11 @@ class Offer(Base):
 
     # Status
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # available | gone_variant (hotel still listed, this variant not) | gone_hotel | departed
+    availability_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="available", server_default="available"
+    )
+    unavailable_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -120,6 +133,7 @@ class Offer(Base):
         Index("ix_offer_deal_score", "deal_score"),
         Index("ix_offer_is_available", "is_available"),
         Index("ix_offer_last_seen_at", "last_seen_at"),
+        Index("ix_offer_variant_key", "provider", "variant_key"),
     )
 
     def __repr__(self) -> str:

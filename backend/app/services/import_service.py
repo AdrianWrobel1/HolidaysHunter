@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.enums import Provider, TransportType
 from app.models.offer import Offer
+from app.models.offer_event import OfferEvent
+from app.deals.variant import product_fp_for, variant_key_for
 from app.models.price_history import PriceHistory
 from app.providers.registry import get_provider_entry
 from app.providers.schemas import NormalizedOffer
@@ -118,10 +120,14 @@ async def run_import(
         else:
             if not existing.is_available:
                 reappeared_offers.append(existing)
-            price_changed = _update_offer(existing, normalized)
+                _mark_back_in_stock(session, existing)
+            price_changed, product_change = _update_offer(existing, normalized)
             seen_offers.append(existing)
-            if price_changed:
+            if product_change:
+                session.add(OfferEvent(offer_id=existing.id, kind="product_change", details=product_change))
+            if price_changed or product_change:
                 _record_price_change(session, existing)
+            if price_changed:
                 updated_offers.append(existing)
             status_val = "updated" if price_changed else "duplicate"
             reason_val = (
@@ -166,7 +172,7 @@ async def run_import(
         except Exception:
             logger.exception("[import_service] %s: deal scoring failed", provider.value)
         try:
-            await evaluate_deal_alerts(session, seen_offers)
+            await evaluate_deal_alerts(session, seen_offers, reappeared=reappeared_offers)
         except Exception:
             logger.exception("[import_service] %s: deal alerts failed", provider.value)
 
@@ -190,7 +196,12 @@ async def run_import(
 async def _find_existing_offer(
     session: AsyncSession, normalized: NormalizedOffer
 ) -> Offer | None:
-    """Find an existing offer matching the unique identity constraint."""
+    """Find the row of this offer: by the provider's identity, else by variant identity.
+
+    Providers re-issue ids (e.g. a new ITAKA rate id after a re-price). Matching on the
+    variant key (hotel + date + nights + airport + room + board + party) keeps one row,
+    and so one price history, per real trip; the row takes over the new provider id.
+    """
     stmt = select(Offer).where(
         Offer.provider == normalized.provider.value,
         Offer.external_id == normalized.external_id,
@@ -201,7 +212,42 @@ async def _find_existing_offer(
         Offer.transport_type == normalized.transport_type.value,
     )
     result = await session.execute(stmt)
-    return result.scalar_one_or_none()
+    found = result.scalar_one_or_none()
+    if found is not None:
+        return found
+
+    vkey = variant_key_for(normalized)
+    by_variant = (
+        await session.execute(
+            select(Offer)
+            .where(
+                Offer.provider == normalized.provider.value,
+                Offer.variant_key == vkey,
+                Offer.transport_type == normalized.transport_type.value,
+            )
+            .order_by(Offer.is_available.desc(), Offer.last_seen_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if by_variant is None:
+        return None
+    # taking over the new provider id must not collide with another row's identity
+    clash = (
+        await session.execute(
+            select(Offer.id).where(
+                Offer.provider == normalized.provider.value,
+                Offer.external_id == normalized.external_id,
+                Offer.departure_date == normalized.departure_date,
+                Offer.departure_city == normalized.departure_city,
+                Offer.adults == normalized.adults,
+                Offer.children == normalized.children,
+            )
+        )
+    ).first()
+    if clash is not None:
+        return None
+    by_variant.external_id = normalized.external_id
+    return by_variant
 
 
 def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
@@ -235,7 +281,12 @@ def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
         review_details=normalized.review_details,
         outbound_time=normalized.outbound_time,
         return_time=normalized.return_time,
+        hotel_code=normalized.hotel_code,
+        room_code=normalized.room_code,
+        variant_key=variant_key_for(normalized),
+        product_fp=product_fp_for(normalized),
         is_available=True,
+        availability_status="available",
         first_seen_at=now,
         last_seen_at=now,
     )
@@ -245,20 +296,50 @@ def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
         offer=offer,
         price_total=normalized.price_total,
         price_per_person=normalized.price_per_person,
+        product_fp=offer.product_fp,
     )
     session.add(price_record)
 
     return offer
 
 
-def _update_offer(existing: Offer, normalized: NormalizedOffer) -> bool:
-    """Update an existing offer with fresh data. Returns True if price changed."""
+_PRODUCT_FIELDS = ("return_date", "duration_nights", "meal_type", "room_code", "outbound_time", "return_time")
+
+
+def _product_view(obj) -> dict:
+    out = {}
+    for f in _PRODUCT_FIELDS:
+        v = getattr(obj, f, None)
+        v = getattr(v, "value", v)
+        out[f] = v.isoformat() if hasattr(v, "isoformat") else v
+    return out
+
+
+def _update_offer(existing: Offer, normalized: NormalizedOffer) -> tuple[bool, dict | None]:
+    """Update an existing offer with fresh data.
+
+    Returns (price_changed, product_change). product_change describes what changed when
+    the variant or its product fingerprint moved (then prices before and after must not
+    be compared as a price drop/rise), else None.
+    """
     now = datetime.now(timezone.utc)
 
     price_changed = (
         existing.price_total != normalized.price_total
         or existing.price_per_person != normalized.price_per_person
     )
+    new_vkey = variant_key_for(normalized)
+    new_fp = product_fp_for(normalized)
+    product_change = None
+    if (existing.product_fp and existing.product_fp != new_fp) or (
+        existing.variant_key and existing.variant_key != new_vkey
+    ):
+        before, after = _product_view(existing), _product_view(normalized)
+        product_change = {
+            "from": {k: v for k, v in before.items() if before[k] != after[k]},
+            "to": {k: v for k, v in after.items() if before[k] != after[k]},
+            "variant_changed": bool(existing.variant_key and existing.variant_key != new_vkey),
+        }
 
     existing.title = normalized.title
     existing.country = normalized.country
@@ -281,10 +362,16 @@ def _update_offer(existing: Offer, normalized: NormalizedOffer) -> bool:
     existing.review_details = normalized.review_details
     existing.outbound_time = normalized.outbound_time
     existing.return_time = normalized.return_time
+    existing.hotel_code = normalized.hotel_code or existing.hotel_code
+    existing.room_code = normalized.room_code
+    existing.variant_key = new_vkey
+    existing.product_fp = new_fp
     existing.is_available = True
+    existing.availability_status = "available"
+    existing.unavailable_since = None
     existing.last_seen_at = now
 
-    return price_changed
+    return price_changed, product_change
 
 
 def _record_price_change(session: AsyncSession, offer: Offer) -> None:
@@ -293,8 +380,23 @@ def _record_price_change(session: AsyncSession, offer: Offer) -> None:
         offer=offer,
         price_total=offer.price_total,
         price_per_person=offer.price_per_person,
+        product_fp=offer.product_fp,
     )
     session.add(record)
+
+
+def _mark_back_in_stock(session: AsyncSession, offer: Offer) -> None:
+    gone_since = offer.unavailable_since
+    session.add(
+        OfferEvent(
+            offer_id=offer.id,
+            kind="back_in_stock",
+            details={
+                "was": offer.availability_status,
+                "gone_since": gone_since.isoformat() if gone_since else None,
+            },
+        )
+    )
 
 
 async def _mark_unavailable(
@@ -425,8 +527,30 @@ async def _mark_unavailable_rows(
     if seen_row_ids:
         stmt = stmt.where(Offer.id.notin_(list(seen_row_ids)))
     gone = (await session.execute(stmt)).scalars().all()
+    still_listed = set()
+    if seen_row_ids:
+        still_listed = {
+            (row.hotel_code or row.hotel_name, row.country)
+            for row in (
+                await session.execute(
+                    select(Offer.hotel_code, Offer.hotel_name, Offer.country).where(
+                        Offer.id.in_(list(seen_row_ids))
+                    )
+                )
+            ).all()
+        }
+    now = datetime.now(timezone.utc)
     for offer in gone:
         offer.is_available = False
+        if offer.departure_date <= now.date():
+            status = "departed"
+        elif (offer.hotel_code or offer.hotel_name, offer.country) in still_listed:
+            status = "gone_variant"  # hotel still sold, this date/airport/board is not: likely sold out
+        else:
+            status = "gone_hotel"  # whole hotel missing: withdrawn or outside this import
+        offer.availability_status = status
+        offer.unavailable_since = now
+        session.add(OfferEvent(offer_id=offer.id, kind="gone", details={"status": status}))
     if gone:
         logger.info(
             "[%s] Marked %d offers as unavailable (countries=%s)",
