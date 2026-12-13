@@ -2,9 +2,11 @@ import json
 import logging
 import re
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 
+from app.core.party import Party
 from app.providers.base import BaseProvider
 
 logger = logging.getLogger(__name__)
@@ -20,6 +22,24 @@ HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
     "Accept-Language": "pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7",
 }
+
+
+def itaka_party_query(party: Party) -> str:
+    """Search-URL participants as itaka.pl writes them: ``adults[0]=2&children[0]=2018-05-10,2021-03-02``
+    (one room; birth dates ISO, comma-separated). Checked live Dec 2026: the page then prices
+    every child from its birth date (``participants[].type == "child"``)."""
+    params = {"adults[0]": str(party.adults)}
+    if party.child_birth_dates:
+        params["children[0]"] = ",".join(d.isoformat() for d in party.child_birth_dates)
+    return urlencode(params, safe=",")
+
+
+def _with_party(offers: list[dict[str, Any]], party_query: str) -> list[dict[str, Any]]:
+    """Keep the participants in each offer's link, so the agency shows the family price."""
+    if party_query:
+        for offer in offers:
+            offer["_party_query"] = party_query
+    return offers
 
 
 def parse_itaka_html(html: str) -> list[dict[str, Any]]:
@@ -123,7 +143,7 @@ class ItakaProvider(BaseProvider):
 
     @classmethod
     def _extract_offers_from_html(cls, html: str) -> list[dict[str, Any]]:
-        match = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html)
+        match = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.DOTALL)
         if not match:
             logger.error("ITAKA: __NEXT_DATA__ script tag not found in HTML response.")
             raise RuntimeError("ITAKA: __NEXT_DATA__ script tag missing from response HTML.")
@@ -148,19 +168,26 @@ class ItakaProvider(BaseProvider):
         elif isinstance(country_param, str) and country_param:
             target_slug = get_country_slug(country_param)
 
+        party = Party.from_dict((filter_params or {}).get("party"))
+        party_query = itaka_party_query(party) if party else ""
         candidate_urls = [
             f"https://www.itaka.pl/wyniki-wyszukiwania/wakacje/{target_slug}/?order=popularity",
             f"https://www.itaka.pl/wyniki-wyszukiwania/wczasy/{target_slug}/?order=popularity",
-            f"https://www.itaka.pl/wyniki-wyszukiwania/wakacje/{target_slug}/",
-            f"https://www.itaka.pl/wyniki-wyszukiwania/wczasy/{target_slug}/",
         ]
+        if not party_query:
+            candidate_urls += [
+                f"https://www.itaka.pl/wyniki-wyszukiwania/wakacje/{target_slug}/",
+                f"https://www.itaka.pl/wyniki-wyszukiwania/wczasy/{target_slug}/",
+            ]
+        else:
+            candidate_urls = [f"{u}&{party_query}" for u in candidate_urls]
 
         for target_url in candidate_urls:
             logger.info("ITAKA: trying candidate URL %s (filters=%s)", target_url, filter_params)
             try:
                 response = await self._client.get(target_url)
                 response.raise_for_status()
-                offers = self._extract_offers_from_html(response.text)
+                offers = _with_party(self._extract_offers_from_html(response.text), party_query)
                 if offers:
                     logger.info("ITAKA: successfully extracted %d offers from __NEXT_DATA__ via %s", len(offers), target_url)
                     return offers
@@ -181,7 +208,7 @@ class ItakaProvider(BaseProvider):
                 html = await page.content()
                 await browser.close()
 
-            offers = self._extract_offers_from_html(html)
+            offers = _with_party(self._extract_offers_from_html(html), party_query)
             logger.info("ITAKA: extracted %d offers via Playwright fallback.", len(offers))
             return offers
         except Exception as exc:

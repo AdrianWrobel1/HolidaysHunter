@@ -7,8 +7,10 @@ import { useCompare } from '@/lib/compare';
 import {
   formatDateRange,
   formatNights,
+  formatPeople,
   formatPrice,
   formatRating,
+  isFamilyPrice,
   mealLabel,
   placeLabel,
   providerLabel,
@@ -32,6 +34,18 @@ interface Props {
 function PriceBlock({ offer, size }: { offer: OfferResponse; size: 'lg' | 'md' }) {
   const [prefs] = usePrefs();
   const people = offer.adults + offer.children;
+  if (isFamilyPrice(offer)) {
+    // Cena dla rodziny: liczy się kwota za wszystkich, „za osobę” to tylko średnia.
+    return (
+      <div className="tabular flex-none text-right leading-tight">
+        <span className={size === 'lg' ? 'text-[22px] font-bold' : 'text-lg font-bold'}>{formatPrice(offer.price_total, offer.currency)}</span>
+        <span className="text-xs text-muted-foreground"> za całą rodzinę</span>
+        <div className="text-[11px] text-muted-foreground" title="Biuro policzyło cenę dla wieku Twoich dzieci">
+          {formatPeople(offer.adults, offer.children, offer.child_ages)} · śr. {formatPrice(offer.price_per_person, offer.currency)} / os.
+        </div>
+      </div>
+    );
+  }
   const total = prefs.priceMode === 'total';
   const main = total ? offer.price_total : offer.price_per_person;
   return (

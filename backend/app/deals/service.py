@@ -56,6 +56,7 @@ def snapshot_from_offer(offer: Offer) -> OfferSnapshot:
         transport_type=offer.transport_type or "unknown",
         hotel_rating=float(offer.hotel_rating) if getattr(offer, "hotel_rating", None) is not None else None,
         product_changed=len(segment) < len(rows),
+        party_key=getattr(offer, "party_key", "") or "",
     )
 
 

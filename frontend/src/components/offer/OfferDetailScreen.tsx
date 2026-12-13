@@ -19,6 +19,7 @@ import {
   formatPeople,
   formatPrice,
   formatRating,
+  isFamilyPrice,
   mealLabel,
   placeLabel,
   providerLabel,
@@ -108,13 +109,27 @@ function ValueSummary({ offer, age, people }: { offer: OfferDetailResponse; age:
       <div className="flex items-start justify-between gap-3">
         <ValueHero value={offer.value} age={age} size="lg" />
         <div className="tabular text-right">
-          <div className="text-[26px] font-bold leading-tight tracking-tight">
-            {formatPrice(offer.price_per_person, offer.currency)}
-            <span className="text-sm font-medium text-muted-foreground"> / os.</span>
-          </div>
-          <div className="text-[13px] text-muted-foreground">
-            {formatPrice(offer.price_total, offer.currency)} za {people} os.
-          </div>
+          {isFamilyPrice(offer) ? (
+            <>
+              <div className="text-[26px] font-bold leading-tight tracking-tight">
+                {formatPrice(offer.price_total, offer.currency)}
+                <span className="text-sm font-medium text-muted-foreground"> za całą rodzinę</span>
+              </div>
+              <div className="text-[13px] text-muted-foreground">
+                Cena biura dla wieku Twoich dzieci · śr. {formatPrice(offer.price_per_person, offer.currency)} / os.
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-[26px] font-bold leading-tight tracking-tight">
+                {formatPrice(offer.price_per_person, offer.currency)}
+                <span className="text-sm font-medium text-muted-foreground"> / os.</span>
+              </div>
+              <div className="text-[13px] text-muted-foreground">
+                {formatPrice(offer.price_total, offer.currency)} za {people} os.
+              </div>
+            </>
+          )}
         </div>
       </div>
       <ProofLine value={offer.value} className="text-[13px]" />
@@ -201,7 +216,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
             <Fact label="Długość" value={formatNights(offer.duration_nights)} />
             <Fact label="Wylot" value={`${offer.departure_city}, ${transportLabel(offer.transport_type)}`} />
             <Fact label="Wyżywienie" value={mealLabel(offer.meal_type)} />
-            <Fact label="Osoby" value={formatPeople(offer.adults, offer.children)} />
+            <Fact label="Osoby" value={formatPeople(offer.adults, offer.children, offer.child_ages)} />
             <Fact label="Za noc / os." value={formatPrice(nightly, offer.currency)} />
           </div>
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Flame, Snowflake, Sun } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
@@ -24,7 +25,18 @@ export function PartyEditor({ p, set }: { p: UserPreferences; set: (patch: Parti
     const children = clamp(n, 0, 9);
     const ages = [...p.child_ages.slice(0, children)];
     while (ages.length < children) ages.push(7);
-    set({ children, child_ages: ages });
+    set({ children, child_ages: ages, child_birth_dates: p.child_birth_dates.slice(0, children) });
+  };
+  // Pola trzymają swoje miejsce (puste też); do zapisu idą tylko wypełnione daty.
+  const [birthSlots, setBirthSlots] = useState<string[]>(() => [...p.child_birth_dates]);
+  // gdy zapisane daty przyszły z serwera później (albo zmieniły się gdzie indziej), pokaż je
+  const slots = birthSlots.filter(Boolean).join() === p.child_birth_dates.join() ? birthSlots : p.child_birth_dates;
+  const births = Array.from({ length: p.children }, (_, j) => slots[j] ?? '');
+  const setBirth = (i: number, value: string) => {
+    const next = [...births];
+    next[i] = value;
+    setBirthSlots(next);
+    set({ child_birth_dates: next.filter(Boolean) });
   };
   return (
     <div className="flex flex-col gap-3">
@@ -56,7 +68,26 @@ export function PartyEditor({ p, set }: { p: UserPreferences; set: (patch: Parti
               </Labeled>
             ))}
           </div>
+          <span className="mt-1 text-xs font-semibold text-muted-foreground">Daty urodzenia (opcjonalnie, dla dokładnej ceny)</span>
+          <div className="flex flex-wrap gap-2">
+            {births.map((b, i) => (
+              <Labeled key={i} label={`Dziecko ${i + 1}`} className="w-40">
+                <Input type="date" value={b} onChange={(e) => setBirth(i, e.target.value)} />
+              </Labeled>
+            ))}
+          </div>
         </div>
+      )}
+      {(p.children > 0 || p.adults !== 2) && (
+        <label className="flex max-w-md items-start gap-3 text-sm">
+          <Switch checked={p.family_pricing} onCheckedChange={(v) => set({ family_pricing: v })} />
+          <span>
+            Pobieraj ceny dla mojej rodziny
+            <span className="block text-xs text-muted-foreground">
+              ITAKA i Rainbow liczą cenę z wieku dzieci, więc „Okazje” pokażą kwotę za całą rodzinę. TUI i Wakacje.pl na razie tylko dla 2 dorosłych.
+            </span>
+          </span>
+        </label>
       )}
     </div>
   );

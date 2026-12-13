@@ -4,7 +4,7 @@ from uuid import UUID
 
 from typing import Any
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import inspect as sa_inspect
 
 
@@ -42,6 +42,19 @@ class OfferResponse(BaseModel):
 
     adults: int
     children: int
+    # "" = agency's default listing (2 adults); else priced for this family (app.core.party)
+    party_key: str = ""
+    child_ages: list[int] | None = None
+
+    @field_validator("party_key", mode="before")
+    @classmethod
+    def _party_key(cls, v: object) -> str:
+        return v if isinstance(v, str) else ""
+
+    @field_validator("child_ages", mode="before")
+    @classmethod
+    def _child_ages(cls, v: object) -> list[int] | None:
+        return [int(a) for a in v] if isinstance(v, list) else None
 
     meal_type: str
     transport_type: str

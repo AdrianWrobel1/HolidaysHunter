@@ -100,6 +100,7 @@ def package_key(o: Offer) -> tuple:
         o.meal_type,
         o.adults,
         o.children,
+        getattr(o, "party_key", "") or "",
     )
 
 
@@ -110,6 +111,8 @@ def format_offer_message(alert: PendingAlert) -> str:
     rating = f" · ocena {float(o.hotel_rating):.1f}/10" if o.hotel_rating else ""
     place = e(o.country) + (f", {e(o.region)}" if o.region else "")
     people = f"{o.adults} dorosłych" + (f" + {o.children} dzieci" if o.children else "")
+    if getattr(o, "child_ages", None):
+        people += f" ({', '.join(str(a) for a in o.child_ages)} l.)"
     lines = [f"<b>{e(alert.headline)}</b>"]
     if alert.profile is not None:
         lines.append(f"🔎 Wyszukiwanie: {e(alert.profile.name)}")
@@ -119,7 +122,11 @@ def format_offer_message(alert: PendingAlert) -> str:
         f"📍 {place}",
         f"📅 {o.departure_date:%d.%m.%Y} · {o.duration_nights} nocy · wylot: {e(o.departure_city)}",
         f"🍽 {_MEAL_LABELS.get(o.meal_type, e(o.meal_type))} · 👥 {people}",
-        f"💰 <b>{_pln(o.price_per_person)}/os.</b> ({_pln(o.price_total)} razem) · {e(o.provider.upper())}",
+        (
+            f"💰 <b>{_pln(o.price_total)} za całą rodzinę</b> (śr. {_pln(o.price_per_person)}/os.) · {e(o.provider.upper())}"
+            if getattr(o, "party_key", "")
+            else f"💰 <b>{_pln(o.price_per_person)}/os.</b> ({_pln(o.price_total)} razem) · {e(o.provider.upper())}"
+        ),
     ]
     value = offer_value(o)
     if value and value["pct"] >= 1:

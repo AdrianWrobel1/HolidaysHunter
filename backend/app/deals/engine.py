@@ -97,6 +97,8 @@ class OfferSnapshot:
     transport_type: str = "flight"
     hotel_rating: float | None = None
     product_changed: bool = False
+    # "" = default listing; family prices only compare with the same party (app.core.party)
+    party_key: str = ""
 
     @property
     def ppn(self) -> float:
@@ -314,7 +316,9 @@ class MarketIndex:
     @staticmethod
     def _group_key(o: OfferSnapshot) -> tuple:
         # flight packages and self-transport/bus trips are different markets
-        return (o.country, o.transport_type, o.meal_type, o.adults, o.children)
+        # children's ages change the price a lot, so a family price only meets prices
+        # for the same party (party_key), never 2-adult prices
+        return (o.country, o.transport_type, o.meal_type, o.adults, o.children, o.party_key)
 
     def comparables(self, target: OfferSnapshot) -> tuple[list[OfferSnapshot], str | None]:
         key = self._group_key(target)

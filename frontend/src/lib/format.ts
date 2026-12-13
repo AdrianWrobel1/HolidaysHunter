@@ -42,10 +42,16 @@ export function formatNights(n: number): string {
   return `${n} nocy`;
 }
 
-export function formatPeople(adults: number, children: number): string {
+export function formatPeople(adults: number, children: number, childAges?: number[] | null): string {
   const a = adults === 1 ? '1 dorosły' : `${adults} dorosłych`;
   if (!children) return a;
-  return `${a} + ${children === 1 ? '1 dziecko' : `${children} dzieci`}`;
+  const ages = childAges?.length ? ` (${childAges.join(', ')} l.)` : '';
+  return `${a} + ${children === 1 ? '1 dziecko' : `${children} dzieci`}${ages}`;
+}
+
+/** Cena policzona przez biuro dla Twojej rodziny (wiek dzieci), a nie dla 2 dorosłych. */
+export function isFamilyPrice(offer: { party_key?: string | null }): boolean {
+  return Boolean(offer.party_key);
 }
 
 const MEALS: Record<string, { long: string; short: string }> = {

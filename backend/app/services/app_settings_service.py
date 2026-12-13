@@ -104,6 +104,9 @@ class UserPreferences(BaseModel):
     # Profile (added with the profile page). All optional, so older saved answers still load.
     display_name: str | None = Field(None, max_length=60)
     child_ages: list[int] = Field(default_factory=list, description="Wiek dzieci w dniu wyjazdu")
+    # Exact birth dates make family prices exact; without them ages are used (app.core.party).
+    child_birth_dates: list[date] = Field(default_factory=list, description="Daty urodzenia dzieci")
+    family_pricing: bool = Field(True, description="Pobieraj ceny dla mojej rodziny (ITAKA, Rainbow)")
     budget_total_max: int | None = Field(None, ge=0, description="Budżet na cały wyjazd dla wszystkich (zł)")
     airports_strict: bool = Field(False, description="Także w Szukaj pokazuj tylko wyloty z moich lotnisk")
     weather: WeatherPrefs = Field(default_factory=WeatherPrefs)
@@ -128,6 +131,10 @@ class UserPreferences(BaseModel):
             self.date_from, self.date_to = self.date_to, self.date_from
         # "children" is the source of truth; ages beyond it are dropped
         self.child_ages = self.child_ages[: self.children]
+        today = date.today()
+        self.child_birth_dates = sorted(
+            d for d in self.child_birth_dates if d <= today and (today.year - d.year) < 19
+        )[: self.children]
         return self
 
 

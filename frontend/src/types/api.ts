@@ -22,6 +22,10 @@ export interface OfferResponse {
   departure_city: string;
   adults: number;
   children: number;
+  /** "" = cena z domyślnej listy biura (2 dorosłych); inaczej cena dla Twojej rodziny, np. "2+2:5,8". */
+  party_key?: string;
+  /** Wiek dzieci w dniu wyjazdu, tak jak biuro je wyceniło. */
+  child_ages?: number[] | null;
   meal_type: string;
   transport_type: string;
   price_total: string;
@@ -199,6 +203,10 @@ export interface UserPreferences {
   display_name: string | null;
   /** Wiek dzieci w dniu wyjazdu, tyle pozycji co `children`. */
   child_ages: number[];
+  /** Dokładne daty urodzenia dzieci (YYYY-MM-DD); gdy są, ceny rodzinne są dokładne. */
+  child_birth_dates: string[];
+  /** Pobieraj ceny dla mojej rodziny (ITAKA, Rainbow). */
+  family_pricing: boolean;
   /** Budżet na cały wyjazd dla całej grupy (zł). */
   budget_total_max: number | null;
   /** Także w „Szukaj” pokazuj tylko wyloty z moich lotnisk. */
