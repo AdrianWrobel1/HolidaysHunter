@@ -37,7 +37,7 @@ export function ForMe({ user, q }: { user: ReturnType<typeof useUserPreferences>
         <Sparkles className="size-6 text-value" aria-hidden="true" />
         <h2 className="text-lg font-bold">Powiedz, czego szukasz, a pokażę tylko prawdziwe okazje</h2>
         <p className="max-w-xl text-sm text-muted-foreground">
-          Cztery pytania: skąd lecisz, budżet, terminy i z kim. Potem ta zakładka pokaże wyłącznie oferty, które do tego pasują i są wyraźnie tańsze niż
+          Kilka pytań: skąd lecisz, budżet, terminy, z kim i od ilu procent to okazja. Potem ta zakładka pokaże wyłącznie oferty, które do tego pasują i są wyraźnie tańsze niż
           zwykle. Pełna lista zostaje w „Szukaj”.
         </p>
         <Button asChild>

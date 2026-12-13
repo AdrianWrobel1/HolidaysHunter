@@ -59,7 +59,7 @@ export function ValueHero({
         {locked && <Lock className={size === 'lg' ? 'size-6' : 'size-4'} aria-label="zablokowane" />}
       </span>
       <span className={cn('font-semibold', sub, locked ? 'text-muted-foreground' : t.tone === 'good' ? 'text-value' : 'text-muted-foreground')}>
-        {locked ? 'cena do sprawdzenia' : t.sub}
+        {locked ? 'cena do sprawdzenia' : size === 'sm' ? t.sub.replace(' niż zwykle', '') : t.sub}
       </span>
     </div>
   );

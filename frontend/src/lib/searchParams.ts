@@ -30,7 +30,7 @@ export interface SearchFilters {
 
 export const SORTS = {
   okazja: { label: 'Najlepsza okazja', sort_by: 'deal_score', sort_order: 'desc' },
-  taniej: { label: 'Najwięcej % taniej niż zwykle', sort_by: 'value_pct', sort_order: 'desc' },
+  taniej: { label: 'Najwięcej % taniej', sort_by: 'value_pct', sort_order: 'desc' },
   cena: { label: 'Najtańsze', sort_by: 'price_per_person', sort_order: 'asc' },
   termin: { label: 'Najbliższy termin', sort_by: 'departure_date', sort_order: 'asc' },
   termin_pozno: { label: 'Najpóźniejszy termin', sort_by: 'departure_date', sort_order: 'desc' },
