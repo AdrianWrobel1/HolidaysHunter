@@ -5,6 +5,9 @@ niemal jak dorosły. Dlatego „średnia cena za osobę dla 2 dorosłych” nic 
 
 ## Jak to działa
 
+0. Profili („dla kogo szukam”) może być kilka, każdy z własnym składem: scheduler importuje
+   ceny dla każdego innego składu raz (dwa profile z tą samą rodziną dzielą import).
+   Szczegóły: `docs/search-profiles.md`.
 1. Profil (`/profil`): liczba dorosłych, dzieci, wiek dzieci w dniu wyjazdu i opcjonalnie
    dokładne daty urodzenia. Przełącznik „Pobieraj ceny dla mojej rodziny” (domyślnie włączony).
 2. Gdy skład różni się od 2 dorosłych, scheduler po zwykłym imporcie danego biura i kraju robi
@@ -33,8 +36,8 @@ w najbliższych ~11 miesiącach. Dokładne daty z profilu są zawsze lepsze.
 |---|---|---|
 | ITAKA | `adults[0]=2&children[0]=2018-05-10,2021-03-02` | działa, cena za każdego uczestnika z datą urodzenia |
 | Rainbow | `dorosli=…&dorosli=…&dzieci=2018-05-10&dzieci=2021-03-02&liczbaPokoi=1` | działa, `DatyUrodzenia` w wyniku |
-| TUI | ciasteczko `childrenBirthDates` / `q=…:ctChild:2:birthDate:dd.MM.yyyy` | strona z dziećmi nie ma ofert w HTML, ładuje je dopiero przeglądarka z własnego API wymagającego sesji. Wymaga importu przez Playwright, nie zrobione. |
-| Wakacje.pl | — | strona zwraca 403 (CloudFront) dla automatycznych zapytań, także zwykły import. |
+| TUI | JSON API strony: `POST /api/services/tui-search/api/search/offers`, nagłówek `tui-api-key: www`, `numberOfAdults` + `childrenBirthdays: ["10.05.2018", …]`, kraj jako kod 2-literowy (`EG`) | działa (13.12.2026), bez przeglądarki. Daty urodzenia wracają w `offerCode` (`Ch02BD2018051020210302`), z nich liczymy wiek. Cena „za osobę” TUI to cena dorosłego, więc dla rodziny liczymy średnią z ceny całkowitej. |
+| Wakacje.pl | — | strona zwraca 403 (CloudFront) dla automatycznych zapytań, także zwykły import. Celowo nie obchodzimy tej blokady. |
 
 Testy: `backend/tests/test_family_pricing.py` na prawdziwych stronach zapisanych w
 `backend/tests/fixtures/family_pricing_live.json`.

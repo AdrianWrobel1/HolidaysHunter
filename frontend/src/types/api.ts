@@ -205,7 +205,7 @@ export interface UserPreferences {
   child_ages: number[];
   /** Dokładne daty urodzenia dzieci (YYYY-MM-DD); gdy są, ceny rodzinne są dokładne. */
   child_birth_dates: string[];
-  /** Pobieraj ceny dla mojej rodziny (ITAKA, Rainbow). */
+  /** Pobieraj ceny dla mojej rodziny (ITAKA, Rainbow, TUI). */
   family_pricing: boolean;
   /** Budżet na cały wyjazd dla całej grupy (zł). */
   budget_total_max: number | null;
@@ -1097,4 +1097,23 @@ export interface TripCostSettings {
   include_local_taxes: boolean;
   eur_pln_fallback: number;
   usd_pln_fallback: number;
+}
+
+/** Profil wyszukiwania: dla kogo szukamy (własny skład, lotniska, budżet, czarna lista, alerty). */
+export interface SearchProfileInfo {
+  id: string;
+  name: string;
+  emoji: string | null;
+  telegram_chat_id: string | null;
+  is_main: boolean;
+  is_current: boolean;
+  party_label: string;
+  family_pricing: boolean;
+  home_airports: string[];
+  saved_searches: number;
+}
+
+export interface SearchProfilesResponse {
+  current: string;
+  profiles: SearchProfileInfo[];
 }

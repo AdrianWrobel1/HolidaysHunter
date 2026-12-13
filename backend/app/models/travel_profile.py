@@ -27,6 +27,10 @@ class TravelProfile(Base):
 
     # Identity
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Whose search this is (app.core.search_profile; "main" = the owner)
+    search_profile_id: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="main", server_default="main", index=True
+    )
 
     # Destination criteria
     countries: Mapped[list[str] | None] = mapped_column(

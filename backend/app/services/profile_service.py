@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.search_profile import current_profile
 from app.models.travel_profile import TravelProfile
 
 logger = logging.getLogger(__name__)
@@ -18,8 +19,12 @@ async def get_profiles(
     *,
     active_only: bool = True,
 ) -> list[TravelProfile]:
-    """List all travel profiles."""
-    stmt = select(TravelProfile).order_by(TravelProfile.created_at.desc())
+    """Saved searches of the current search profile (app.core.search_profile)."""
+    stmt = (
+        select(TravelProfile)
+        .where(TravelProfile.search_profile_id == current_profile())
+        .order_by(TravelProfile.created_at.desc())
+    )
     if active_only:
         stmt = stmt.where(TravelProfile.is_active.is_(True))
     result = await session.execute(stmt)
@@ -81,6 +86,7 @@ async def create_profile(
         transport_types=transport_types,
         notification_policy=notification_policy,
         is_active=True,
+        search_profile_id=current_profile(),
     )
     session.add(profile)
     await session.flush()

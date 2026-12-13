@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, func, not_, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.search_profile import scoped_key
 from app.enrichment.store import upsert
 from app.models.enrichment import AppSetting
 from app.models.offer import Offer
@@ -52,7 +53,7 @@ class HotelRef(BaseModel):
 
 
 class Blacklist(BaseModel):
-    """Never show these (Szukaj, Okazje, kalendarz). Telegram alerts are not filtered yet."""
+    """Never show these (Szukaj, Okazje, kalendarz) and never send Telegram alerts about them."""
 
     countries: list[str] = Field(default_factory=list)
     regions: list[str] = Field(default_factory=list)
@@ -130,6 +131,10 @@ class WatchedHotel(HotelRef):
     # availability seen on the last check, to spot "back in stock"
     last_available: int | None = None
     back_at: datetime | None = None
+    # Telegram: cheapest price per person we last told the user about (or the baseline
+    # taken when the hotel was first seen after watching), see app.deals.alerts.
+    last_alert_pp: float | None = None
+    last_alert_at: datetime | None = None
 
 
 class WatchedHotels(BaseModel):
@@ -145,33 +150,37 @@ async def _save(session: AsyncSession, key: str, value: dict) -> None:
     await upsert(session, AppSetting, "key", {"key": key, "value": value})
 
 
-async def load_blacklist(session: AsyncSession) -> Blacklist:
-    raw = await _load(session, BLACKLIST_KEY)
+async def load_blacklist(session: AsyncSession, profile_id: str | None = None) -> Blacklist:
+    """Blacklist of the given search profile (default: the request's current profile)."""
+    raw = await _load(session, scoped_key(BLACKLIST_KEY, profile_id))
     return Blacklist.model_validate(raw) if raw else Blacklist()
 
 
 async def lock_blacklist(session: AsyncSession) -> Blacklist:
     """Load the blacklist with a row lock (creating it first if needed), so concurrent
     read-modify-write edits are applied one after another instead of overwriting each other."""
-    await upsert(session, AppSetting, "key", {"key": BLACKLIST_KEY, "value": {}}, overwrite=False)
+    key = scoped_key(BLACKLIST_KEY)
+    await upsert(session, AppSetting, "key", {"key": key, "value": {}}, overwrite=False)
     row = (
-        await session.execute(select(AppSetting).where(AppSetting.key == BLACKLIST_KEY).with_for_update())
+        await session.execute(select(AppSetting).where(AppSetting.key == key).with_for_update())
     ).scalar_one()
     return Blacklist.model_validate(row.value or {})
 
 
 async def save_blacklist(session: AsyncSession, value: Blacklist) -> Blacklist:
-    await _save(session, BLACKLIST_KEY, value.model_dump(mode="json"))
+    await _save(session, scoped_key(BLACKLIST_KEY), value.model_dump(mode="json"))
     return value
 
 
-async def load_watched_hotels(session: AsyncSession) -> WatchedHotels:
-    raw = await _load(session, WATCHED_HOTELS_KEY)
+async def load_watched_hotels(session: AsyncSession, profile_id: str | None = None) -> WatchedHotels:
+    raw = await _load(session, scoped_key(WATCHED_HOTELS_KEY, profile_id))
     return WatchedHotels.model_validate(raw) if raw else WatchedHotels()
 
 
-async def save_watched_hotels(session: AsyncSession, value: WatchedHotels) -> WatchedHotels:
-    await _save(session, WATCHED_HOTELS_KEY, value.model_dump(mode="json"))
+async def save_watched_hotels(
+    session: AsyncSession, value: WatchedHotels, profile_id: str | None = None
+) -> WatchedHotels:
+    await _save(session, scoped_key(WATCHED_HOTELS_KEY, profile_id), value.model_dump(mode="json"))
     return value
 
 

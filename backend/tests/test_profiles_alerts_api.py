@@ -37,6 +37,7 @@ def _mock_profile(**overrides):
         "transport_types": ["flight"],
         "notification_policy": "HIGH_AND_MUST_SEE",
         "is_active": True,
+        "search_profile_id": "main",
         "created_at": datetime(2026, 7, 1, tzinfo=timezone.utc),
         "updated_at": datetime(2026, 7, 1, tzinfo=timezone.utc),
     }

@@ -15,6 +15,8 @@ import { providerLabel } from '@/lib/format';
 import { useBlacklist } from '@/lib/personal';
 import { useUserPreferences } from '@/lib/value';
 import type { Blacklist, UserPreferences } from '@/types/api';
+import { SearchProfilesManager } from '@/components/profiles/SearchProfilesManager';
+import { useSearchProfiles } from '@/lib/searchProfiles';
 import { FlightEditor, PartyEditor, WeatherEditor } from './PrefEditors';
 
 const FALLBACK_AIRPORTS = ['Warszawa', 'Katowice', 'Kraków', 'Gdańsk', 'Wrocław', 'Poznań', 'Łódź', 'Rzeszów', 'Lublin', 'Bydgoszcz', 'Szczecin', 'Warszawa-Modlin'];
@@ -28,6 +30,7 @@ function Card({ children }: { children: React.ReactNode }) {
 /** Profil: kim jesteś, jak podróżujesz i czego nie chcesz widzieć. Jeden zapis na serwerze. */
 export function ProfileScreen() {
   const { prefs: saved, loaded, save } = useUserPreferences();
+  const { current: who, profiles } = useSearchProfiles();
   const options = useQuery({ queryKey: ['filter-options'], queryFn: fetchFilterOptions, staleTime: 10 * 60_000 });
   const [draft, setDraft] = useState<UserPreferences | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -60,6 +63,7 @@ export function ProfileScreen() {
 
   return (
     <div className="flex flex-col gap-8">
+<<<<<<< HEAD
       {/* na telefonie tych ekranów nie ma w dolnym pasku */}
       <nav aria-label="Więcej narzędzi" className="flex flex-wrap gap-2 lg:hidden">
         <Link href="/urlop" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-medium">
@@ -72,6 +76,21 @@ export function ProfileScreen() {
         </Link>
       </nav>
       <SettingsSection id="o-mnie" title="O mnie" description="Skład wpływa na ceny: biura liczą dziecko zależnie od wieku.">
+=======
+      <SettingsSection
+        id="dla-kogo"
+        title="Dla kogo szukam"
+        description="Szukasz też dla kogoś innego? Każdy profil ma własny skład i wiek dzieci, lotniska, budżet, pogodę, czarną listę, obserwowane hotele i alerty."
+      >
+        <SearchProfilesManager />
+      </SettingsSection>
+
+      <SettingsSection
+        id="o-mnie"
+        title={profiles.length > 1 && who ? `O mnie: ${who.name}` : 'O mnie'}
+        description="Skład wpływa na ceny: biura liczą dziecko zależnie od wieku."
+      >
+>>>>>>> b809c96 (Profile wyszukiwania (dla kogo szukam), ceny rodzinne TUI przez API, alerty z czarną listą i obserwowanymi hotelami)
         <Card>
           <label className="flex max-w-xs flex-col gap-1 text-xs text-muted-foreground">
             Jak się do Ciebie zwracać
@@ -79,8 +98,8 @@ export function ProfileScreen() {
           </label>
           <PartyEditor p={p} set={set} />
           <p className="text-xs text-muted-foreground">
-            „Okazje” i kalendarz pokazują ceny dokładnie dla tego składu ({p.adults} dor.{p.children ? ` + ${p.children} dzieci` : ''}). Import z biur pobiera teraz ceny dla
-            składu, który biuro pokazuje domyślnie; szukanie cen dla konkretnego wieku dzieci wymaga zmian w imporcie z każdego biura.
+            „Okazje” i alerty pokazują ceny dokładnie dla tego składu ({p.adults} dor.{p.children ? ` + ${p.children} dzieci` : ''}). ITAKA, Rainbow i TUI
+            liczą cenę pod wiek każdego dziecka; Wakacje.pl blokuje automatyczne pobieranie, więc stamtąd cen rodzinnych nie ma.
           </p>
         </Card>
       </SettingsSection>

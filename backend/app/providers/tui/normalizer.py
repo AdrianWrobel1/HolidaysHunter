@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.core.countries import normalize_country_name
+from app.core.party import age_on
 from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
 from app.providers.common import rating_to_10, resolve_meal_type, stars_or_none
@@ -55,6 +56,29 @@ def _parse_date(value: Any) -> date | None:
 
 
 TUI_RATING_SCALE = 5.0  # TripAdvisor bubbles
+# Children in TUI's offer code: "...Ch02BD2018051020210302..." = 2 children born
+# 2018-05-10 and 2021-03-02 (checked live Dec 2026).
+_CHILDREN_CODE_RE = re.compile(r"Ch(\d{2})BD((?:\d{8})+)")
+
+
+def child_ages_from_offer_code(code: str, children: int, departure: date) -> list[int] | None:
+    """Children's ages on the departure day as TUI priced them; None when not in the code."""
+    m = _CHILDREN_CODE_RE.search(code or "")
+    if not m or int(m.group(1)) != children:
+        return None
+    raw = m.group(2)
+    births: list[date] = []
+    for i in range(0, len(raw), 8):
+        chunk = raw[i : i + 8]
+        try:
+            births.append(date(int(chunk[:4]), int(chunk[4:6]), int(chunk[6:8])))
+        except ValueError:
+            return None
+    if len(births) != children:
+        return None
+    return sorted(age_on(b, departure) for b in births)
+
+
 _PARTICIPANTS_RE = re.compile(r"(\d+)\s*Doros\S*\s*(?:\+\s*(\d+)\s*Dzie)?", re.IGNORECASE)
 
 
@@ -81,6 +105,10 @@ class TuiNormalizer(BaseNormalizer):
         price_total = _parse_decimal(
             raw_offer.get("discountFullPrice") or raw_offer.get("originalFullPrice")
         )
+        if children and price_total:
+            # TUI's "per person" is the adult price; for a family use the average, the same
+            # basis as ITAKA and Rainbow, so family prices compare across providers.
+            price_per_person = (price_total / (adults + children)).quantize(Decimal("0.01"))
         if price_per_person is None and price_total is not None:
             price_per_person = (price_total / (adults + children)).quantize(Decimal("0.01"))
         elif price_total is None and price_per_person is not None:
@@ -151,6 +179,9 @@ class TuiNormalizer(BaseNormalizer):
             departure_city=departure_city,
             adults=adults,
             children=children,
+            child_ages=(
+                child_ages_from_offer_code(str(offer_id), children, departure_date) if children else None
+            ),
             meal_type=resolve_meal_type(raw_offer.get("boardType") or raw_offer.get("boardName")),
             transport_type=TransportType.FLIGHT,
             price_total=price_total,
