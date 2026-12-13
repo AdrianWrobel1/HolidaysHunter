@@ -305,7 +305,7 @@ export function BestTimeCard({ offer }: { offer: OfferDetailResponse }) {
   const maxAbs = Math.max(5, ...known.map((c) => Math.abs(c.relative_price_pct!)));
 
   return (
-    <SectionCard title="Kupić teraz czy czekać?" aside={b ? `${b.offers_with_history} ofert z historią cen` : undefined}>
+    <SectionCard title="Kiedy zwykle tanieje (ten kraj)" aside={b ? `${b.offers_with_history} ofert z historią cen` : undefined}>
       {q.isPending ? (
         <Loading />
       ) : q.isError || !b || !rec || !v ? (

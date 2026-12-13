@@ -115,6 +115,14 @@ def label_for(score: int | None) -> str:
     return LABEL_EXPENSIVE
 
 
+def _fmt_day(iso_day: str) -> str:
+    """"2026-08-15" -> "15.08.2026"."""
+    try:
+        return date.fromisoformat(iso_day).strftime("%d.%m.%Y")
+    except (TypeError, ValueError):
+        return str(iso_day)
+
+
 def _fmt_pln(value: float) -> str:
     return f"{value:,.0f}".replace(",", " ") + " zł"
 
@@ -294,7 +302,7 @@ def _history_reasons(history: dict) -> list[str]:
         return out
     if history.get("is_lowest"):
         out.append(
-            f"Najniższa cena tej oferty od {history['tracked_since']} "
+            f"Najniższa cena tej oferty od {_fmt_day(history['tracked_since'])} "
             f"(wcześniej do {_fmt_pln(history['max'])}/os.)."
         )
     change_7d = history.get("change_7d_pct")

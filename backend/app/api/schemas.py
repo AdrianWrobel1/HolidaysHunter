@@ -2,7 +2,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel
+from typing import Any
+
+from pydantic import BaseModel, model_validator
+from sqlalchemy import inspect as sa_inspect
 
 
 class PriceHistoryResponse(BaseModel):
@@ -56,7 +59,50 @@ class OfferResponse(BaseModel):
     deal_details: dict | None = None
     is_available: bool
 
+    # When an import last confirmed this price (the app locks old prices).
+    last_seen_at: datetime | None = None
+    outbound_time: str | None = None
+    return_time: str | None = None
+    # One name per airport ("Warszawa - Chopin" -> "Warszawa"), see app.core.airports
+    departure_airport: str | None = None
+    # {pct, amount_pp, usual_pp, comparables, confidence, lowest_days, proof}; None = no market data
+    value: dict | None = None
+    # [{code, label}] small warnings shown as icons on the card
+    warnings: list[dict] = []
+
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _computed(cls, data: Any) -> Any:
+        """From an Offer row: copy the columns and add value, warnings and airport name."""
+        if isinstance(data, dict):
+            return data
+        from app.core.airports import canonical_airport
+        from app.deals.value import offer_value, offer_warnings
+
+        computed = {"departure_airport", "value", "warnings"}
+        out = {
+            name: getattr(data, name)
+            for name in cls.model_fields
+            if name not in computed and hasattr(data, name)
+        }
+        # columns added later may be missing or faked on test doubles
+        for name, kind in (("outbound_time", str), ("return_time", str), ("last_seen_at", datetime)):
+            if not isinstance(out.get(name), kind):
+                out[name] = None
+        state = sa_inspect(data, raiseerr=False)
+        history = None
+        if state is not None and "price_history" not in state.unloaded:
+            history = list(data.price_history or [])
+        city = getattr(data, "departure_city", None)
+        out["departure_airport"] = canonical_airport(city) if isinstance(city, str) else None
+        try:
+            out["value"] = offer_value(data, history=history)
+            out["warnings"] = offer_warnings(data)
+        except (TypeError, ValueError, AttributeError):
+            out["value"], out["warnings"] = None, []
+        return out
 
 
 class OfferDetailResponse(OfferResponse):
@@ -86,6 +132,10 @@ class FilterOptionsResponse(BaseModel):
     regions: list[str]
     country_regions: dict[str, list[str]] = {}
     departure_cities: list[str]
+    # canonical airport -> provider spellings it covers
+    departure_airports: dict[str, list[str]] = {}
+    # available offers per country (for "popular" picks)
+    country_counts: dict[str, int] = {}
     providers: list[str]
     meal_types: list[str]
     transport_types: list[str]
@@ -110,6 +160,8 @@ class TravelProfileCreate(BaseModel):
     adults: int | None = None
     children: int | None = None
     hotel_stars_min: float | None = None
+    hotel_rating_min: float | None = None
+    min_value_pct: float | None = None
     meal_types: list[str] | None = None
     providers: list[str] | None = None
     transport_types: list[str] | None = None
@@ -132,6 +184,8 @@ class TravelProfileUpdate(BaseModel):
     adults: int | None = None
     children: int | None = None
     hotel_stars_min: float | None = None
+    hotel_rating_min: float | None = None
+    min_value_pct: float | None = None
     meal_types: list[str] | None = None
     providers: list[str] | None = None
     transport_types: list[str] | None = None
@@ -156,6 +210,8 @@ class TravelProfileResponse(BaseModel):
     adults: int | None
     children: int | None
     hotel_stars_min: float | None
+    hotel_rating_min: float | None = None
+    min_value_pct: float | None = None
     meal_types: list[str] | None
     providers: list[str] | None
     transport_types: list[str] | None = None

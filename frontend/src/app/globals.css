@@ -30,6 +30,8 @@
   --deal: #ccfbf1;
   --deal-foreground: #115e59;
   --notice: #c2410c;
+  /* duża liczba "ile taniej niż zwykle": zawsze ten sam kolor */
+  --value: #047857;
 }
 
 .dark {
@@ -54,6 +56,7 @@
   --deal: #134e4a;
   --deal-foreground: #99f6e4;
   --notice: #fb923c;
+  --value: #34d399;
 }
 
 @theme inline {
@@ -83,6 +86,7 @@
   --color-deal: var(--deal);
   --color-deal-foreground: var(--deal-foreground);
   --color-notice: var(--notice);
+  --color-value: var(--value);
 }
 
 @layer base {

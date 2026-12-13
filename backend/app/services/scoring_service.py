@@ -14,6 +14,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.airports import same_airport
 from app.models.enums import AlertType, MealType
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
@@ -164,7 +165,9 @@ def offer_matches_profile(offer: Offer, profile: TravelProfile) -> bool:
     if profile.regions and offer.region not in profile.regions:
         return False
 
-    if profile.departure_cities and offer.departure_city not in profile.departure_cities:
+    if profile.departure_cities and not any(
+        same_airport(offer.departure_city, c) for c in profile.departure_cities
+    ):
         return False
 
     if profile.date_from and offer.departure_date < profile.date_from:
@@ -195,6 +198,17 @@ def offer_matches_profile(offer: Offer, profile: TravelProfile) -> bool:
         offer.hotel_stars is None or offer.hotel_stars < float(profile.hotel_stars_min)
     ):
         return False
+
+    rating_min = getattr(profile, "hotel_rating_min", None)
+    if isinstance(rating_min, (int, float, Decimal)) and not isinstance(rating_min, bool):
+        if offer.hotel_rating is None or float(offer.hotel_rating) < float(rating_min):
+            return False
+
+    value_min = getattr(profile, "min_value_pct", None)
+    if isinstance(value_min, (int, float, Decimal)) and not isinstance(value_min, bool):
+        pct = (offer.deal_details or {}).get("discount_pct") if isinstance(offer.deal_details, dict) else None
+        if pct is None or float(pct) < float(value_min):
+            return False
 
     if profile.meal_types and offer.meal_type not in profile.meal_types:
         return False

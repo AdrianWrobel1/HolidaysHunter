@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.airports import same_airport
 from app.core.countries import COUNTRY_CANONICAL_MAP, POPULAR_COUNTRIES, normalize_country_name
 from app.models.enums import MealType, Provider, TransportType
 from app.models.offer import Offer
@@ -685,7 +686,7 @@ async def _run_automated_filter_tests(
     a_failures = []
     for a in airports:
         res, count = await list_offers(session, departure_city=a)
-        db_count = sum(1 for o in db_offers if o.departure_city == a and o.is_available)
+        db_count = sum(1 for o in db_offers if same_airport(o.departure_city, a) and o.is_available)
         if count != db_count:
             airport_passed = False
             a_failures.append(f"airport '{a}': list_offers returned {count}, DB has {db_count}")

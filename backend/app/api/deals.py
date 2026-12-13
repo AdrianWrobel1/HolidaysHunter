@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.schemas import OfferResponse
+from app.core.airports import expand_airports
 from app.core.config import settings
 from app.database.session import get_session
 from app.deals.best_time import best_time_to_buy
@@ -21,6 +22,8 @@ from app.deals.service import rescore_countries, score_single
 from app.deals.alerts import package_key
 from app.deals.validation import validate_offer
 from app.models.offer import Offer
+from app.services.app_settings_service import UserPreferences, load_preferences
+from app.services.offer_service import list_offers
 from app.models.watchlist import OfferWatchlist
 from app.services.watchlist_service import add_to_watchlist, remove_from_watchlist
 
@@ -88,7 +91,8 @@ async def top_deals(
     if countries := _csv(country):
         stmt = stmt.where(Offer.country.in_(countries))
     if cities := _csv(departure_city):
-        stmt = stmt.where(Offer.departure_city.in_(cities))
+        raw_names = (await session.execute(select(Offer.departure_city).distinct())).scalars().all()
+        stmt = stmt.where(Offer.departure_city.in_(expand_airports(cities, raw_names) or cities))
     if adults is not None:
         stmt = stmt.where(Offer.adults == adults)
     offers = (await session.execute(stmt)).scalars().all()
@@ -108,6 +112,64 @@ async def top_deals(
         if len(out) >= limit:
             break
     return out
+
+
+class ForMeResponse(BaseModel):
+    preferences: UserPreferences
+    offers: list[DealOfferResponse]
+    # offers matching the settings before the value threshold (to explain an empty list)
+    matching_total: int
+
+
+@router.get("/for-me", response_model=ForMeResponse)
+async def deals_for_me(
+    limit: int = Query(60, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+):
+    """"Okazje": only offers that match the start wizard AND are at least
+    `min_value_pct` % cheaper than similar offers, with a fresh, validated price.
+    One per hotel and date, biggest value first."""
+    prefs = await load_preferences(session)
+    now = datetime.now(UTC)
+    common = dict(
+        departure_city=prefs.home_airports or None,
+        country=prefs.countries or None,
+        meal_type=prefs.meals or None,
+        hotel_stars_min=prefs.stars_min or None,
+        price_max=Decimal(prefs.budget_pp_max) if prefs.budget_pp_max else None,
+        date_from=max(prefs.date_from, now.date()) if prefs.date_from else now.date(),
+        date_to=prefs.date_to,
+        duration_min=prefs.nights_min,
+        duration_max=prefs.nights_max,
+        adults=prefs.adults,
+        children=prefs.children,
+        fresh_hours=prefs.max_price_age_hours,
+    )
+    _, matching_total = await list_offers(session, **common, page_size=1)
+    offers, _ = await list_offers(
+        session,
+        **common,
+        value_min=prefs.min_value_pct,
+        sort_by="value_pct",
+        sort_order="desc",
+        page_size=limit * 4,
+    )
+    seen: set[tuple] = set()
+    out: list[DealOfferResponse] = []
+    for o in offers:
+        key = package_key(o)
+        if key in seen or not validate_offer(o, now=now).ok:
+            continue
+        seen.add(key)
+        out.append(
+            DealOfferResponse(
+                offer=OfferResponse.model_validate(o),
+                reasons=list((o.deal_details or {}).get("reasons") or []),
+            )
+        )
+        if len(out) >= limit:
+            break
+    return ForMeResponse(preferences=prefs, offers=out, matching_total=matching_total)
 
 
 @router.get("/last-minute", response_model=list[DealOfferResponse])

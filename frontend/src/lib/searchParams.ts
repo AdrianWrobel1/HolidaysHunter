@@ -19,6 +19,8 @@ export interface SearchFilters {
   priceMax?: number;
   ratingMin?: number;
   dealMin?: number;
+  /** min. % taniej niż zwykle */
+  valueMin?: number;
   query?: string;
   adults?: number;
   children?: number;
@@ -27,8 +29,9 @@ export interface SearchFilters {
 }
 
 export const SORTS = {
+  okazja: { label: 'Najlepsza okazja', sort_by: 'deal_score', sort_order: 'desc' },
+  taniej: { label: 'Najwięcej % taniej', sort_by: 'value_pct', sort_order: 'desc' },
   cena: { label: 'Najtańsze', sort_by: 'price_per_person', sort_order: 'asc' },
-  okazja: { label: 'Najlepsze okazje', sort_by: 'deal_score', sort_order: 'desc' },
   termin: { label: 'Najbliższy termin', sort_by: 'departure_date', sort_order: 'asc' },
   termin_pozno: { label: 'Najpóźniejszy termin', sort_by: 'departure_date', sort_order: 'desc' },
   ocena: { label: 'Najlepiej oceniane', sort_by: 'hotel_rating', sort_order: 'desc' },
@@ -39,6 +42,7 @@ export const SORTS = {
   najkrocej: { label: 'Najkrótsze pobyty', sort_by: 'duration_nights', sort_order: 'asc' },
 } as const;
 export type SortKey = keyof typeof SORTS;
+export const DEFAULT_SORT: SortKey = 'okazja';
 
 const KEYS = {
   countries: 'kraj',
@@ -55,6 +59,7 @@ const KEYS = {
   priceMax: 'cena_do',
   ratingMin: 'ocena_od',
   dealMin: 'okazja_od',
+  valueMin: 'taniej_od',
   query: 'q',
   adults: 'dorosli',
   children: 'dzieci',
@@ -92,11 +97,12 @@ export function parseFilters(sp: URLSearchParams): SearchFilters {
     priceMax: num(sp.get(KEYS.priceMax)),
     ratingMin: num(sp.get(KEYS.ratingMin)),
     dealMin: num(sp.get(KEYS.dealMin)),
+    valueMin: num(sp.get(KEYS.valueMin)),
     query: (sp.get(KEYS.query) || '').trim() || undefined,
     adults: num(sp.get(KEYS.adults)),
     children: intOrUndef(sp.get(KEYS.children)),
     transport: sp.get(KEYS.transport) || undefined,
-    sort: sort && sort in SORTS ? (sort as SortKey) : 'cena',
+    sort: sort && sort in SORTS ? (sort as SortKey) : DEFAULT_SORT,
   };
 }
 
@@ -114,6 +120,7 @@ export function serializeFilters(f: SearchFilters): string {
     'starsMin',
     'ratingMin',
     'dealMin',
+    'valueMin',
     'priceMin',
     'priceMax',
     'adults',
@@ -123,7 +130,7 @@ export function serializeFilters(f: SearchFilters): string {
     const v = f[k];
     if (v !== undefined && v !== '') sp.set(KEYS[k], String(v));
   });
-  if (f.sort !== 'cena') sp.set(KEYS.sort, f.sort);
+  if (f.sort !== DEFAULT_SORT) sp.set(KEYS.sort, f.sort);
   return sp.toString();
 }
 
@@ -144,6 +151,7 @@ export function toQueryParams(f: SearchFilters): OfferQueryParams {
     price_max: f.priceMax,
     hotel_rating_min: f.ratingMin,
     deal_score_min: f.dealMin,
+    value_min: f.valueMin,
     search: f.query && f.query.length >= 2 ? f.query : undefined,
     adults: f.adults,
     children: f.children,
@@ -169,6 +177,7 @@ export function countActive(f: SearchFilters): number {
       f.priceMin || f.priceMax,
       f.ratingMin,
       f.dealMin,
+      f.valueMin,
       f.query,
       f.adults,
       f.children !== undefined,
@@ -201,4 +210,4 @@ export function summarize(f: SearchFilters): { where: string; details: string } 
   return { where, details: parts.join(' · ') };
 }
 
-export const EMPTY_FILTERS: SearchFilters = { countries: [], regions: [], departureCities: [], meals: [], providers: [], sort: 'cena' };
+export const EMPTY_FILTERS: SearchFilters = { countries: [], regions: [], departureCities: [], meals: [], providers: [], sort: DEFAULT_SORT };

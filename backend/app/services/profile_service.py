@@ -52,6 +52,8 @@ async def create_profile(
     adults: int | None = None,
     children: int | None = None,
     hotel_stars_min: float | None = None,
+    hotel_rating_min: float | None = None,
+    min_value_pct: float | None = None,
     meal_types: list[str] | None = None,
     providers: list[str] | None = None,
     transport_types: list[str] | None = None,
@@ -72,6 +74,8 @@ async def create_profile(
         adults=adults,
         children=children,
         hotel_stars_min=hotel_stars_min,
+        hotel_rating_min=hotel_rating_min,
+        min_value_pct=min_value_pct,
         meal_types=meal_types,
         providers=providers,
         transport_types=transport_types,
@@ -98,7 +102,7 @@ async def update_profile(
         "name", "countries", "regions", "departure_cities",
         "date_from", "date_to", "duration_min", "duration_max",
         "budget_min", "budget_max", "adults", "children",
-        "hotel_stars_min", "meal_types", "providers", "transport_types",
+        "hotel_stars_min", "hotel_rating_min", "min_value_pct", "meal_types", "providers", "transport_types",
         "notification_policy", "is_active",
     }
 

@@ -35,7 +35,17 @@ function ProfileCard({ profile }: { profile: TravelProfile }) {
     onSuccess: refresh,
   });
 
+  const valueMin = useMutation({
+    mutationFn: (v: number | null) => updateTravelProfile(profile.id, { min_value_pct: v }),
+    onSuccess: refresh,
+  });
+  const deals = useQuery({
+    queryKey: ['profile-deals', profile.id, filters],
+    queryFn: () => fetchOffers({ ...toQueryParams(filters), value_min: filters.valueMin ?? 10, fresh_hours: 24, page_size: 1, sort_by: 'value_pct', sort_order: 'desc' }),
+  });
+
   const cheapest = stats.data?.offers[0];
+  const best = deals.data?.offers[0];
 
   return (
     <li className="flex items-start gap-2 rounded-2xl border border-border bg-card p-3.5 pr-2">
@@ -48,6 +58,11 @@ function ProfileCard({ profile }: { profile: TravelProfile }) {
             ? `${stats.data.total} ofert${cheapest ? ` · od ${formatPrice(cheapest.price_per_person)}/os.` : ''}`
             : 'Liczę oferty…'}
         </span>
+        {deals.data && deals.data.total > 0 && best?.value && (
+          <span className="tabular text-[13px] font-semibold text-value">
+            {deals.data.total} {deals.data.total === 1 ? 'okazja' : 'okazji'} teraz · najlepsza −{Math.round(best.value.pct)}% ({best.hotel_name})
+          </span>
+        )}
       </Link>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         Powiadamiaj:
@@ -60,6 +75,22 @@ function ProfileCard({ profile }: { profile: TravelProfile }) {
           <option value="MUST_SEE_ONLY">tylko super okazje</option>
           <option value="HIGH_AND_MUST_SEE">dobre ceny i lepsze</option>
           <option value="ALL_ALERTS">każdą pasującą ofertę</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        Tylko gdy taniej niż zwykle o:
+        <select
+          value={profile.min_value_pct ? String(Number(profile.min_value_pct)) : ''}
+          disabled={!profile.is_active || valueMin.isPending}
+          onChange={(e) => valueMin.mutate(e.target.value ? Number(e.target.value) : null)}
+          className="h-8 rounded-lg border border-input bg-card px-2 text-xs text-foreground disabled:opacity-50"
+        >
+          <option value="">bez progu</option>
+          {[10, 15, 20, 30].map((v) => (
+            <option key={v} value={v}>
+              {v}%+
+            </option>
+          ))}
         </select>
       </label>
       </div>

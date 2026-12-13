@@ -21,6 +21,19 @@ def _parse_decimal(value: Any) -> Decimal | None:
         return None
 
 
+_TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
+
+
+def _flight_time(flight: Any) -> str | None:
+    """Local departure time "HH:MM" of a TUI flight block, None when absent."""
+    if not isinstance(flight, dict):
+        return None
+    dep = flight.get("departure") if isinstance(flight.get("departure"), dict) else {}
+    raw = str(dep.get("time") or "").strip()
+    m = _TIME_RE.match(raw)
+    return f"{int(m.group(1)):02d}:{m.group(2)}" if m else None
+
+
 def _parse_date(value: Any) -> date | None:
     if value is None:
         return None
@@ -144,4 +157,6 @@ class TuiNormalizer(BaseNormalizer):
             currency="PLN",
             offer_url=offer_url,
             image_url=image_url,
+            outbound_time=_flight_time(raw_offer.get("departureFlight")),
+            return_time=_flight_time(raw_offer.get("returnFlight")),
         )

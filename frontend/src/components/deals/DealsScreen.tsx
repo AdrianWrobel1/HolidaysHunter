@@ -2,16 +2,19 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Flame, Timer } from 'lucide-react';
+import { Flame, Sparkles, Timer } from 'lucide-react';
+
+import { ForMe } from './ForMe';
 
 import { OfferListCard, OfferListCardSkeleton } from '@/components/offers/OfferListCard';
 import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
-import { fetchFilterOptions, fetchLastMinute, fetchTopDeals } from '@/lib/api';
+import { fetchDealsForMe, fetchFilterOptions, fetchLastMinute, fetchTopDeals } from '@/lib/api';
+import { useUserPreferences } from '@/lib/value';
 import { mealLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-type Tab = 'top' | 'last';
+type Tab = 'me' | 'top' | 'last';
 
 const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 const num = (v: string | null) => (v && Number(v) > 0 ? Number(v) : undefined);
@@ -21,7 +24,8 @@ export function DealsScreen() {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const tab: Tab = sp.get('widok') === 'last' ? 'last' : 'top';
+  const w = sp.get('widok');
+  const tab: Tab = w === 'last' ? 'last' : w === 'top' ? 'top' : 'me';
   const countries = sp.getAll('kraj');
   const airports = sp.getAll('wylot');
   const meals = sp.getAll('wyzywienie');
@@ -63,13 +67,20 @@ export function DealsScreen() {
       }),
     enabled: tab === 'last',
   });
+  const user = useUserPreferences();
+  const forMe = useQuery({
+    queryKey: ['deals-for-me'],
+    queryFn: () => fetchDealsForMe(60),
+    enabled: tab === 'me' && user.prefs.onboarded,
+  });
   const q = tab === 'top' ? top : last;
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" aria-label="Rodzaj okazji" className="grid w-full grid-cols-2 gap-1 rounded-xl bg-secondary p-1 sm:w-auto sm:self-start">
+      <div role="tablist" aria-label="Rodzaj okazji" className="grid w-full grid-cols-3 gap-1 rounded-xl bg-secondary p-1 sm:w-auto sm:self-start">
         {[
-          { v: 'top' as const, label: 'Najlepsze okazje', icon: Flame },
+          { v: 'me' as const, label: 'Dla Ciebie', icon: Sparkles },
+          { v: 'top' as const, label: 'Wszystkie', icon: Flame },
           { v: 'last' as const, label: 'Last minute', icon: Timer },
         ].map(({ v, label, icon: Icon }) => (
           <button
@@ -77,9 +88,9 @@ export function DealsScreen() {
             type="button"
             role="tab"
             aria-selected={tab === v}
-            onClick={() => set({ widok: v === 'top' ? undefined : 'last' })}
+            onClick={() => set({ widok: v === 'me' ? undefined : v })}
             className={cn(
-              'flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-medium text-muted-foreground',
+              'flex h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground sm:px-4',
               tab === v && 'bg-card text-foreground shadow-sm',
             )}
           >
@@ -89,6 +100,10 @@ export function DealsScreen() {
         ))}
       </div>
 
+      {tab === 'me' ? (
+        <ForMe user={user} q={forMe} />
+      ) : (
+      <>
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs font-semibold text-muted-foreground">Kraj</span>
@@ -211,6 +226,8 @@ export function DealsScreen() {
             </li>
           ))}
         </ul>
+      )}
+      </>
       )}
     </div>
   );
