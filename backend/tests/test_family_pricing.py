@@ -271,3 +271,14 @@ async def test_for_me_filter_skips_prices_for_other_ages(session, monkeypatch):
     other = Party(adults=2, child_birth_dates=(date(2014, 1, 1), date(2023, 1, 1)))
     theirs, _ = await list_offers(session, extra_conditions=_party_conditions(other, today), **kw)
     assert theirs == []
+
+
+def test_seasonality_treats_other_party_as_other_product():
+    from app.deals.seasonality import estimate_factors
+
+    a = _snap("a", 1000, "2+2:5,8", 2)
+    b = _snap("b", 1500, "2+2:6,8", 2)
+    b.departure_date = date(2027, 8, 10)
+    b.hotel_name = a.hotel_name
+    # same hotel, same counts, different ages: not repeat observations of one product
+    assert estimate_factors([a, b]) == estimate_factors([a])

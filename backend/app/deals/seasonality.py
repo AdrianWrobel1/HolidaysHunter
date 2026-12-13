@@ -59,7 +59,8 @@ def estimate_factors(offers: Iterable, *, shrink_k: float = SHRINK_K) -> SeasonF
     for o in offers:
         if o.ppn <= 0:
             continue
-        product = (o.hotel_key, o.meal_type, o.adults, o.children)
+        # children's ages change the price, so another party is another product
+        product = (o.hotel_key, o.meal_type, o.adults, o.children, getattr(o, "party_key", "") or "")
         rows.append((product, season_of(o.departure_date), math.log(o.ppn)))
 
     seasons_per_product: dict[tuple, set[str]] = defaultdict(set)
