@@ -194,7 +194,7 @@ export interface TravelProfileUpdate {
   children?: number;
   hotel_stars_min?: number;
   hotel_rating_min?: number;
-  min_value_pct?: number;
+  min_value_pct?: number | null;
   meal_types?: string[];
   providers?: string[];
   transport_types?: string[];

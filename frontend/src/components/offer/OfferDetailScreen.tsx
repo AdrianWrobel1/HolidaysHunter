@@ -26,12 +26,14 @@ import {
   transportLabel,
 } from '@/lib/format';
 import { resolveOfferBookingUrl } from '@/lib/urlUtils';
+import { cardWarnings, priceAge, useNow, useUserPreferences, type PriceAge } from '@/lib/value';
+import { PriceAgeLabel, ProofLine, ValueHero, WarningList } from '@/components/value/ValueParts';
 import { cn } from '@/lib/utils';
 import type { OfferDetailResponse } from '@/types/api';
 import { BackToSearch } from './BackToSearch';
 import { BestTimeCard, DealScoreCard, ReviewsCard, TripCostCard, WeatherCard } from './OfferSections';
 import { PriceComparisonBar } from './PriceComparisonBar';
-import { PriceHistoryChart } from './PriceHistoryChart';
+import { PriceTimelineCard } from './PriceTimelineCard';
 import { useSameHotel, useSimilarOffers } from './useOfferContext';
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -97,6 +99,33 @@ function OfferActions({ offer, className }: { offer: OfferDetailResponse; classN
   );
 }
 
+/** Duża liczba wartości + cena obok + dowód i wiek ceny. */
+function ValueSummary({ offer, age, people }: { offer: OfferDetailResponse; age: PriceAge | null; people: number }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-start justify-between gap-3">
+        <ValueHero value={offer.value} age={age} size="lg" />
+        <div className="tabular text-right">
+          <div className="text-[26px] font-bold leading-tight tracking-tight">
+            {formatPrice(offer.price_per_person, offer.currency)}
+            <span className="text-sm font-medium text-muted-foreground"> / os.</span>
+          </div>
+          <div className="text-[13px] text-muted-foreground">
+            {formatPrice(offer.price_total, offer.currency)} za {people} os.
+          </div>
+        </div>
+      </div>
+      <ProofLine value={offer.value} className="text-[13px]" />
+      <PriceAgeLabel age={age} className="text-xs" />
+      {age?.stale && (
+        <p className="rounded-lg bg-notice/12 px-3 py-2 text-xs text-notice">
+          Ta cena nie była potwierdzona od dłuższego czasu, więc ocena okazji jest zablokowana. Sprawdź aktualną cenę u biura.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function BookingButton({ offer, className }: { offer: OfferDetailResponse; className?: string }) {
   const bookingUrl = resolveOfferBookingUrl(offer);
   return bookingUrl ? (
@@ -117,6 +146,8 @@ export function OfferDetailScreen({ id }: { id: string }) {
   const { data: offer, isPending, isError } = useQuery({ queryKey: ['offer', id], queryFn: () => fetchOfferDetail(id) });
   const similar = useSimilarOffers(offer);
   const sameHotel = useSameHotel(offer);
+  const { prefs: user } = useUserPreferences();
+  const now = useNow();
 
   if (isPending) return <div className="h-[260px] animate-pulse bg-secondary lg:m-8 lg:h-[420px] lg:rounded-3xl" aria-label="Ładowanie oferty" />;
   if (isError || !offer) {
@@ -135,12 +166,13 @@ export function OfferDetailScreen({ id }: { id: string }) {
   const cmp = compareToSimilar(price, similar.others.map((o) => Number(o.price_per_person)));
   const trend = priceTrend(offer.price_history);
   const why = explainDeal(cmp, trend, similar.label);
-  const isDeal = (offer.deal_score ?? 0) >= 62 || (cmp ? cmp.diffPct <= -10 : false);
   const people = offer.adults + offer.children;
   const meta = [offer.hotel_stars ? `${offer.hotel_stars}★` : null, formatRating(offer.hotel_rating) && `ocena gości ${formatRating(offer.hotel_rating)}`]
     .filter(Boolean)
     .join(' · ');
   const nightly = price / Math.max(offer.duration_nights, 1);
+  const age = priceAge(offer.last_seen_at, user.max_price_age_hours, now);
+  const warnings = cardWarnings(offer, user.home_airports);
 
   return (
     <article className="pb-28 lg:px-8 lg:pb-12 lg:pt-6">
@@ -172,19 +204,12 @@ export function OfferDetailScreen({ id }: { id: string }) {
 
           {/* Telefon: cena i akcje zaraz pod faktami */}
           <Card className="flex flex-col gap-3 p-4 lg:hidden">
-            <div className="flex items-start justify-between gap-3">
-              <div className="tabular">
-                <div className="text-[28px] font-bold tracking-tight">
-                  {formatPrice(offer.price_per_person, offer.currency)} <span className="text-sm font-medium text-muted-foreground">/ os.</span>
-                </div>
-                <div className="text-[13px] text-muted-foreground">
-                  {formatPrice(offer.price_total, offer.currency)} łącznie za {people} os.
-                </div>
-              </div>
-              {isDeal && <Badge variant="deal" className="px-2.5 py-1 text-[13px]">Okazja</Badge>}
-            </div>
+            <ValueSummary offer={offer} age={age} people={people} />
+            <WarningList warnings={warnings} />
             <OfferActions offer={offer} />
           </Card>
+
+          <PriceTimelineCard offer={offer} age={age} threshold={user.min_value_pct} />
 
           <DealScoreCard offer={offer} />
 
@@ -208,16 +233,6 @@ export function OfferDetailScreen({ id }: { id: string }) {
             <ReviewsCard offer={offer} />
           </div>
 
-          <Card className="flex flex-col gap-2.5 p-4 lg:p-5">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-[15px] font-semibold lg:text-base">Historia ceny</h2>
-              <span className="text-xs text-muted-foreground">
-                od {new Date(offer.first_seen_at).toLocaleDateString('pl-PL')}
-                {offer.price_change_pct !== null && offer.price_change_pct !== 0 && ` · ${offer.price_change_pct > 0 ? '+' : ''}${offer.price_change_pct}%`}
-              </span>
-            </div>
-            <PriceHistoryChart history={offer.price_history} />
-          </Card>
 
           <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
             {sameHotel.dates.length > 1 && (
@@ -278,17 +293,8 @@ export function OfferDetailScreen({ id }: { id: string }) {
         {/* Prawa kolumna (komputer): cena, rezerwacja i akcje zawsze na widoku */}
         <aside className="sticky top-6 hidden flex-col gap-4 lg:flex">
           <Card className="flex flex-col gap-4 p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="tabular">
-                <div className="text-[32px] font-bold leading-tight tracking-tight">
-                  {formatPrice(offer.price_per_person, offer.currency)} <span className="text-sm font-medium text-muted-foreground">/ os.</span>
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  {formatPrice(offer.price_total, offer.currency)} łącznie za {people} os.
-                </div>
-              </div>
-              {isDeal && <Badge variant="deal" className="px-2.5 py-1 text-[13px]">Okazja</Badge>}
-            </div>
+            <ValueSummary offer={offer} age={age} people={people} />
+            <WarningList warnings={warnings} />
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
               <dt className="text-muted-foreground">Termin</dt>
               <dd className="text-right font-medium">{formatDateRange(offer.departure_date, offer.return_date)}</dd>
@@ -299,7 +305,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
               <dt className="text-muted-foreground">Biuro</dt>
               <dd className="text-right font-medium">{providerLabel(offer.provider)}</dd>
               <dt className="text-muted-foreground">Sprawdzono</dt>
-              <dd className="text-right font-medium">{formatAgo(offer.last_seen_at)}</dd>
+              <dd className={cn('text-right font-medium', age?.stale && 'text-notice')}>{formatAgo(offer.last_seen_at)}</dd>
               <dt className="text-muted-foreground">W bazie od</dt>
               <dd className="text-right font-medium">{offer.days_available} dni</dd>
             </dl>
@@ -314,7 +320,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4">
           <div className="tabular flex-1">
             <div className="text-lg font-bold">{formatPrice(offer.price_per_person, offer.currency)} / os.</div>
-            <div className="text-xs text-muted-foreground">sprawdzono {formatAgo(offer.last_seen_at)}</div>
+            <PriceAgeLabel age={age} />
           </div>
           <BookingButton offer={offer} />
         </div>
