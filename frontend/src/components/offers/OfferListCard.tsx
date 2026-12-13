@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { GitCompareArrows } from 'lucide-react';
 
-import { DEAL_TONE_CLASS, dealBadge } from '@/lib/deal';
 import { useCompare } from '@/lib/compare';
 import {
   formatDateRange,
@@ -15,21 +14,16 @@ import {
   providerLabel,
 } from '@/lib/format';
 import { usePrefs } from '@/lib/prefs';
+import { cardWarnings, useUserPreferences } from '@/lib/value';
 import { cn } from '@/lib/utils';
 import type { OfferResponse } from '@/types/api';
+import { PriceAgeLabel, ProofLine, useOfferAge, ValueHero, WarningIcons } from '@/components/value/ValueParts';
 import { OfferImage } from './OfferImage';
-
-/** Krótki powód, dla którego oferta jest okazją (gdy mamy na to dane). */
-export interface DealHint {
-  badge: string;
-  reason?: string;
-}
 
 interface Props {
   offer: OfferResponse;
   /** featured = duża karta na telefonie, compact = wiersz listy, grid = kafelek w siatce (komputer) */
   variant?: 'featured' | 'compact' | 'grid';
-  deal?: DealHint | null;
   /** Dodatkowe powody (np. z radaru last minute) pod ceną. */
   reasons?: string[];
 }
@@ -40,7 +34,7 @@ function PriceBlock({ offer, size }: { offer: OfferResponse; size: 'lg' | 'md' }
   const total = prefs.priceMode === 'total';
   const main = total ? offer.price_total : offer.price_per_person;
   return (
-    <div className="tabular leading-tight">
+    <div className="tabular flex-none text-right leading-tight">
       <span className={size === 'lg' ? 'text-[22px] font-bold' : 'text-lg font-bold'}>{formatPrice(main, offer.currency)}</span>
       <span className="text-xs text-muted-foreground"> {total ? `za ${people} os.` : '/ os.'}</span>
       <div className="text-[11px] text-muted-foreground">
@@ -73,14 +67,15 @@ function CompareButton({ id, className }: { id: string; className?: string }) {
   );
 }
 
-export function OfferListCard({ offer, variant = 'compact', deal, reasons }: Props) {
-  const [prefs] = usePrefs();
+export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
+  const { prefs: user } = useUserPreferences();
+  const age = useOfferAge(offer, user.max_price_age_hours);
+  const warnings = cardWarnings(offer, user.home_airports);
   const rating = formatRating(offer.hotel_rating);
   const stars = offer.hotel_stars ? `${offer.hotel_stars}★` : null;
   const href = `/oferta/${offer.id}`;
-  const auto = prefs.showDealBadges ? dealBadge(offer) : null;
-  const badge = deal ? { label: deal.badge, reason: deal.reason, tone: 'great' as const } : auto && auto.tone !== 'typical' ? auto : null;
-  const reason = reasons?.[0] ?? badge?.reason;
+  const airport = offer.departure_airport || offer.departure_city;
+  const reason = reasons?.find((r) => !r.startsWith('Taniej o'));
 
   if (variant === 'featured' || variant === 'grid') {
     const grid = variant === 'grid';
@@ -90,31 +85,30 @@ export function OfferListCard({ offer, variant = 'compact', deal, reasons }: Pro
         href={href}
         className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md"
       >
-        <div className="relative">
-          <OfferImage src={offer.image_url} alt={offer.hotel_name} className={cn('w-full', grid ? 'aspect-[16/10]' : 'aspect-video')} />
-          {badge && (
-            <span className={cn('absolute left-2.5 top-2.5 rounded-md px-2 py-0.5 text-xs font-bold shadow-sm', DEAL_TONE_CLASS[badge.tone])}>
-              {badge.label}
-              {'score' in badge && ` · ${badge.score}`}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-1 flex-col gap-1.5 px-3.5 pb-3.5 pt-3">
-          <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-            <span className="truncate">{placeLabel(offer)}</span>
-            <span className="flex-none font-semibold">{providerLabel(offer.provider)}</span>
-          </div>
-          <h3 className={cn('font-bold leading-snug tracking-tight', grid ? 'line-clamp-2 text-[15px]' : 'text-[17px]')}>
-            {offer.hotel_name}{' '}
-            <span className="text-[13px] font-medium text-muted-foreground">{[stars, rating].filter(Boolean).join(' · ')}</span>
-          </h3>
-          <p className="text-[13px] text-foreground/80">
-            {formatDateRange(offer.departure_date, offer.return_date)} · {formatNights(offer.duration_nights)} · z {offer.departure_city} ·{' '}
-            {mealLabel(offer.meal_type, grid ? 'short' : 'long')}
-          </p>
-          <div className="mt-auto flex items-end justify-between gap-3 pt-1">
+        <OfferImage src={offer.image_url} alt={offer.hotel_name} className={cn('w-full', grid ? 'aspect-[16/9]' : 'aspect-video')} />
+        <div className="flex flex-1 flex-col gap-1.5 px-3.5 pb-3 pt-3">
+          {/* 1. wartość (zawsze tu i w tym kolorze), obok cena */}
+          <div className="flex items-start justify-between gap-3">
+            <ValueHero value={offer.value} age={age} size={grid ? 'md' : 'lg'} />
             <PriceBlock offer={offer} size={grid ? 'md' : 'lg'} />
-            {reason && <span className="max-w-[48%] text-right text-xs font-semibold text-deal-foreground">{reason}</span>}
+          </div>
+          <ProofLine value={offer.value} />
+          {/* 2. reszta: drugorzędna */}
+          <h3 className={cn('mt-1 font-semibold leading-snug', grid ? 'line-clamp-2 text-[14px]' : 'text-[15px]')}>
+            {offer.hotel_name}{' '}
+            <span className="text-xs font-medium text-muted-foreground">{[stars, rating].filter(Boolean).join(' · ')}</span>
+          </h3>
+          <p className="truncate text-xs text-muted-foreground">
+            {placeLabel(offer)} · {providerLabel(offer.provider)}
+          </p>
+          <p className="text-xs text-foreground/80">
+            {formatDateRange(offer.departure_date, offer.return_date)} · {formatNights(offer.duration_nights)} · z {airport} ·{' '}
+            {mealLabel(offer.meal_type, 'short')}
+          </p>
+          {reason && <p className="truncate text-xs font-medium text-value">{reason}</p>}
+          <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
+            <PriceAgeLabel age={age} />
+            <WarningIcons warnings={warnings} />
           </div>
         </div>
       </Link>
@@ -129,25 +123,28 @@ export function OfferListCard({ offer, variant = 'compact', deal, reasons }: Pro
   return (
     <Link href={href} className="flex gap-3 rounded-2xl border border-border bg-card p-2.5 transition-shadow hover:shadow-md">
       <div className="relative flex-none">
-        <OfferImage src={offer.image_url} alt={offer.hotel_name} className="h-28 w-24 rounded-[10px] lg:h-32 lg:w-44" />
+        <OfferImage src={offer.image_url} alt={offer.hotel_name} className="h-32 w-24 rounded-[10px] lg:h-36 lg:w-44" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-          <span className="truncate">{placeLabel(offer)}</span>
-          <span className="flex-none font-semibold">{providerLabel(offer.provider)}</span>
+        <div className="flex items-start justify-between gap-2">
+          <ValueHero value={offer.value} age={age} size="sm" />
+          <PriceBlock offer={offer} size="md" />
         </div>
-        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug">
+        <ProofLine value={offer.value} />
+        <h3 className="mt-0.5 line-clamp-1 text-[14px] font-semibold leading-snug">
           {offer.hotel_name}{' '}
           {(stars || rating) && <span className="text-xs font-medium text-muted-foreground">{[stars, rating].filter(Boolean).join(' · ')}</span>}
         </h3>
+        <p className="truncate text-xs text-muted-foreground">
+          {placeLabel(offer)} · {providerLabel(offer.provider)}
+        </p>
         <p className="truncate text-xs text-foreground/80">
-          {formatDateRange(offer.departure_date, offer.return_date)} · {formatNights(offer.duration_nights)} · z {offer.departure_city} ·{' '}
+          {formatDateRange(offer.departure_date, offer.return_date)} · {formatNights(offer.duration_nights)} · z {airport} ·{' '}
           {mealLabel(offer.meal_type, 'short')}
         </p>
-        {reason && <p className="hidden truncate text-xs font-semibold text-deal-foreground lg:block">{reason}</p>}
-        <div className="mt-auto flex items-end justify-between gap-2 pt-1">
-          <PriceBlock offer={offer} size="md" />
-          {badge && <span className={cn('rounded-md px-2 py-0.5 text-xs font-bold', DEAL_TONE_CLASS[badge.tone])}>{badge.label}</span>}
+        <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+          <PriceAgeLabel age={age} />
+          <WarningIcons warnings={warnings} />
         </div>
       </div>
     </Link>

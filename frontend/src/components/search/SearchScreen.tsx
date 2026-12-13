@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { BookmarkCheck, BookmarkPlus, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, Search, SlidersHorizontal, X } from 'lucide-react';
+import { BookmarkCheck, BookmarkPlus, LayoutGrid, List, PanelLeftClose, PanelLeftOpen, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 
 import { OfferListCard, OfferListCardSkeleton } from '@/components/offers/OfferListCard';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { createTravelProfile, fetchFilterOptions, fetchOffers } from '@/lib/api'
 import { mealLabel, providerLabel } from '@/lib/format';
 import { usePrefs } from '@/lib/prefs';
 import { filtersToProfile } from '@/lib/profiles';
-import { countActive, parseFilters, serializeFilters, SORTS, summarize, toQueryParams, type SearchFilters, type SortKey } from '@/lib/searchParams';
+import { countActive, EMPTY_FILTERS, parseFilters, serializeFilters, SORTS, summarize, toQueryParams, type SearchFilters, type SortKey } from '@/lib/searchParams';
 import { cn } from '@/lib/utils';
 import { FiltersPanel } from './FiltersPanel';
 import { FiltersSheet } from './FiltersSheet';
@@ -23,16 +23,28 @@ const DEFAULTS_APPLIED_KEY = 'hh-defaults-applied';
 const offerWord = (n: number) =>
   n === 1 ? 'oferta' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'oferty' : 'ofert';
 
-/** Aktywne filtry jako małe "pigułki" z krzyżykiem (komputer). */
+const dm = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' });
+const shortDate = (s?: string) => (s ? dm.format(new Date(s)).replace('.', '') : '…');
+
+/** Podpowiedzi, gdy nie ma żadnego aktywnego filtra (jeden klik = dodaj). */
+const SUGGESTIONS: { label: string; apply: Partial<SearchFilters> }[] = [
+  { label: '15%+ taniej niż zwykle', apply: { valueMin: 15 } },
+  { label: 'All Inclusive', apply: { meals: ['all_inclusive'] } },
+  { label: '4★ i więcej', apply: { starsMin: 4 } },
+  { label: 'Ocena 8+', apply: { ratingMin: 8 } },
+];
+
+/** Aktywne filtry jako "pigułki" z krzyżykiem: jeden rząd nad wynikami. */
 function activeTags(f: SearchFilters): { label: string; clear: Partial<SearchFilters> }[] {
   const tags: { label: string; clear: Partial<SearchFilters> }[] = [];
   if (f.query) tags.push({ label: `„${f.query}”`, clear: { query: undefined } });
   f.countries.forEach((c) => tags.push({ label: c, clear: { countries: f.countries.filter((x) => x !== c) } }));
   (f.regions ?? []).forEach((r) => tags.push({ label: r, clear: { regions: (f.regions ?? []).filter((x) => x !== r) } }));
   f.departureCities.forEach((c) => tags.push({ label: `z ${c}`, clear: { departureCities: f.departureCities.filter((x) => x !== c) } }));
-  if (f.dateFrom || f.dateTo) tags.push({ label: `${f.dateFrom ?? '…'} – ${f.dateTo ?? '…'}`, clear: { dateFrom: undefined, dateTo: undefined } });
+  if (f.dateFrom || f.dateTo) tags.push({ label: `${shortDate(f.dateFrom)} – ${shortDate(f.dateTo)}`, clear: { dateFrom: undefined, dateTo: undefined } });
   if (f.nightsMin || f.nightsMax) tags.push({ label: `${f.nightsMin ?? '…'}–${f.nightsMax ?? '…'} nocy`, clear: { nightsMin: undefined, nightsMax: undefined } });
   if (f.priceMin || f.priceMax) tags.push({ label: `${f.priceMin ?? 0}–${f.priceMax ?? '∞'} zł/os.`, clear: { priceMin: undefined, priceMax: undefined } });
+  if (f.valueMin) tags.push({ label: `${f.valueMin}%+ taniej niż zwykle`, clear: { valueMin: undefined } });
   if (f.dealMin) tags.push({ label: `okazja ${f.dealMin}+`, clear: { dealMin: undefined } });
   f.meals.forEach((m) => tags.push({ label: mealLabel(m), clear: { meals: f.meals.filter((x) => x !== m) } }));
   if (f.starsMin) tags.push({ label: `${f.starsMin}★+`, clear: { starsMin: undefined } });
@@ -41,6 +53,50 @@ function activeTags(f: SearchFilters): { label: string; clear: Partial<SearchFil
   if (f.children !== undefined) tags.push({ label: `${f.children} dzieci`, clear: { children: undefined } });
   f.providers.forEach((p) => tags.push({ label: providerLabel(p), clear: { providers: f.providers.filter((x) => x !== p) } }));
   return tags;
+}
+
+function ActiveChips({
+  tags,
+  onClear,
+  onSuggest,
+}: {
+  tags: { label: string; clear: Partial<SearchFilters> }[];
+  onClear: (p: Partial<SearchFilters>) => void;
+  onSuggest: (p: Partial<SearchFilters>) => void;
+}) {
+  if (!tags.length) {
+    return (
+      <>
+        {SUGGESTIONS.map((s) => (
+          <button
+            key={s.label}
+            type="button"
+            onClick={() => onSuggest(s.apply)}
+            className="inline-flex h-9 flex-none items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-input px-3 text-[13px] text-muted-foreground hover:bg-secondary lg:h-7 lg:text-xs"
+          >
+            <Plus className="size-3" aria-hidden="true" />
+            {s.label}
+          </button>
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      {tags.map((t) => (
+        <button
+          key={t.label}
+          type="button"
+          onClick={() => onClear(t.clear)}
+          aria-label={`Usuń filtr: ${t.label}`}
+          className="inline-flex h-9 flex-none items-center gap-1 whitespace-nowrap rounded-full bg-foreground px-3 text-[13px] font-medium text-background hover:opacity-85 lg:h-7 lg:px-2.5 lg:text-xs"
+        >
+          {t.label}
+          <X className="size-3" aria-hidden="true" />
+        </button>
+      ))}
+    </>
+  );
 }
 
 function SortSelect({ value, onChange, className }: { value: SortKey; onChange: (v: SortKey) => void; className?: string }) {
@@ -102,6 +158,16 @@ export function SearchScreen() {
 
   const pageSize = prefs.pageSize || 24;
   const options = useQuery({ queryKey: ['filter-options'], queryFn: fetchFilterOptions, staleTime: 10 * 60_000 });
+
+  // Stare linki mają nazwy lotnisk z biur ("Warszawa - Chopin"); zamieniamy je na jedną nazwę.
+  useEffect(() => {
+    const groups = options.data?.departure_airports;
+    if (!groups || !filters.departureCities.length) return;
+    const toCanonical = (c: string) => (c in groups ? c : (Object.entries(groups).find(([, raw]) => raw.includes(c))?.[0] ?? c));
+    const next = Array.from(new Set(filters.departureCities.map(toCanonical)));
+    if (next.join('|') !== filters.departureCities.join('|')) update({ ...filters, departureCities: next });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options.data, filters]);
   const query = useMemo(() => toQueryParams(filters), [filters]);
   const offers = useInfiniteQuery({
     queryKey: ['offers', query, pageSize],
@@ -114,13 +180,12 @@ export function SearchScreen() {
   const total = offers.data?.pages[0]?.total ?? 0;
   const summary = summarize(filters);
   const active = countActive(filters);
-  const hasAI = filters.meals.includes('all_inclusive');
   const grid = prefs.resultsView === 'grid';
   const panelOpen = prefs.desktopFiltersOpen;
   const tags = activeTags(filters);
 
   // Zapisane wyszukiwanie (profil w backendzie) nie zna tych filtrów; nie udajemy, że je zapisało.
-  const unsavable = [filters.query && 'nazwa', filters.ratingMin && 'ocena gości', filters.dealMin && 'ocena okazji'].filter(Boolean);
+  const unsavable = [filters.query && 'nazwa', filters.dealMin && 'ocena okazji (stary filtr)'].filter(Boolean);
   const saveButton = active > 0 && (
     <Button
       title={unsavable.length ? `Usuń filtry: ${unsavable.join(', ')}, żeby zapisać (zapisane wyszukiwania ich jeszcze nie obsługują)` : undefined}
@@ -171,21 +236,7 @@ export function SearchScreen() {
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
                 Filtry{active > 0 && ` (${active})`}
               </Chip>
-              <Chip selected={filters.dealMin === 62} onClick={() => patch({ dealMin: filters.dealMin === 62 ? undefined : 62 })}>
-                Tylko okazje
-              </Chip>
-              <Chip
-                selected={hasAI}
-                onClick={() => patch({ meals: hasAI ? filters.meals.filter((m) => m !== 'all_inclusive') : [...filters.meals, 'all_inclusive'] })}
-              >
-                All Inclusive
-              </Chip>
-              <Chip selected={filters.starsMin === 4} onClick={() => patch({ starsMin: filters.starsMin === 4 ? undefined : 4 })}>
-                4★ i więcej
-              </Chip>
-              <Chip selected={filters.ratingMin === 8} onClick={() => patch({ ratingMin: filters.ratingMin === 8 ? undefined : 8 })}>
-                Ocena 8+
-              </Chip>
+              <ActiveChips tags={tags} onClear={patch} onSuggest={patch} />
             </div>
 
             <div className="flex items-center justify-between pb-1.5">
@@ -240,21 +291,14 @@ export function SearchScreen() {
                 </div>
               </div>
             </div>
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map((t) => (
-                  <button
-                    key={t.label}
-                    type="button"
-                    onClick={() => patch(t.clear)}
-                    className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary px-2.5 text-xs font-medium hover:bg-secondary/70"
-                  >
-                    {t.label}
-                    <X className="size-3" aria-label="usuń" />
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:thin]">
+              <ActiveChips tags={tags} onClear={patch} onSuggest={patch} />
+              {tags.length > 1 && (
+                <Button variant="link" size="sm" className="h-7 flex-none px-1" onClick={() => update({ ...EMPTY_FILTERS, sort: filters.sort })}>
+                  Wyczyść wszystko
+                </Button>
+              )}
+            </div>
           </div>
 
           {offers.isError ? (

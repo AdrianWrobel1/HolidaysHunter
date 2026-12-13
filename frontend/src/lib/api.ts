@@ -4,6 +4,8 @@ import type {
   CompareResponse,
   DealDetailResponse,
   DealOffer,
+  ForMeResponse,
+  UserPreferences,
   ImportOptions,
   ImportSettings,
   ReviewsResponse,
@@ -592,5 +594,8 @@ export const runImportNow = () => sendJson<{ started: boolean; message: string }
 export const fetchAlertSettings = () => getJson<AlertSettings>('/settings/alerts');
 export const saveAlertSettings = (s: AlertSettings) => sendJson<AlertSettings>('PUT', '/settings/alerts', s);
 export const fetchSettingsStatus = () => getJson<SettingsStatus>('/settings/status');
+export const fetchPreferences = () => getJson<UserPreferences>('/settings/preferences');
+export const savePreferences = (p: UserPreferences) => sendJson<UserPreferences>('PUT', '/settings/preferences', p);
+export const fetchDealsForMe = (limit = 60) => getJson<ForMeResponse>(`/deals/for-me${toSearch({ limit })}`);
 export const fetchTripCostSettings = () => getJson<TripCostSettings>('/trip-cost/settings');
 export const saveTripCostSettings = (s: TripCostSettings) => sendJson<TripCostSettings>('PUT', '/trip-cost/settings', s);

@@ -33,6 +33,60 @@ export interface OfferResponse {
   deal_score?: number | null;
   deal_details?: DealDetails | null;
   is_available: boolean;
+  /** Kiedy import ostatnio potwierdził tę cenę. */
+  last_seen_at?: string | null;
+  /** Godziny lotów "HH:MM" (gdy biuro je podaje). */
+  outbound_time?: string | null;
+  return_time?: string | null;
+  /** Jedna nazwa lotniska ("Warszawa - Chopin" -> "Warszawa"). */
+  departure_airport?: string | null;
+  /** Ile taniej niż zwykle (mediana podobnych ofert); null = za mało danych. */
+  value?: OfferValue | null;
+  warnings?: OfferWarning[];
+}
+
+export interface OfferValue {
+  /** % taniej niż zwykle (ujemne = drożej). */
+  pct: number;
+  /** zł na osobę taniej niż zwykle. */
+  amount_pp: number;
+  /** Zwykła cena za osobę (mediana podobnych ofert × noce). */
+  usual_pp: number;
+  comparables: number;
+  confidence: string;
+  /** Najniższa cena od tylu dni (maks. 90); null = nie najniższa albo brak historii. */
+  lowest_days: number | null;
+  /** "Zwykle 1 520 zł · najniżej w 90 dni" */
+  proof: string;
+}
+
+export interface OfferWarning {
+  code: 'night_flight' | 'night_return' | 'no_board' | 'board_unknown' | 'low_rating' | 'few_comparables' | 'other_airport' | string;
+  label: string;
+}
+
+/** Odpowiedzi z kreatora na start (serwer: /api/settings/preferences). */
+export interface UserPreferences {
+  onboarded: boolean;
+  home_airports: string[];
+  budget_pp_max: number | null;
+  date_from: string | null;
+  date_to: string | null;
+  nights_min: number | null;
+  nights_max: number | null;
+  adults: number;
+  children: number;
+  countries: string[];
+  meals: string[];
+  stars_min: number | null;
+  min_value_pct: number;
+  max_price_age_hours: number;
+}
+
+export interface ForMeResponse {
+  preferences: UserPreferences;
+  offers: { offer: OfferResponse; reasons: string[] }[];
+  matching_total: number;
 }
 
 /** Wynik silnika okazji zapisany przy ofercie (backend app/deals/engine.py). */
@@ -68,6 +122,10 @@ export interface FilterOptionsResponse {
   regions: string[];
   country_regions?: Record<string, string[]>;
   departure_cities: string[];
+  /** lotnisko -> pisownie biur, które obejmuje */
+  departure_airports?: Record<string, string[]>;
+  /** liczba dostępnych ofert w kraju */
+  country_counts?: Record<string, number>;
   providers: string[];
   meal_types: string[];
   transport_types: string[];
@@ -88,6 +146,8 @@ export interface TravelProfile {
   adults: number | null;
   children: number | null;
   hotel_stars_min: number | null;
+  hotel_rating_min?: number | null;
+  min_value_pct?: number | null;
   meal_types: string[] | null;
   providers: string[] | null;
   transport_types?: string[] | null;
@@ -111,6 +171,8 @@ export interface TravelProfileCreate {
   adults?: number;
   children?: number;
   hotel_stars_min?: number;
+  hotel_rating_min?: number;
+  min_value_pct?: number;
   meal_types?: string[];
   providers?: string[];
   transport_types?: string[];
@@ -131,6 +193,8 @@ export interface TravelProfileUpdate {
   adults?: number;
   children?: number;
   hotel_stars_min?: number;
+  hotel_rating_min?: number;
+  min_value_pct?: number;
   meal_types?: string[];
   providers?: string[];
   transport_types?: string[];
@@ -170,6 +234,10 @@ export interface OfferQueryParams {
   hotel_stars_min?: number;
   hotel_rating_min?: number;
   deal_score_min?: number;
+  /** min. % taniej niż zwykle */
+  value_min?: number;
+  /** tylko ceny sprawdzone w ciągu N godzin */
+  fresh_hours?: number;
   price_min?: number;
   price_max?: number;
   date_from?: string;

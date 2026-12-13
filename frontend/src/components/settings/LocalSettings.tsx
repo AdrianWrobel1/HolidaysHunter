@@ -47,13 +47,6 @@ export function DisplaySettings() {
         />
       </Row>
       <SwitchRow
-        id="deal-badges"
-        label="Plakietki okazji na kartach"
-        hint="„Super okazja”, „Dobra cena”, „Drożej niż zwykle”"
-        checked={prefs.showDealBadges}
-        onChange={(showDealBadges) => setPrefs({ showDealBadges })}
-      />
-      <SwitchRow
         id="filters-open"
         label="Filtry obok wyników na komputerze"
         checked={prefs.desktopFiltersOpen}

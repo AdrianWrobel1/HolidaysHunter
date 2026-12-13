@@ -1,5 +1,5 @@
 import type { TravelProfile, TravelProfileCreate } from '@/types/api';
-import { summarize, type SearchFilters } from './searchParams';
+import { DEFAULT_SORT, summarize, type SearchFilters } from './searchParams';
 
 /** Zapisane wyszukiwanie (profil w backendzie) -> filtry wyszukiwarki. */
 export function profileToFilters(p: TravelProfile): SearchFilters {
@@ -20,7 +20,9 @@ export function profileToFilters(p: TravelProfile): SearchFilters {
     children: p.children ?? undefined,
     // API filtruje po jednym rodzaju transportu; profil z kilkoma zostawiamy bez filtra.
     transport: p.transport_types?.length === 1 ? p.transport_types[0] : undefined,
-    sort: 'cena',
+    ratingMin: p.hotel_rating_min ? Number(p.hotel_rating_min) : undefined,
+    valueMin: p.min_value_pct ? Number(p.min_value_pct) : undefined,
+    sort: DEFAULT_SORT,
   };
 }
 
@@ -44,5 +46,7 @@ export function filtersToProfile(f: SearchFilters, name?: string): TravelProfile
     adults: f.adults,
     children: f.children,
     transport_types: f.transport ? [f.transport] : undefined,
+    hotel_rating_min: f.ratingMin,
+    min_value_pct: f.valueMin,
   };
 }
