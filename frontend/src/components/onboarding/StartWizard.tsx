@@ -14,6 +14,8 @@ import { fetchFilterOptions } from '@/lib/api';
 import { formatPrice, mealLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUserPreferences } from '@/lib/value';
+import { PartyEditor, WeatherEditor } from '@/components/profile/PrefEditors';
+import { TutorialCards } from './Tutorial';
 import type { UserPreferences } from '@/types/api';
 
 const FALLBACK_AIRPORTS = ['Warszawa', 'Katowice', 'Kraków', 'Gdańsk', 'Wrocław', 'Poznań', 'Łódź', 'Rzeszów', 'Lublin', 'Bydgoszcz', 'Szczecin', 'Warszawa-Modlin'];
@@ -38,13 +40,13 @@ const THRESHOLDS = [
   { v: 30, label: '30%', hint: 'tylko perełki' },
 ];
 
-const STEPS = ['Skąd lecisz', 'Budżet', 'Terminy', 'Z kim', 'Próg okazji'] as const;
+const STEPS = ['Jak to działa', 'Skąd lecisz', 'Budżet', 'Terminy', 'Z kim', 'Pogoda', 'Próg okazji'] as const;
 
 /**
  * Kreator na start: skąd lecisz, budżet, terminy, z kim (i próg okazji).
  * Odpowiedzi trafiają na serwer i decydują, co pokazuje zakładka „Okazje”. „Szukaj” zostaje pełną listą.
  */
-export function StartWizard() {
+export function StartWizard({ tutorialOnly = false }: { tutorialOnly?: boolean }) {
   const router = useRouter();
   const { prefs: saved, loaded, save } = useUserPreferences();
   const options = useQuery({ queryKey: ['filter-options'], queryFn: fetchFilterOptions, staleTime: 10 * 60_000 });
@@ -58,7 +60,21 @@ export function StartWizard() {
   const last = step === STEPS.length - 1;
 
   const finish = () =>
-    save.mutate({ ...p, onboarded: true }, { onSuccess: () => router.push('/okazje') });
+    save.mutate({ ...p, onboarded: true, tutorial_done: true }, { onSuccess: () => router.push('/okazje') });
+
+  if (tutorialOnly) {
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col gap-5">
+        <TutorialCards />
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => save.mutate({ ...p, tutorial_done: true }, { onSuccess: () => router.push(p.onboarded ? '/okazje' : '/start') })}>
+            <Check aria-hidden="true" />
+            {p.onboarded ? 'Jasne, pokaż okazje' : 'Jasne, przejdź do pytań'}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (!loaded && !draft) return <div className="h-80 animate-pulse rounded-2xl border border-border bg-card" aria-label="Ładowanie" />;
 
@@ -88,6 +104,16 @@ export function StartWizard() {
 
         {step === 0 && (
           <>
+            <h2 className="text-xl font-bold">Jak działa HolidaysHunter</h2>
+            <p className="text-sm text-muted-foreground">
+              Zbieramy oferty z biur, liczymy, ile zwykle kosztują podobne wyjazdy, i pokazujemy, co jest naprawdę tańsze. Najważniejsze rzeczy w skrócie:
+            </p>
+            <TutorialCards compact />
+          </>
+        )}
+
+        {step === 1 && (
+          <>
             <h2 className="text-xl font-bold">Skąd możesz lecieć?</h2>
             <p className="text-sm text-muted-foreground">Zaznacz wszystkie lotniska, z których realnie polecisz. Oferty z innych dostaną ikonkę ostrzeżenia.</p>
             <div className="flex flex-wrap gap-2">
@@ -104,7 +130,7 @@ export function StartWizard() {
           </>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <>
             <h2 className="text-xl font-bold">Ile maksymalnie za osobę?</h2>
             <p className="text-sm text-muted-foreground">Cała wycieczka (lot + hotel) na jedną osobę.</p>
@@ -129,10 +155,22 @@ export function StartWizard() {
                 onChange={(e) => set({ budget_pp_max: e.target.value ? Math.max(0, Number(e.target.value)) : null })}
               />
             </label>
+            <label className="flex max-w-56 flex-col gap-1 text-xs text-muted-foreground">
+              Budżet na cały wyjazd, dla wszystkich (zł, opcjonalnie)
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={500}
+                value={p.budget_total_max ?? ''}
+                placeholder="bez limitu"
+                onChange={(e) => set({ budget_total_max: e.target.value ? Math.max(0, Number(e.target.value)) : null })}
+              />
+            </label>
           </>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <>
             <h2 className="text-xl font-bold">Kiedy i na ile?</h2>
             <p className="text-sm text-muted-foreground">Przesuń uchwyty: najwcześniejszy i najpóźniejszy dzień wylotu.</p>
@@ -151,7 +189,7 @@ export function StartWizard() {
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             <h2 className="text-xl font-bold">Z kim jedziesz?</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -160,7 +198,7 @@ export function StartWizard() {
                   key={w.key}
                   type="button"
                   aria-pressed={who === w.key}
-                  onClick={() => set({ adults: w.adults, children: w.children })}
+                  onClick={() => set({ adults: w.adults, children: w.children, child_ages: Array.from({ length: w.children }, (_, i) => p.child_ages[i] ?? 7) })}
                   className={cn(
                     'flex flex-col items-center gap-2 rounded-xl border px-3 py-4 text-sm font-semibold',
                     who === w.key ? 'border-foreground bg-foreground text-background' : 'border-input hover:bg-secondary',
@@ -171,16 +209,7 @@ export function StartWizard() {
                 </button>
               ))}
             </div>
-            <div className="grid max-w-xs grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Dorośli
-                <Input type="number" min={1} max={9} value={p.adults} onChange={(e) => set({ adults: Math.min(9, Math.max(1, Number(e.target.value) || 1)) })} />
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Dzieci
-                <Input type="number" min={0} max={9} value={p.children} onChange={(e) => set({ children: Math.min(9, Math.max(0, Number(e.target.value) || 0)) })} />
-              </label>
-            </div>
+            <PartyEditor p={p} set={set} />
             <p className="text-xs text-muted-foreground">
               Ceny za osobę zależą od składu, więc „Okazje” pokażą oferty dokładnie dla {p.adults} dor.{p.children ? ` + ${p.children} dzieci` : ''}. Jeśli
               import nie szuka takiego składu, ustaw go w Ustawieniach → Import.
@@ -188,7 +217,15 @@ export function StartWizard() {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
+          <>
+            <h2 className="text-xl font-bold">Jaką pogodę lubisz?</h2>
+            <p className="text-sm text-muted-foreground">Nie każdy chce 40°C. Pogodę w ofertach i porównaniu ocenimy według Ciebie, a nie „im cieplej, tym lepiej”.</p>
+            <WeatherEditor w={p.weather} set={(weather) => set({ weather })} />
+          </>
+        )}
+
+        {step === 6 && (
           <>
             <h2 className="text-xl font-bold">Od ilu procent to dla Ciebie okazja?</h2>
             <p className="text-sm text-muted-foreground">„Okazje” pokażą tylko oferty o co najmniej tyle tańsze niż zwykle (mediana podobnych ofert).</p>

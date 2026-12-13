@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import type { OfferDetailResponse } from '@/types/api';
 import { BackToSearch } from './BackToSearch';
 import { BestTimeCard, DealScoreCard, ReviewsCard, TripCostCard, WeatherCard } from './OfferSections';
+import { HotelActions, RestTimeCard } from './PersonalSections';
 import { PriceComparisonBar } from './PriceComparisonBar';
 import { PriceTimelineCard } from './PriceTimelineCard';
 import { useSameHotel, useSimilarOffers } from './useOfferContext';
@@ -172,7 +173,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
     .join(' · ');
   const nightly = price / Math.max(offer.duration_nights, 1);
   const age = priceAge(offer.last_seen_at, user.max_price_age_hours, now);
-  const warnings = cardWarnings(offer, user.home_airports);
+  const warnings = cardWarnings(offer, user.home_airports, user.flights);
 
   return (
     <article className="pb-28 lg:px-8 lg:pb-12 lg:pt-6">
@@ -191,6 +192,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
             <h1 className="text-2xl font-bold tracking-tight lg:text-4xl">{offer.hotel_name}</h1>
             {meta && <p className="text-[13px] text-foreground/80 lg:text-sm">{meta}</p>}
             {!offer.is_available && <Badge variant="neutral" className="mt-1">Oferta niedostępna u biura</Badge>}
+            <HotelActions offer={offer} className="mt-2" />
           </header>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
@@ -230,8 +232,10 @@ export function OfferDetailScreen({ id }: { id: string }) {
 
           <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
             <TripCostCard offer={offer} />
-            <ReviewsCard offer={offer} />
+            <RestTimeCard offer={offer} />
           </div>
+
+          <ReviewsCard offer={offer} />
 
 
           <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">

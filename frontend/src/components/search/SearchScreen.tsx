@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Sheet } from '@/components/ui/sheet';
 import { createTravelProfile, fetchFilterOptions, fetchOffers } from '@/lib/api';
+import { useUserPreferences } from '@/lib/value';
 import { mealLabel, providerLabel } from '@/lib/format';
 import { usePrefs } from '@/lib/prefs';
 import { filtersToProfile } from '@/lib/profiles';
@@ -168,7 +170,13 @@ export function SearchScreen() {
     if (next.join('|') !== filters.departureCities.join('|')) update({ ...filters, departureCities: next });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options.data, filters]);
-  const query = useMemo(() => toQueryParams(filters), [filters]);
+  const { prefs: user } = useUserPreferences();
+  // Profil: "tylko z moich lotnisk" działa też w Szukaj, dopóki nie wybierzesz lotniska ręcznie.
+  const strictAirports = user.airports_strict && user.home_airports.length > 0 && !filters.departureCities.length;
+  const query = useMemo(() => {
+    const q = toQueryParams(filters);
+    return strictAirports ? { ...q, departure_city: user.home_airports } : q;
+  }, [filters, strictAirports, user.home_airports]);
   const offers = useInfiniteQuery({
     queryKey: ['offers', query, pageSize],
     queryFn: ({ pageParam }) => fetchOffers({ ...query, page: pageParam, page_size: pageSize }),
@@ -245,6 +253,7 @@ export function SearchScreen() {
               </span>
               {saveButton}
             </div>
+            {strictAirports && <StrictNote airports={user.home_airports} />}
           </div>
 
           {/* Komputer: pasek narzędzi nad wynikami */}
@@ -264,6 +273,7 @@ export function SearchScreen() {
                 {offers.isPending ? 'Szukam…' : `${total.toLocaleString('pl-PL')} ${offerWord(total)}`}
               </h2>
               <span className="text-sm text-muted-foreground">{summary.where}</span>
+              {strictAirports && <StrictNote airports={user.home_airports} />}
               <div className="ml-auto flex items-center gap-2">
                 {saveButton}
                 <SortSelect value={filters.sort} onChange={(sort) => patch({ sort })} />
@@ -359,5 +369,16 @@ export function SearchScreen() {
 
       {sheetOpen && <FiltersSheet filters={filters} options={options.data} onApply={update} />}
     </Sheet>
+  );
+}
+
+function StrictNote({ airports }: { airports: string[] }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Tylko wyloty z: {airports.join(', ')} ·{' '}
+      <Link href="/profil#lotniska" className="font-semibold text-primary hover:underline">
+        zmień w profilu
+      </Link>
+    </p>
   );
 }

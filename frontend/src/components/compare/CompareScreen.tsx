@@ -10,15 +10,38 @@ import { fetchCompare } from '@/lib/api';
 import { useCompare } from '@/lib/compare';
 import { formatDateRange, formatNights, formatPrice, mealLabel, placeLabel, providerLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CompareEntry } from '@/types/api';
+import { weatherFit } from '@/lib/personal';
+import { useUserPreferences } from '@/lib/value';
+import type { CompareEntry, WeatherPrefs } from '@/types/api';
 
 const fmt1 = (n: number | null | undefined, unit = '') =>
   n === null || n === undefined ? '–' : `${n.toLocaleString('pl-PL', { maximumFractionDigits: 1 })}${unit}`;
 
 interface Row {
   label: string;
-  best?: string;
+  /** klucz z `best` serwera albo funkcja wybierająca zwycięzcę po stronie aplikacji */
+  best?: string | ((offers: CompareEntry[]) => string | null);
   value: (e: CompareEntry) => React.ReactNode;
+}
+
+/** Najlepiej dopasowana pogoda wg profilu (a nie „najcieplej”). */
+function weatherRows(prefs: WeatherPrefs): Row[] {
+  const fit = (e: CompareEntry) => weatherFit(e.weather, prefs);
+  return [
+    {
+      label: 'Pogoda dla Ciebie',
+      best: (offers) => {
+        const scored = offers.map((e) => ({ id: e.offer.id, s: fit(e)?.score ?? -1 })).filter((x) => x.s >= 0);
+        if (scored.length < 2) return null;
+        const top = Math.max(...scored.map((x) => x.s));
+        return scored.filter((x) => x.s === top).length === 1 ? scored.find((x) => x.s === top)!.id : null;
+      },
+      value: (e) => {
+        const f = fit(e);
+        return f ? <span title={f.reasons.join(' · ')}>{f.score}/100 · {f.label.replace('Pogoda ', '')}</span> : '–';
+      },
+    },
+  ];
 }
 
 const ROWS: Row[] = [
@@ -35,8 +58,8 @@ const ROWS: Row[] = [
     best: 'best_reviews',
     value: (e) => (e.reviews.has_data ? `${fmt1(e.reviews.rating)}/10${e.reviews.review_count ? ` (${e.reviews.review_count})` : ''}` : '–'),
   },
-  { label: 'Temp. powietrza', best: 'warmest_air', value: (e) => (e.weather.available ? fmt1(e.weather.air_temp_max, '°C') : '–') },
-  { label: 'Temp. morza', best: 'warmest_sea', value: (e) => (e.weather.available ? fmt1(e.weather.sea_temp, '°C') : '–') },
+  { label: 'Temp. powietrza', value: (e) => (e.weather.available ? fmt1(e.weather.air_temp_max, '°C') : '–') },
+  { label: 'Temp. morza', value: (e) => (e.weather.available ? fmt1(e.weather.sea_temp, '°C') : '–') },
   { label: 'Dni z deszczem', best: 'fewest_rainy_days', value: (e) => (e.weather.available ? fmt1(e.weather.rainy_days) : '–') },
   {
     label: 'Plusy',
@@ -60,9 +83,12 @@ const ROWS: Row[] = [
   },
 ];
 
+const weatherIndex = ROWS.findIndex((r) => r.label === 'Temp. powietrza');
+
 export function CompareScreen() {
   const compare = useCompare();
   const ids = compare.ids;
+  const { prefs } = useUserPreferences();
   const q = useQuery({ queryKey: ['compare', ids], queryFn: () => fetchCompare(ids), enabled: ids.length >= 2 });
 
   if (ids.length < 2) {
@@ -90,6 +116,7 @@ export function CompareScreen() {
   }
 
   const { offers, best } = q.data;
+  const rows = [...ROWS.slice(0, weatherIndex), ...weatherRows(prefs.weather), ...ROWS.slice(weatherIndex)];
   const cols = `minmax(140px,180px) repeat(${offers.length}, minmax(200px,1fr))`;
 
   return (
@@ -121,11 +148,12 @@ export function CompareScreen() {
               </span>
             </div>
           ))}
-          {ROWS.map((row) => (
+          {rows.map((row) => (
             <div key={row.label} className="contents">
               <div className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2.5 text-xs font-semibold text-muted-foreground">{row.label}</div>
               {offers.map((e) => {
-                const winner = row.best && best[row.best] === e.offer.id;
+                const winnerId = typeof row.best === 'function' ? row.best(offers) : row.best ? best[row.best] : null;
+                const winner = winnerId === e.offer.id;
                 return (
                   <div key={e.offer.id} className={cn('tabular border-b border-l border-border px-3 py-2.5 text-sm', winner && 'bg-accent font-semibold text-accent-foreground')}>
                     <span className="inline-flex items-center gap-1.5">

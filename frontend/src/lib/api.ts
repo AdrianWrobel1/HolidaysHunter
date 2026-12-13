@@ -6,6 +6,10 @@ import type {
   DealOffer,
   ForMeResponse,
   UserPreferences,
+  Blacklist,
+  CalendarResponse,
+  HotelResponse,
+  WatchedHotelStatus,
   ImportOptions,
   ImportSettings,
   ReviewsResponse,
@@ -599,3 +603,31 @@ export const savePreferences = (p: UserPreferences) => sendJson<UserPreferences>
 export const fetchDealsForMe = (limit = 60) => getJson<ForMeResponse>(`/deals/for-me${toSearch({ limit })}`);
 export const fetchTripCostSettings = () => getJson<TripCostSettings>('/trip-cost/settings');
 export const saveTripCostSettings = (s: TripCostSettings) => sendJson<TripCostSettings>('PUT', '/trip-cost/settings', s);
+
+export const fetchBlacklist = () => getJson<Blacklist>('/settings/blacklist');
+export const saveBlacklist = (b: Blacklist) => sendJson<Blacklist>('PUT', '/settings/blacklist', b);
+export const addToBlacklist = (kind: 'country' | 'region' | 'hotel' | 'provider' | 'offer', value: string, country?: string) =>
+  sendJson<Blacklist>('POST', '/settings/blacklist/add', { kind, value, country });
+export const fetchBackInStock = () => getJson<Record<string, string>>('/offers-back');
+export const fetchHotel = (name: string, country: string, party?: { adults?: number; children?: number }) =>
+  getJson<HotelResponse>(`/hotels${toSearch({ name, country, ...party })}`);
+export const fetchWatchedHotels = () => getJson<WatchedHotelStatus[]>('/hotels/watched');
+export const watchHotel = (name: string, country: string, target_pp?: number | null) =>
+  sendJson<WatchedHotelStatus[]>('POST', '/hotels/watched', { name, country, target_pp: target_pp ?? null });
+export const unwatchHotel = (name: string, country: string) => sendJson<void>('DELETE', `/hotels/watched${toSearch({ name, country })}`);
+
+export interface CalendarParams {
+  country?: string[];
+  departure_city?: string[];
+  meal_type?: string[];
+  date_from?: string;
+  date_to?: string;
+  nights_min?: number;
+  nights_max?: number;
+  stars_min?: number;
+  rating_min?: number;
+  adults?: number;
+  children?: number;
+  price_max?: number;
+}
+export const fetchCalendar = (p: CalendarParams) => getJson<CalendarResponse>(`/calendar${toSearch({ ...p })}`);

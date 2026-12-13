@@ -89,6 +89,8 @@ const ICONS: Record<string, LucideIcon> = {
   other_airport: PlaneTakeoff,
   night_flight: Moon,
   night_return: Moon,
+  late_outbound: Clock,
+  early_return: Clock,
   no_board: UtensilsCrossed,
   board_unknown: UtensilsCrossed,
   low_rating: ThumbsDown,
