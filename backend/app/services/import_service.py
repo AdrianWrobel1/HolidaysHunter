@@ -183,6 +183,15 @@ async def run_import(
         except Exception:
             logger.exception("[import_service] %s: deal alerts failed", provider.value)
 
+    # --- Pasted links waiting for this provider's offers ---
+    try:
+        from app.linkwatch.service import resolve_after_import
+
+        await resolve_after_import(session, provider.value)
+        await session.flush()
+    except Exception:
+        logger.exception("[import_service] %s: link watches failed", provider.value)
+
     # --- Run Offer QA Validation & Filter Audit ---
     try:
         await run_qa_audit(session)

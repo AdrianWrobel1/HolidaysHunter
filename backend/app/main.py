@@ -14,6 +14,8 @@ from app.api.deals import router as deals_router
 from app.api.deals import watchlist_router
 from app.api.app_settings import router as app_settings_router
 from app.api.health import router as health_router
+from app.api.links import router as links_router
+from app.api.vacation import router as vacation_router
 from app.api.offers import router as offers_router
 from app.api.personal import router as personal_router
 from app.api.planner import router as planner_router
@@ -90,6 +92,8 @@ app.include_router(flights_router)
 app.include_router(watchlist_router)
 app.include_router(app_settings_router)
 app.include_router(personal_router)
+app.include_router(links_router)
+app.include_router(vacation_router)
 app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)

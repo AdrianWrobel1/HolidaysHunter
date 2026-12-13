@@ -119,6 +119,20 @@ export interface UserPreferences {
   weather: WeatherPrefs;
   flights: FlightPrefs;
   tutorial_done: boolean;
+  /** Optymalizator urlopu (/urlop). */
+  vacation?: VacationPrefs;
+}
+
+export interface VacationPrefs {
+  leave_days: number;
+  voivodeship: string | null;
+  /** 0 = poniedziałek … 6 = niedziela */
+  workdays: number[];
+  extra_days_off: string[];
+  holidays_off: boolean;
+  school_only: boolean;
+  buffer_after_return: boolean;
+  work_end: string | null;
 }
 
 export interface WeatherPrefs {

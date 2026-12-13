@@ -1,0 +1,246 @@
+"""Paste a link and watch: URL parsing on real agency links, matching, page reading, API."""
+
+import uuid
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+import httpx
+import pytest
+from sqlalchemy import delete, select
+
+from app.core.airports import canonical_airport
+from app.database.base import Base
+from app.database.session import async_session_factory, engine
+from app.linkwatch.links import LinkError, parse_offer_link
+from app.linkwatch.page import PageResult, parse_offer_page
+from app.linkwatch.service import add_link, check_link, resolve_after_import
+from app.main import app
+from app.models.enums import Provider
+from app.models.link_watch import LinkWatch
+from app.models.offer import Offer
+from app.models.watchlist import OfferWatchlist
+from tests.test_golden_pages import SOURCES, _html
+
+
+def _golden():
+    for provider, src in SOURCES.items():
+        for raw in src.parse(_html(provider)):
+            o = src.normalizer.normalize(raw)
+            if o and o.offer_url:
+                yield provider, o
+
+
+def test_every_golden_link_parses_consistently():
+    n = 0
+    for provider, o in _golden():
+        link = parse_offer_link(o.offer_url)
+        assert link.provider == provider
+        if link.external_id:
+            assert link.external_id == o.external_id
+        if link.external_id_prefix:
+            assert o.external_id.startswith(link.external_id_prefix)
+        if link.url_key:
+            assert any(k in o.offer_url for k in link.url_key_variants())
+        if link.departure_date:
+            assert link.departure_date == o.departure_date
+        if link.nights:
+            assert link.nights == o.duration_nights
+        if link.airport:
+            assert link.airport == canonical_airport(o.departure_city)
+        if link.adults:
+            assert link.adults == o.adults
+        n += 1
+    assert n == 55
+
+
+def test_itaka_link_details():
+    link = parse_offer_link(
+        "Patrz: https://www.itaka.pl/wczasy/egipt/marsa-alam/hotel-casa-mare-resort-ex-royal-tulip-beach-resort,RMFTULR/"
+        "?id=CgVJdGFrYRIEVklUWBoDUExOIgdSTUZUVUxSKAQ6BFo1MDBCBgiAkKPYBkoGCICFyNgGUAJiBQoDS1RXagUKA1JNRnIDCgE2egUKA1JNRoIB"
+        "BQoDS1RXigEDCgE2kgEGCICQo9gGmgEGCICFyNgGogEFCgNESFOqAQMKAUHiAQkKB1Jlc2FiZWXqAQkKB1Jlc2FiZWXyAQkKB1Jlc2FiZWU%253D"
+    )
+    assert link.provider == Provider.ITAKA and link.hotel_code == "RMFTULR"
+    assert link.external_id.endswith("=") and link.departure_date == date(2026, 11, 27)
+    assert link.nights == 7 and link.airport == "Katowice" and link.adults == 2
+
+
+def test_tui_and_wakacje_details():
+    tui = parse_offer_link(
+        "https://www.tui.pl/wypoczynek/malta/luna-holiday-complex-mla17012/OfferCodeWS/"
+        "WMIMLA20261210062020261210202612161120L06MLA170127B2UA02ROU7B2A02FCMM"
+    )
+    assert (tui.airport, tui.departure_date, tui.return_date, tui.nights) == (
+        "Warszawa-Modlin", date(2026, 12, 10), date(2026, 12, 16), 6)
+    assert tui.hotel_code == "MLA17012"
+    wak = parse_offer_link(
+        "www.wakacje.pl/oferty/turcja/riwiera-turecka/side/club-side-coast-15957.html?od-2027-10-20,7-dni,all-inclusive,z-bydgoszczy"
+    )
+    assert wak.external_id_prefix == "wak:15957:2027-10-20:7n:"
+    assert (wak.airport, wak.meal_type) == ("Bydgoszcz", "all_inclusive")
+
+
+def test_rainbow_travellers_from_birth_dates():
+    link = parse_offer_link(
+        "https://r.pl/medusa?unikalnyKluczOferty=AoEM%3D&wiek=1990-01-01&wiek=1992-05-05&wiek=2018-03-03"
+    )
+    assert link.adults == 2 and link.children == 1 and link.child_ages and link.child_ages[0] < 18
+
+
+@pytest.mark.parametrize("bad", ["hello", "https://www.booking.com/hotel/x.html", "https://www.tui.pl/"])
+def test_bad_links(bad):
+    with pytest.raises(LinkError):
+        parse_offer_link(bad)
+
+
+def test_page_parser_finds_offer_in_page_state():
+    """The page reader picks the linked offer out of a page that carries many."""
+    for provider in SOURCES:
+        offers = [o for p, o in _golden() if p == provider]
+        target = offers[len(offers) // 2]
+        res = parse_offer_page(_html(provider), parse_offer_link(target.offer_url))
+        assert res.ok and res.offer is not None, provider
+        assert res.offer.departure_date == target.departure_date
+        if provider in (Provider.ITAKA, Provider.TUI):
+            assert res.offer.external_id == target.external_id
+
+
+def test_page_parser_jsonld_and_gone():
+    link = parse_offer_link("https://www.tui.pl/wypoczynek/grecja/kreta/hotel-x-her12345/OfferCodeWS/KTWHER20270601060020270601202706080700L07HER12345")
+    html = '<script type="application/ld+json">{"@type":"Hotel","name":"Hotel X","offers":{"price":"2 499","priceCurrency":"PLN"}}</script>'
+    res = parse_offer_page(html, link)
+    assert res.ok and res.offer is None and res.price_hint == Decimal("2499") and res.title == "Hotel X"
+    gone = parse_offer_page("<p>Ta oferta jest już niedostępna</p>", link)
+    assert gone.ok and gone.available is False
+
+
+# --- DB --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+async def session():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    tag = uuid.uuid4().hex[:8]
+    async with async_session_factory() as s:
+        yield s, tag
+        await s.rollback()
+        await s.execute(delete(LinkWatch).where(LinkWatch.url.contains(tag)))
+        await s.execute(delete(Offer).where(Offer.country == f"Linkland{tag}"))
+        await s.commit()
+
+
+def _offer(tag, *, external_id, url, dep, nights=7, price=2000, provider="tui", city="Katowice", available=True):
+    now = datetime.now(UTC)
+    return Offer(
+        external_id=external_id, provider=provider, title="Hotel Test", country=f"Linkland{tag}", region="R",
+        hotel_name="Hotel Test", hotel_stars=4, hotel_rating=8.0, departure_date=dep,
+        return_date=dep + timedelta(days=nights), duration_nights=nights, departure_city=city, adults=2,
+        children=0, meal_type="all_inclusive", transport_type="flight", price_total=Decimal(price) * 2,
+        price_per_person=Decimal(price), offer_url=url, is_available=available,
+        first_seen_at=now, last_seen_at=now,
+    )
+
+
+def _tui_url(tag: str, dep: date) -> tuple[str, str]:
+    code = f"KTWHER{dep:%Y%m%d}0600{dep:%Y%m%d}{dep + timedelta(days=7):%Y%m%d}0700L07HER{int(tag, 16) % 99999}X{tag}"
+    return code, f"https://www.tui.pl/wypoczynek/grecja/kreta/hotel-test-{tag}-her{int(tag, 16) % 99999}/OfferCodeWS/{code}"
+
+
+async def _no_page(_link):
+    raise AssertionError("page must not be read when the offer is imported")
+
+
+async def test_exact_match_adds_to_watchlist(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    code, url = _tui_url(tag, dep)
+    offer = _offer(tag, external_id=code, url=url, dep=dep)
+    s.add(offer)
+    await s.flush()
+    watch, created = await add_link(s, url, read_page=_no_page)
+    assert created and watch.status == "matched" and watch.match_kind == "exact"
+    assert watch.offer_id == offer.id and watch.last_price_per_person == Decimal(2000)
+    assert (await s.execute(select(OfferWatchlist).where(OfferWatchlist.offer_id == offer.id))).scalar_one()
+    again, created2 = await add_link(s, url, read_page=_no_page)
+    assert again.id == watch.id and not created2
+    # price moves in the next import -> new price point
+    offer.price_per_person = Decimal(1800)
+    await check_link(s, watch, read_page=_no_page)
+    assert [p.price_per_person for p in watch.prices] == [Decimal(2000), Decimal(1800)]
+    assert watch.min_price_per_person == Decimal(1800)
+    await s.execute(delete(OfferWatchlist).where(OfferWatchlist.offer_id == offer.id))
+
+
+async def test_unknown_link_reads_page_then_matches_after_import(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    code, url = _tui_url(tag, dep)
+    sent: list[str] = []
+
+    async def page(_link):
+        return PageResult(True, price_hint=Decimal(2600), title="Hotel Test", available=True)
+
+    watch, _ = await add_link(s, url, read_page=page)
+    assert watch.status == "pending" and watch.match_kind == "page_hint"
+    assert watch.last_price_per_person == Decimal(2600) and watch.offer_id is None
+
+    # an import brings the same trip under another code (same hotel, date, nights, airport)
+    other = _offer(tag, external_id=code + "Z", url=url.replace(code, code + "Z"), dep=dep, price=2400)
+    s.add(other)
+    await s.flush()
+    assert await resolve_after_import(s, "tui") >= 1
+    assert watch.offer_id == other.id and watch.match_kind == "same_trip" and watch.status == "matched"
+    assert watch.last_price_per_person == Decimal(2400)
+    assert not sent
+    await s.execute(delete(OfferWatchlist).where(OfferWatchlist.offer_id == other.id))
+
+
+async def test_page_only_watch_alerts_on_drop(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    _, url = _tui_url(tag, dep)
+    prices = iter([Decimal(3000), Decimal(2700)])
+    from app.providers.schemas import NormalizedOffer
+
+    async def page(link):
+        p = next(prices)
+        o = NormalizedOffer(
+            external_id="x", provider=Provider.TUI, title="Hotel Test", country="Grecja", hotel_name="Hotel Test",
+            departure_date=dep, return_date=dep + timedelta(days=7), duration_nights=7, departure_city="Katowice",
+            adults=2, meal_type="all_inclusive", transport_type="flight", price_total=p * 2, price_per_person=p,
+        )
+        return PageResult(True, offer=o, available=True)
+
+    watch, _ = await add_link(s, url, read_page=page)
+    assert watch.match_kind == "page" and watch.last_notified_price == Decimal(3000)
+    sent: list[str] = []
+
+    async def sender(text, _markup):
+        sent.append(text)
+        return True
+
+    await check_link(s, watch, read_page=page, sender=sender, force_page=True)
+    assert watch.last_price_per_person == Decimal(2700) and len(sent) == 1 and "2700" in sent[0]
+    assert watch.last_notified_price == Decimal(2700)
+
+
+async def test_api_add_list_delete(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=50)
+    code, url = _tui_url(tag, dep)
+    s.add(_offer(tag, external_id=code, url=url, dep=dep, price=1999))
+    await s.commit()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        r = await c.post("/api/links/preview", json={"url": url})
+        assert r.status_code == 200 and r.json()["match_kind"] == "exact"
+        r = await c.post("/api/links", json={"url": url, "target_pp": 1800})
+        assert r.status_code == 201, r.text
+        body = r.json()
+        assert body["status"] == "matched" and body["offer"]["price_per_person"] == "1999.00"
+        assert body["target_price_per_person"] == "1800.00"
+        r = await c.get("/api/links")
+        assert any(w["id"] == body["id"] for w in r.json())
+        r = await c.post("/api/links", json={"url": "https://example.com/x"})
+        assert r.status_code == 422 and "ITAKA" in r.json()["detail"]
+        r = await c.delete(f"/api/links/{body['id']}")
+        assert r.status_code == 204

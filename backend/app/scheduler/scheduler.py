@@ -213,6 +213,19 @@ async def run_flight_collection() -> None:
         logger.exception("Scheduler: flight collection failed")
 
 
+async def run_link_watch_check() -> None:
+    """Re-check pasted links ("Wklej link"): imported rows every run, agency pages every 6 h."""
+    from app.linkwatch.service import check_all
+
+    try:
+        async with async_session_factory() as session:
+            stats = await check_all(session)
+            await session.commit()
+        logger.info("Scheduler: link watches %s", stats)
+    except Exception:
+        logger.exception("Scheduler: link watch check failed")
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
@@ -238,6 +251,17 @@ def configure_scheduler() -> None:
         name="Hot refresh (lead-time policy)",
         replace_existing=True,
         next_run_time=now + timedelta(minutes=15),
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        run_link_watch_check,
+        trigger="interval",
+        hours=1,
+        id="link_watch_check",
+        name="Pasted links check",
+        replace_existing=True,
+        next_run_time=now + timedelta(minutes=10),
         max_instances=1,
         coalesce=True,
     )

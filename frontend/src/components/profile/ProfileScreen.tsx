@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
-import { GraduationCap, Wand2, X } from 'lucide-react';
+import { CalendarDays, CalendarHeart, GraduationCap, Wand2, X } from 'lucide-react';
 
 import { SaveBar, SettingsSection } from '@/components/settings/parts';
 import { Button } from '@/components/ui/button';
@@ -60,6 +60,17 @@ export function ProfileScreen() {
 
   return (
     <div className="flex flex-col gap-8">
+      {/* na telefonie tych ekranów nie ma w dolnym pasku */}
+      <nav aria-label="Więcej narzędzi" className="flex flex-wrap gap-2 lg:hidden">
+        <Link href="/urlop" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-medium">
+          <CalendarHeart className="size-4 text-primary" aria-hidden="true" />
+          Optymalizator urlopu
+        </Link>
+        <Link href="/kalendarz" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-medium">
+          <CalendarDays className="size-4 text-primary" aria-hidden="true" />
+          Kalendarz cen
+        </Link>
+      </nav>
       <SettingsSection id="o-mnie" title="O mnie" description="Skład wpływa na ceny: biura liczą dziecko zależnie od wieku.">
         <Card>
           <label className="flex max-w-xs flex-col gap-1 text-xs text-muted-foreground">

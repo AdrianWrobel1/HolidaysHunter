@@ -30,6 +30,16 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   weather: { air_min: 24, air_max: 30, sea_min: 22, heat_tolerance: 'medium', rain_matters: true },
   flights: { latest_good_outbound: '14:00', earliest_good_return: '10:00', avoid_night_flights: false, transfer_hours: 1.5 },
   tutorial_done: false,
+  vacation: {
+    leave_days: 5,
+    voivodeship: null,
+    workdays: [0, 1, 2, 3, 4],
+    extra_days_off: [],
+    holidays_off: true,
+    school_only: false,
+    buffer_after_return: false,
+    work_end: null,
+  },
 };
 
 /** Odpowiedzi z kreatora (serwer). Wspólne dla wszystkich kart, pobierane raz. */

@@ -48,6 +48,24 @@ class FlightPrefs(BaseModel):
     transfer_hours: float = Field(1.5, ge=0, le=8, description="Ile średnio trwa transfer lotnisko-hotel")
 
 
+class VacationPrefs(BaseModel):
+    """Work schedule for the vacation-days optimizer (Urlop)."""
+
+    leave_days: int = Field(5, ge=0, le=60, description="Ile dni urlopu chcesz wykorzystać na wyjazd")
+    voivodeship: str | None = Field(None, max_length=40, description="Województwo (ferie zimowe)")
+    workdays: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4], description="0 = poniedziałek")
+    extra_days_off: list[date] = Field(default_factory=list, description="Dni wolne poza świętami")
+    holidays_off: bool = Field(True, description="Święta państwowe są dla Ciebie wolne")
+    school_only: bool = Field(False, description="Tylko terminy w wolne od szkoły")
+    buffer_after_return: bool = Field(False, description="Dzień wolny po powrocie")
+    work_end: str | None = Field(None, pattern=r"^\d{2}:\d{2}$", description="Kończysz pracę o (wylot po pracy)")
+
+    @field_validator("workdays")
+    @classmethod
+    def _days(cls, v: list[int]) -> list[int]:
+        return sorted({int(d) for d in v if 0 <= int(d) <= 6})
+
+
 def _clean_list(values: list[str]) -> list[str]:
     seen: list[str] = []
     for v in values:
@@ -109,6 +127,7 @@ class UserPreferences(BaseModel):
     weather: WeatherPrefs = Field(default_factory=WeatherPrefs)
     flights: FlightPrefs = Field(default_factory=FlightPrefs)
     tutorial_done: bool = False
+    vacation: VacationPrefs = Field(default_factory=VacationPrefs)
 
     @field_validator("child_ages")
     @classmethod
