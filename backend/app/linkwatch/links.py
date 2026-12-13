@@ -144,9 +144,15 @@ def provider_for(host: str) -> Provider | None:
 def parse_offer_link(text: str) -> OfferLink:
     url = _clean_url(text)
     parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.netloc:
+    if parts.scheme not in ("http", "https") or not parts.hostname:
         raise LinkError("To nie wygląda na link. Wklej cały adres oferty, zaczynający się od https://")
-    provider = provider_for(parts.netloc)
+    try:
+        port = parts.port
+    except ValueError:
+        port = -1
+    if parts.username or parts.password or port not in (None, 80, 443):
+        raise LinkError("To nie wygląda na link do biura podróży.")
+    provider = provider_for(parts.hostname)
     if provider is None:
         raise LinkError("Obsługujemy linki z ITAKA, TUI, Rainbow (r.pl) i Wakacje.pl.")
     parser = {
@@ -250,8 +256,11 @@ def _itaka(link: OfferLink, parts) -> OfferLink:
     qs = parse_qs(parts.query)
     if qs.get("id"):
         offer_id = qs["id"][0]
-        while "%" in offer_id:  # the site encodes it twice
-            offer_id = unquote(offer_id)
+        for _ in range(3):  # the site encodes it twice
+            decoded = unquote(offer_id)
+            if decoded == offer_id:
+                break
+            offer_id = decoded
         link.external_id = offer_id
         info = decode_itaka_id(offer_id)
         link.hotel_code = link.hotel_code or info.get("hotel_code")

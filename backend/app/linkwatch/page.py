@@ -144,14 +144,19 @@ def _candidates(html: str, link: OfferLink) -> list[dict]:
 
 def match_score(o: NormalizedOffer, link: OfferLink) -> int:
     """How well a normalized offer fits the link; -1 = contradicts it."""
+    if link.external_id and o.external_id == link.external_id:
+        return 100
+    # pages can carry other hotels (recommendations): require the same offer or hotel first
     score = 0
-    if link.external_id:
-        if o.external_id == link.external_id:
-            return 100
     if link.url_key and o.offer_url and any(k in o.offer_url for k in link.url_key_variants()):
         score += 50
     if link.external_id_prefix and o.external_id.startswith(link.external_id_prefix):
         score += 40
+    fragment = link.hotel_url_fragment()
+    if fragment and o.offer_url and fragment in o.offer_url:
+        score += 20
+    if score == 0:
+        return -1
     if link.departure_date:
         if o.departure_date != link.departure_date:
             return -1
@@ -233,9 +238,20 @@ def parse_offer_page(html: str, link: OfferLink) -> PageResult:
     return PageResult(False, title=title, reason="Nie udało się odczytać ceny ze strony oferty.", candidates=len(cands))
 
 
+async def _agency_only(request: httpx.Request) -> None:
+    """Every request, redirects included, must go to an agency site (no internal addresses)."""
+    from app.linkwatch.links import provider_for
+
+    if request.url.scheme not in ("http", "https") or provider_for(request.url.host or "") is None:
+        raise httpx.UnsupportedProtocol(f"refused non-agency host {request.url.host!r}")
+
+
 async def fetch_html(url: str, client: httpx.AsyncClient | None = None) -> str:
     own = client is None
-    client = client or httpx.AsyncClient(timeout=30.0, follow_redirects=True, headers=HEADERS)
+    client = client or httpx.AsyncClient(
+        timeout=30.0, follow_redirects=True, max_redirects=5, headers=HEADERS,
+        event_hooks={"request": [_agency_only]},
+    )
     try:
         r = await client.get(url)
         r.raise_for_status()

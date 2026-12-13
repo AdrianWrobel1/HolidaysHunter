@@ -54,6 +54,8 @@ export interface VacationQuery extends VacationPrefs {
   window_sort: 'ratio' | 'length';
   limit?: number;
   save?: boolean;
+  window_start?: string | null;
+  window_end?: string | null;
 }
 
 export interface VacationWindow {

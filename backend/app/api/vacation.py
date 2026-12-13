@@ -41,6 +41,9 @@ class VacationQuery(VacationPrefs):
     sort: str = Field("ratio", pattern="^(ratio|rest|price|leave)$")
     window_sort: str = Field("ratio", pattern="^(ratio|length)$")
     limit: int = Field(40, ge=1, le=200)
+    # only offers inside this period off (a picked window); counts above still cover everything
+    window_start: date | None = None
+    window_end: date | None = None
     save: bool = Field(False, description="Zapisz grafik i województwo w profilu")
 
 
@@ -187,6 +190,12 @@ async def plan(q: VacationQuery, session: AsyncSession = Depends(get_session)):
             cheapest_offer_id=str(cheapest.id) if cheapest else None,
         ))
 
+    if q.window_start and q.window_end:
+        tail = timedelta(days=1 if q.buffer_after_return else 0)
+        fitting = [
+            (o, f) for o, f in fitting
+            if o.departure_date >= q.window_start and o.return_date + tail <= q.window_end
+        ]
     key = SORTS[q.sort]
     fitting.sort(key=lambda of: key(of[1], float(of[0].price_per_person)))
     seen: set[tuple] = set()

@@ -158,5 +158,8 @@ async def test_plan_api_ranks_by_leave_efficiency(country):
         assert data["windows"] and data["offers_fitting"] == 2
         r = await c.post("/api/vacation/plan", json={**body, "sort": "price"})
         assert [o["offer"]["hotel_name"] for o in r.json()["offers"]][0] == "Piatek-Wtorek"
+        win = {**body, "window_start": str(base + timedelta(days=5)), "window_end": str(base + timedelta(days=12))}
+        r = await c.post("/api/vacation/plan", json=win)
+        assert [o["offer"]["hotel_name"] for o in r.json()["offers"]] == ["Piatek-Wtorek"]
         cal = await c.get("/api/vacation/calendar", params={"year": 2027, "voivodeship": "śląskie"})
         assert cal.status_code == 200 and len(cal.json()["holidays"]) == 14

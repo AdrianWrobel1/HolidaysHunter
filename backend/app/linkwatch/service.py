@@ -88,6 +88,7 @@ async def find_offer(session: AsyncSession, link: OfferLink) -> tuple[Offer | No
         rows = (
             await session.execute(base.where(Offer.external_id.startswith(link.external_id_prefix)))
         ).scalars().all()
+        rows = [o for o in rows if not link.airport or canonical_airport(o.departure_city) == link.airport]
         if rows:
             return sorted(rows, key=lambda o: _rank(o, link))[0], "same_trip"
 
@@ -273,11 +274,13 @@ async def check_link(
         found, kind = await find_offer(session, link)
         if found is not None and (found.is_available or offer is None):
             await _attach_offer(session, watch, found, kind, now)
+            await _target_alert(watch, sender)
             return
     if offer is not None and offer.is_available:
         _copy_trip(watch, offer)
         watch.status = "hotel" if watch.match_kind == "same_hotel" else "matched"
         record_price(watch, offer.price_per_person, offer.price_total, True, "import", now)
+        await _target_alert(watch, sender)
         return
     if read_page is None:
         return
@@ -292,6 +295,32 @@ async def check_link(
         watch.last_error = watch.last_error or "Biuro nie ma już tej oferty."
     if result.offer is not None and watch.offer_id is None:
         await _page_alert(session, watch, before, sender)
+
+
+async def _target_alert(watch: LinkWatch, sender: Sender | None) -> None:
+    """Imported matches: the watchlist alerts on drops; this adds "your target price is reached"
+    once per new low at or under the target (last_notified_price remembers it)."""
+    price, target = watch.last_price_per_person, watch.target_price_per_person
+    if price is None or target is None or price > target:
+        return
+    if watch.last_notified_price is not None and price >= watch.last_notified_price:
+        return
+    if sender is None:
+        from app.deals.alerts import _default_sender
+
+        sender = _default_sender
+    name = html_lib.escape(watch.hotel_name or watch.title or "Obserwowana oferta")
+    text = (
+        f"🎯 <b>{name}</b>\n"
+        f"Cena <b>{int(price)} zł/os.</b> jest już na Twoim celu ({int(target)} zł/os.)\n"
+        f"Wylot {watch.departure_date or '?'}, {watch.nights or '?'} nocy, {html_lib.escape(watch.departure_city or '?')}\n"
+        f"<a href=\"{html_lib.escape(watch.url)}\">Otwórz ofertę</a>"
+    )
+    try:
+        if await sender(text, None):
+            watch.last_notified_price = price
+    except Exception:
+        logger.exception("linkwatch: target alert failed for %s", watch.id)
 
 
 async def _page_alert(session: AsyncSession, watch: LinkWatch, before: Decimal | None, sender: Sender | None) -> None:
@@ -327,7 +356,9 @@ async def _page_alert(session: AsyncSession, watch: LinkWatch, before: Decimal |
         logger.exception("linkwatch: alert failed for %s", watch.id)
 
 
-async def resolve_after_import(session: AsyncSession, provider: str, now: datetime | None = None) -> int:
+async def resolve_after_import(
+    session: AsyncSession, provider: str, now: datetime | None = None, sender: Sender | None = None
+) -> int:
     """Match pending links of this provider against what the import just saved."""
     now = now or datetime.now(UTC)
     rows = (
@@ -335,7 +366,11 @@ async def resolve_after_import(session: AsyncSession, provider: str, now: dateti
             select(LinkWatch).where(
                 LinkWatch.active.is_(True),
                 LinkWatch.provider == provider,
-                or_(LinkWatch.offer_id.is_(None), LinkWatch.status.in_(("gone", "hotel"))),
+                or_(
+                    LinkWatch.offer_id.is_(None),
+                    LinkWatch.status.in_(("gone", "hotel")),
+                    LinkWatch.target_price_per_person.is_not(None),
+                ),
             )
         )
     ).scalars().all()
@@ -348,9 +383,11 @@ async def resolve_after_import(session: AsyncSession, provider: str, now: dateti
         found, kind = await find_offer(session, link)
         if found is not None and found.is_available and (w.offer_id != found.id or w.status == "gone"):
             await _attach_offer(session, w, found, kind, now)
+            await _target_alert(w, sender)
             matched += 1
         elif w.offer is not None and w.offer.is_available:
             record_price(w, w.offer.price_per_person, w.offer.price_total, True, "import", now)
+            await _target_alert(w, sender)
     return matched
 
 

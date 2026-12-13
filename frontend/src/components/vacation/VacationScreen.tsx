@@ -83,16 +83,26 @@ function VacationInner() {
     }),
     [v, nights, countries, airports, party, prefs.adults, prefs.children, prefs.budget_pp_max, sort, windowSort],
   );
-  const deferred = useDeferredValue(query);
-  const plan = useQuery({ queryKey: ['vacation-plan', deferred], queryFn: () => fetchVacationPlan(deferred) });
+  // okna liczymy zawsze dla całego zakresu; oferty: dla wybranego okna (na serwerze, przed limitem)
+  const offersQuery: VacationQuery = useMemo(
+    () => (picked ? { ...query, window_start: picked.start, window_end: picked.end } : query),
+    [query, picked],
+  );
+  const deferredWindows = useDeferredValue(query);
+  const deferredOffers = useDeferredValue(offersQuery);
+  const plan = useQuery({ queryKey: ['vacation-plan', deferredWindows], queryFn: () => fetchVacationPlan(deferredWindows) });
+  const picks = useQuery({
+    queryKey: ['vacation-plan', deferredOffers],
+    queryFn: () => fetchVacationPlan(deferredOffers),
+    enabled: !!picked,
+  });
+  const offerPlan = picked ? picks : plan;
   const saveSchedule = useMutation({
     mutationFn: () => save.mutateAsync({ ...prefs, vacation: v }),
     onSuccess: () => setSaved(true),
   });
 
-  const offers = (plan.data?.offers ?? []).filter(
-    ({ offer }) => !picked || (offer.departure_date >= picked.start && offer.return_date <= picked.end),
-  );
+  const offers = offerPlan.data?.offers ?? [];
   const toggle = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 
   return (
@@ -258,13 +268,13 @@ function VacationInner() {
               </Chip>
             ))}
           </div>
-          {plan.data && (
+          {offerPlan.data && (
             <p className="text-xs text-muted-foreground" aria-live="polite">
-              {plan.data.offers_fitting.toLocaleString('pl-PL')} z {plan.data.offers_considered.toLocaleString('pl-PL')} ofert mieści się w urlopie
-              {plan.data.truncated ? ' · przejrzeliśmy pierwsze 20 tys., zawęź filtry' : ''}
+              {offerPlan.data.offers_fitting.toLocaleString('pl-PL')} z {offerPlan.data.offers_considered.toLocaleString('pl-PL')} ofert mieści się w urlopie
+              {offerPlan.data.truncated ? ' · przejrzeliśmy pierwsze 20 tys., zawęź filtry' : ''}
             </p>
           )}
-          {plan.isPending ? (
+          {offerPlan.isPending ? (
             <div className="flex flex-col gap-2">
               {[0, 1, 2].map((i) => (
                 <OfferListCardSkeleton key={i} />

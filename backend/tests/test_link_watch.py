@@ -244,3 +244,99 @@ async def test_api_add_list_delete(session):
         assert r.status_code == 422 and "ITAKA" in r.json()["detail"]
         r = await c.delete(f"/api/links/{body['id']}")
         assert r.status_code == 204
+
+
+# --- review fixes ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "http://itaka.pl:80@127.0.0.1:8080/wczasy/test,HOTEL/",
+        "https://user:pw@www.itaka.pl/wczasy/a/b/hotel,CODE/",
+        "https://www.itaka.pl:8443/wczasy/a/b/hotel,CODE/",
+        "https://itaka.pl.evil.com/wczasy/a/b/hotel,CODE/",
+    ],
+)
+def test_links_to_other_hosts_are_refused(bad):
+    with pytest.raises(LinkError):
+        parse_offer_link(bad)
+
+
+def test_itaka_id_decoding_terminates():
+    link = parse_offer_link("https://www.itaka.pl/wczasy/a/b/hotel,CODE/?id=%25")
+    assert link.external_id == "%"
+
+
+async def test_fetch_refuses_redirect_to_internal_host():
+    from app.linkwatch.page import fetch_html
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "www.itaka.pl":
+            return httpx.Response(302, headers={"location": "http://127.0.0.1:8000/admin"})
+        raise AssertionError("internal host must not be requested")
+
+    from app.linkwatch.page import _agency_only
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), follow_redirects=True, event_hooks={"request": [_agency_only]}
+    ) as client:
+        with pytest.raises(httpx.UnsupportedProtocol):
+            await fetch_html("https://www.itaka.pl/wczasy/a/b/hotel,CODE/", client)
+
+
+def test_page_candidate_of_another_hotel_is_ignored():
+    from app.providers.schemas import NormalizedOffer
+    from app.linkwatch.page import match_score
+
+    link = parse_offer_link(
+        "https://www.wakacje.pl/oferty/turcja/side/club-side-coast-15957.html?od-2027-10-20,7-dni,z-katowic"
+    )
+    other = NormalizedOffer(
+        external_id="wak:99999:2027-10-20:7n:KTW:all-inclusive:X", provider=Provider.WAKACJE_PL, title="Inny",
+        country="Turcja", hotel_name="Inny", departure_date=date(2027, 10, 20), return_date=date(2027, 10, 27),
+        duration_nights=7, departure_city="Katowice", adults=2, meal_type="all_inclusive", transport_type="flight",
+        price_total=Decimal(4000), price_per_person=Decimal(2000),
+        offer_url="https://www.wakacje.pl/oferty/turcja/side/inny-99999.html",
+    )
+    assert match_score(other, link) == -1
+
+
+async def test_wakacje_prefix_match_respects_airport(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=70)
+    hid = str(int(tag, 16) % 10_000_000)
+    s.add(_offer(tag, external_id=f"wak:{hid}:{dep}:7n:WAW:all-inclusive:X", provider="wakacje_pl",
+                 url=f"https://www.wakacje.pl/oferty/x/hotel-{tag}-{hid}.html", dep=dep, city="Warszawa"))
+    await s.flush()
+    from app.linkwatch.service import find_offer
+
+    link = parse_offer_link(f"https://www.wakacje.pl/oferty/x/hotel-{tag}-{hid}.html?od-{dep},7-dni,z-katowic")
+    assert await find_offer(s, link) == (None, None)
+    link = parse_offer_link(f"https://www.wakacje.pl/oferty/x/hotel-{tag}-{hid}.html?od-{dep},7-dni,z-warszawy")
+    offer, kind = await find_offer(s, link)
+    assert offer is not None and kind == "same_trip"
+
+
+async def test_target_alert_for_imported_match(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    code, url = _tui_url(tag, dep)
+    offer = _offer(tag, external_id=code, url=url, dep=dep, price=2000)
+    s.add(offer)
+    await s.flush()
+    watch, _ = await add_link(s, url, read_page=_no_page, target_pp=Decimal(1995))
+    sent: list[str] = []
+
+    async def sender(text, _markup):
+        sent.append(text)
+        return True
+
+    await check_link(s, watch, read_page=_no_page, sender=sender)
+    assert not sent  # 2000 > 1995
+    offer.price_per_person = Decimal(1990)
+    await check_link(s, watch, read_page=_no_page, sender=sender)
+    assert len(sent) == 1 and "1990" in sent[0]
+    await check_link(s, watch, read_page=_no_page, sender=sender)
+    assert len(sent) == 1  # same price: no repeat
+    await s.execute(delete(OfferWatchlist).where(OfferWatchlist.offer_id == offer.id))
