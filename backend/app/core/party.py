@@ -21,8 +21,9 @@ ADULT_AGE = 18
 # Birth date sent for adults. Providers only use it to check "adult"; Rainbow's own
 # default is ~30 years old.
 ADULT_BIRTH_DATE = date(1990, 1, 1)
-# Providers whose search pages take the children's birth dates (checked live Dec 2026).
-FAMILY_PRICING_PROVIDERS = frozenset({"itaka", "rainbow"})
+# Providers whose search takes the children's birth dates (checked live Dec 2026; TUI via
+# its JSON search API). Wakacje.pl blocks automated requests, so it has no family prices.
+FAMILY_PRICING_PROVIDERS = frozenset({"itaka", "rainbow", "tui"})
 
 
 def age_on(birth: date, day: date) -> int:

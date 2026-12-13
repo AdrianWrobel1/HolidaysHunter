@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.search_profile import scoped_key
 from app.enrichment.store import upsert
 from app.models.enrichment import AppSetting
 
@@ -124,7 +125,7 @@ class UserPreferences(BaseModel):
     child_ages: list[int] = Field(default_factory=list, description="Wiek dzieci w dniu wyjazdu")
     # Exact birth dates make family prices exact; without them ages are used (app.core.party).
     child_birth_dates: list[date] = Field(default_factory=list, description="Daty urodzenia dzieci")
-    family_pricing: bool = Field(True, description="Pobieraj ceny dla mojej rodziny (ITAKA, Rainbow)")
+    family_pricing: bool = Field(True, description="Pobieraj ceny dla mojej rodziny (ITAKA, Rainbow, TUI)")
     budget_total_max: int | None = Field(None, ge=0, description="Budżet na cały wyjazd dla wszystkich (zł)")
     airports_strict: bool = Field(False, description="Także w Szukaj pokazuj tylko wyloty z moich lotnisk")
     weather: WeatherPrefs = Field(default_factory=WeatherPrefs)
@@ -192,11 +193,15 @@ def policy_min_score(policy: str | None, alert: AlertSettings) -> int | None:
     }.get(policy or "HIGH_AND_MUST_SEE", alert.good_deal_score)
 
 
-async def load_preferences(session: AsyncSession) -> UserPreferences:
-    raw = await _load(session, PREFERENCES_KEY)
+async def load_preferences(session: AsyncSession, profile_id: str | None = None) -> UserPreferences:
+    """Preferences of the given search profile (default: the request's current profile)."""
+    raw = await _load(session, scoped_key(PREFERENCES_KEY, profile_id))
     return UserPreferences.model_validate(raw) if raw else UserPreferences()
 
 
-async def save_preferences(session: AsyncSession, value: UserPreferences) -> UserPreferences:
-    await upsert(session, AppSetting, "key", {"key": PREFERENCES_KEY, "value": value.model_dump(mode="json")})
+async def save_preferences(
+    session: AsyncSession, value: UserPreferences, profile_id: str | None = None
+) -> UserPreferences:
+    key = scoped_key(PREFERENCES_KEY, profile_id)
+    await upsert(session, AppSetting, "key", {"key": key, "value": value.model_dump(mode="json")})
     return value

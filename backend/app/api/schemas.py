@@ -248,6 +248,7 @@ class TravelProfileResponse(BaseModel):
     transport_types: list[str] | None = None
     notification_policy: str = "HIGH_AND_MUST_SEE"
     is_active: bool
+    search_profile_id: str = "main"
     created_at: datetime
     updated_at: datetime
 

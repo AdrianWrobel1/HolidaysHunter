@@ -84,7 +84,7 @@ export function PartyEditor({ p, set }: { p: UserPreferences; set: (patch: Parti
           <span>
             Pobieraj ceny dla mojej rodziny
             <span className="block text-xs text-muted-foreground">
-              ITAKA i Rainbow liczą cenę z wieku dzieci, więc „Okazje” pokażą kwotę za całą rodzinę. TUI i Wakacje.pl na razie tylko dla 2 dorosłych.
+              ITAKA, Rainbow i TUI liczą cenę z wieku dzieci, więc „Okazje” pokażą kwotę za całą rodzinę. Wakacje.pl blokuje automatyczne pobieranie, więc tam tylko ceny dla 2 dorosłych.
             </span>
           </span>
         </label>

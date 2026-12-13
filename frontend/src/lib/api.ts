@@ -22,6 +22,7 @@ import type {
   PlanB,
   VerifyOfferResponse,
   WhyNoAlert,
+  SearchProfilesResponse,
 } from '@/types/api';
 import {
   AlertsListResponse,
@@ -641,3 +642,14 @@ export interface CalendarParams {
   price_max?: number;
 }
 export const fetchCalendar = (p: CalendarParams) => getJson<CalendarResponse>(`/calendar${toSearch({ ...p })}`);
+
+// --- profile wyszukiwania ("dla kogo szukam"); aktywny profil = ciasteczko hh_profile ---
+export const fetchSearchProfiles = () => getJson<SearchProfilesResponse>('/search-profiles');
+export const createSearchProfile = (body: { name: string; emoji?: string | null; telegram_chat_id?: string | null; copy_from?: string | null }) =>
+  sendJson<SearchProfilesResponse>('POST', '/search-profiles', body);
+export const updateSearchProfile = (id: string, body: { name?: string; emoji?: string | null; telegram_chat_id?: string | null }) =>
+  sendJson<SearchProfilesResponse>('PATCH', `/search-profiles/${encodeURIComponent(id)}`, body);
+export const deleteSearchProfile = (id: string) =>
+  sendJson<SearchProfilesResponse>('DELETE', `/search-profiles/${encodeURIComponent(id)}`);
+export const activateSearchProfile = (id: string) =>
+  sendJson<SearchProfilesResponse>('POST', `/search-profiles/${encodeURIComponent(id)}/activate`);

@@ -9,6 +9,14 @@ Saved search   -> message once when a matching offer is a real deal (deal
                   score >= the profile's threshold), and again only if that
                   offer then gets meaningfully cheaper.
 
+Watched hotel -> message when the hotel's cheapest price falls below the user's target
+                  (or, without a target, by the watch thresholds below the last
+                  price we told them about), and when a sold-out hotel is back.
+
+Each search profile ("dla kogo szukam", app.services.search_profiles_service) gets
+only offers priced for its own party, never anything on its blacklist, and its
+messages go to its own Telegram chat when it has one.
+
 Every candidate must pass app.deals.validation first. Variants of the same
 hotel and date (other airports, other agencies) are merged into one message,
 and each saved search sends at most MAX_PER_PROFILE messages per import plus
@@ -21,7 +29,7 @@ import html
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -37,8 +45,25 @@ from app.models.offer import Offer
 from app.models.saved_search_notification import SavedSearchNotification
 from app.models.travel_profile import TravelProfile
 from app.models.watchlist import OfferIgnore, OfferWatchlist
-from app.services.app_settings_service import AlertSettings, load_alert_settings, policy_min_score
+from app.core.party import Party, party_from_preferences, party_key_periods
+from app.core.search_profile import MAIN_PROFILE
+from app.services.app_settings_service import (
+    AlertSettings,
+    load_alert_settings,
+    load_preferences,
+    policy_min_score,
+)
+from app.services.personal_service import (
+    Blacklist,
+    WatchedHotels,
+    hotel_condition,
+    hotel_norm,
+    load_blacklist,
+    load_watched_hotels,
+    save_watched_hotels,
+)
 from app.services.scoring_service import offer_matches_profile
+from app.services.search_profiles_service import SearchProfile, load_search_profiles
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +93,55 @@ _MEAL_LABELS = {
 
 
 @dataclass
+class Audience:
+    """Who an alert is for: one search profile with its blacklist and party."""
+
+    profile: SearchProfile
+    blacklist: Blacklist
+    party: Party | None
+    party_keys: frozenset[str]
+    show_name: bool = False
+
+    def party_ok(self, offer: Offer) -> bool:
+        key = getattr(offer, "party_key", "") or ""
+        if self.party is None:
+            return key == ""
+        return key in self.party_keys
+
+    def hides(self, offer: Offer) -> bool:
+        return self.blacklist.hides(offer)
+
+    def sees(self, offer: Offer) -> bool:
+        return self.party_ok(offer) and not self.hides(offer)
+
+
+async def load_audiences(session: AsyncSession, now: datetime | None = None) -> dict[str, Audience]:
+    """Every search profile, ready for filtering alerts."""
+    today = (now or datetime.now(UTC)).date()
+    profiles = await load_search_profiles(session)
+    out: dict[str, Audience] = {}
+    for p in profiles:
+        party = party_from_preferences(await load_preferences(session, p.id), today)
+        keys = (
+            frozenset(k for _, _, k in party_key_periods(party, today, today + timedelta(days=800)))
+            if party
+            else frozenset()
+        )
+        out[p.id] = Audience(
+            profile=p,
+            blacklist=await load_blacklist(session, p.id),
+            party=party,
+            party_keys=keys,
+            show_name=len(profiles) > 1,
+        )
+    return out
+
+
+def _main_audience(audiences: dict[str, Audience]) -> Audience | None:
+    return audiences.get(MAIN_PROFILE)
+
+
+@dataclass
 class PendingAlert:
     offer: Offer
     alert_type: AlertType
@@ -79,6 +153,11 @@ class PendingAlert:
     mark_sent: Callable[[], None] | None = None
     # price confirmation and changed conditions, filled in just before sending
     trust_lines: list[str] = field(default_factory=list)
+    audience: Audience | None = None
+
+    @property
+    def chat_id(self) -> str | None:
+        return self.audience.profile.telegram_chat_id if self.audience else None
 
 
 def _pln(value) -> str:
@@ -114,6 +193,9 @@ def format_offer_message(alert: PendingAlert) -> str:
     if getattr(o, "child_ages", None):
         people += f" ({', '.join(str(a) for a in o.child_ages)} l.)"
     lines = [f"<b>{e(alert.headline)}</b>"]
+    if alert.audience is not None and alert.audience.show_name:
+        who = alert.audience.profile
+        lines.append(f"👤 Dla: {e(((who.emoji + ' ') if who.emoji else '') + who.name)}")
     if alert.profile is not None:
         lines.append(f"🔎 Wyszukiwanie: {e(alert.profile.name)}")
     lines += [
@@ -195,8 +277,13 @@ def _search_marker(
 
 
 async def _watch_alerts(
-    session: AsyncSession, offers: dict, now: datetime, cfg: AlertSettings | None = None
+    session: AsyncSession,
+    offers: dict,
+    now: datetime,
+    cfg: AlertSettings | None = None,
+    audience: Audience | None = None,
 ) -> list[PendingAlert]:
+    """Watched offers belong to the main profile: its blacklist applies, its chat is used."""
     cfg = cfg or AlertSettings()
     rows = (
         await session.execute(select(OfferWatchlist).where(OfferWatchlist.offer_id.in_(list(offers))))
@@ -207,6 +294,8 @@ async def _watch_alerts(
         if row.offer_id in ignored:
             continue  # "Ignoruj" wins over an older "Obserwuj"
         offer = offers[row.offer_id]
+        if audience is not None and audience.hides(offer):
+            continue
         current = Decimal(offer.price_per_person)
         if row.last_notified_price is None:
             row.last_notified_price = current
@@ -230,13 +319,14 @@ async def _watch_alerts(
                 lines=[f"Było {_pln(baseline)}/os., teraz {_pln(current)}/os.", *_deal_lines(offer)],
                 previous_price=baseline,
                 mark_sent=_watch_marker(row, current, offer.deal_score),
+                audience=audience,
             )
         )
     return out
 
 
 async def _back_in_stock_alerts(
-    session: AsyncSession, reappeared: Sequence[Offer], now: datetime
+    session: AsyncSession, reappeared: Sequence[Offer], now: datetime, audience: Audience | None = None
 ) -> list[PendingAlert]:
     """Watched offers that disappeared and are bookable again."""
     by_id = {o.id: o for o in reappeared if o.id is not None}
@@ -252,6 +342,8 @@ async def _back_in_stock_alerts(
         if row.offer_id in ignored:
             continue
         offer = by_id[row.offer_id]
+        if audience is not None and audience.hides(offer):
+            continue
         check = validate_offer(offer, now=now)
         if not check.ok:
             logger.info("Back-in-stock alert held for %s: %s", offer.id, "; ".join(check.problems))
@@ -270,14 +362,19 @@ async def _back_in_stock_alerts(
                 lines=[f"Cena teraz {_pln(current)}/os.", *_deal_lines(offer)],
                 previous_price=Decimal(row.last_notified_price) if row.last_notified_price else None,
                 mark_sent=mark,
+                audience=audience,
             )
         )
     return out
 
 
 async def _search_alerts(
-    session: AsyncSession, offers: dict, now: datetime, cfg: AlertSettings | None = None
-) -> tuple[list[PendingAlert], list[tuple[str, list[Callable[[], None]]]]]:
+    session: AsyncSession,
+    offers: dict,
+    now: datetime,
+    cfg: AlertSettings | None = None,
+    audiences: dict[str, Audience] | None = None,
+) -> tuple[list[PendingAlert], list[tuple[str, list[Callable[[], None]], Audience | None]]]:
     cfg = cfg or AlertSettings()
     profiles = (
         await session.execute(select(TravelProfile).where(TravelProfile.is_active.is_(True)))
@@ -286,15 +383,28 @@ async def _search_alerts(
         return [], []
     ignored = await _ignored_offer_ids(session, list(offers))
     alerts: list[PendingAlert] = []
-    summaries: list[tuple[str, list[Callable[[], None]]]] = []
+    summaries: list[tuple[str, list[Callable[[], None]], Audience | None]] = []
+    audiences = audiences or {}
 
     for profile in profiles:
         min_score = policy_min_score(profile.notification_policy, cfg)
         if min_score is None:
             continue
+        owner = getattr(profile, "search_profile_id", None) or MAIN_PROFILE
+        audience = audiences.get(owner)
+        if audiences and audience is None:
+            continue  # the search belongs to a deleted profile
+        # A search that sets travellers itself decides the party; otherwise the owner's
+        # party does (a family profile is told about family prices only).
+        explicit_party = profile.adults is not None or profile.children is not None
         matching = [
             o for o in offers.values()
-            if o.id not in ignored and offer_matches_profile(o, profile)
+            if o.id not in ignored
+            and offer_matches_profile(o, profile)
+            and (
+                audience is None
+                or (not audience.hides(o) and (explicit_party or audience.party_ok(o)))
+            )
         ]
         if not matching:
             continue
@@ -340,6 +450,7 @@ async def _search_alerts(
                         headline=f"🔥 {label} ({o.deal_score}/100)",
                         lines=_deal_lines(o),
                         profile=profile,
+                        audience=audience,
                     )
                 )
             else:
@@ -357,6 +468,7 @@ async def _search_alerts(
                         lines=[f"Było {_pln(prev_price)}/os., teraz {_pln(current)}/os.", *_deal_lines(o)],
                         profile=profile,
                         previous_price=Decimal(prev_price),
+                        audience=audience,
                     )
                 )
 
@@ -371,24 +483,148 @@ async def _search_alerts(
                     f"🔎 <b>{html.escape(profile.name)}</b>: jeszcze {len(rest)} pasujących "
                     "okazji, zobacz je w aplikacji.",
                     [a.mark_sent for a in rest],
+                    audience,
                 )
             )
     return alerts, summaries
 
 
-Sender = Callable[[str, dict | None], Awaitable[bool]]
+async def _hotel_sold_out_before(
+    session: AsyncSession, name: str, country: str, audience: Audience, back_ids: set, today
+) -> bool:
+    """True when, apart from the offers that just came back, the hotel had nothing bookable
+    for this profile (so "back in stock" is news, not one more date among many)."""
+    from sqlalchemy import func
+
+    conds = [
+        hotel_condition(name, country),
+        Offer.is_available.is_(True),
+        Offer.departure_date >= today,
+    ]
+    if back_ids:
+        conds.append(Offer.id.not_in(list(back_ids)))
+    if audience.party is None:
+        conds.append(Offer.party_key == "")
+    else:
+        conds.append(Offer.party_key.in_(sorted(audience.party_keys)))
+    n = (await session.execute(select(func.count(Offer.id)).where(*conds))).scalar_one()
+    return n == 0
 
 
-async def _default_sender(text: str, reply_markup: dict | None) -> bool:
+async def _watched_hotel_alerts(
+    session: AsyncSession,
+    offers: dict,
+    reappeared: Sequence[Offer],
+    now: datetime,
+    cfg: AlertSettings,
+    audiences: dict[str, Audience],
+) -> tuple[list[PendingAlert], list[tuple[str, WatchedHotels]]]:
+    """Alerts for every profile's watched hotels; also returns the lists to save afterwards
+    (baselines are taken silently, like for watched offers)."""
+    alerts: list[PendingAlert] = []
+    to_save: list[tuple[str, WatchedHotels]] = []
+    pool = {o.id: o for o in [*offers.values(), *reappeared] if o.id is not None}
+    if not pool:
+        return alerts, to_save
+    ignored = await _ignored_offer_ids(session, list(pool))
+    back_by_key: dict[tuple, set] = {}
+    for o in reappeared:
+        if o.id is not None:
+            back_by_key.setdefault((hotel_norm(o.hotel_name), o.country), set()).add(o.id)
+
+    for pid, audience in audiences.items():
+        data = await load_watched_hotels(session, pid)
+        if not data.hotels:
+            continue
+        to_save.append((pid, data))
+        by_key = {h.key: h for h in data.hotels}
+        best: dict[tuple, Offer] = {}
+        for o in pool.values():
+            k = (hotel_norm(o.hotel_name), o.country)
+            if k not in by_key or o.id in ignored or not o.is_available or not audience.sees(o):
+                continue
+            if not validate_offer(o, now=now).ok:
+                continue
+            if k not in best or o.price_per_person < best[k].price_per_person:
+                best[k] = o
+
+        for k, o in best.items():
+            h = by_key[k]
+            current = float(o.price_per_person)
+            back_ids = {i for i in back_by_key.get(k, set()) if audience.sees(pool[i])}
+            headline: str | None = None
+            lines: list[str] = []
+            if back_ids and await _hotel_sold_out_before(
+                session, h.name, h.country, audience, back_ids, now.date()
+            ):
+                headline = f"🔁 Obserwowany hotel znów dostępny: {h.name}"
+                lines = [f"Najtaniej {_pln(current)}/os."]
+            elif h.target_pp:
+                below = current <= h.target_pp
+                last = h.last_alert_pp
+                further = last is None or (
+                    current < last
+                    and (last - current) / last * 100 >= cfg.watch_min_drop_pct
+                    and last - current >= cfg.watch_min_drop_pln
+                )
+                if below and further:
+                    headline = f"🎯 {h.name}: cena poniżej Twojego progu"
+                    lines = [f"Teraz {_pln(current)}/os., Twój próg {_pln(h.target_pp)}/os."]
+                    if last is not None:
+                        lines.append(f"Ostatnio pisaliśmy o {_pln(last)}/os.")
+            else:
+                last = h.last_alert_pp
+                if last is None:
+                    h.last_alert_pp = current  # baseline, no message
+                    continue
+                drop = last - current
+                if drop > 0 and drop / last * 100 >= cfg.watch_min_drop_pct and drop >= cfg.watch_min_drop_pln:
+                    headline = f"📉 Obserwowany hotel potaniał o {drop / last * 100:.0f}%"
+                    lines = [f"Było {_pln(last)}/os., teraz {_pln(current)}/os."]
+            if headline is None:
+                continue
+
+            def mark(h=h, current=current) -> None:
+                h.last_alert_pp = current
+                h.last_alert_at = now
+
+            alerts.append(
+                PendingAlert(
+                    offer=o,
+                    alert_type=AlertType.REAPPEARED if headline.startswith("🔁") else AlertType.PRICE_DROP,
+                    headline=headline,
+                    lines=[*lines, *_deal_lines(o)],
+                    previous_price=Decimal(str(h.last_alert_pp)) if h.last_alert_pp else None,
+                    mark_sent=mark,
+                    audience=audience,
+                )
+            )
+    return alerts, to_save
+
+
+# send(text, reply_markup) for the main chat; send(text, reply_markup, chat_id=...) for a
+# search profile with its own Telegram chat.
+Sender = Callable[..., Awaitable[bool]]
+
+
+async def _send(send: Sender, text: str, markup: dict | None, audience: Audience | None) -> bool:
+    chat = audience.profile.telegram_chat_id if audience else None
+    if chat:
+        return await send(text, markup, chat_id=chat)
+    return await send(text, markup)
+
+
+async def _default_sender(text: str, reply_markup: dict | None, chat_id: str | None = None) -> bool:
     from app.core.config import settings
     from app.notifications.telegram_bot import telegram_bot_listener
 
-    if not (settings.telegram_bot_token and settings.telegram_chat_id):
+    chat = chat_id or settings.telegram_chat_id
+    if not (settings.telegram_bot_token and chat):
         return False
     if not telegram_bot_listener.get_enabled():
         return False
     return await telegram_bot_listener.send_message(
-        chat_id=settings.telegram_chat_id,
+        chat_id=chat,
         text=text,
         reply_markup=reply_markup,
         disable_web_page_preview=True,
@@ -421,16 +657,29 @@ async def evaluate_deal_alerts(
     if not by_id:
         return []
     cfg = await load_alert_settings(session)
-    back = await _back_in_stock_alerts(session, reappeared, now)
+    audiences = await load_audiences(session, now)
+    main = _main_audience(audiences)
+    back = await _back_in_stock_alerts(session, reappeared, now, main)
     back_ids = {a.offer.id for a in back}
     pending = back + [
-        a for a in await _watch_alerts(session, by_id, now, cfg) if a.offer.id not in back_ids
+        a for a in await _watch_alerts(session, by_id, now, cfg, main) if a.offer.id not in back_ids
     ]
-    search_alerts, summaries = await _search_alerts(session, by_id, now, cfg)
+    search_alerts, summaries = await _search_alerts(session, by_id, now, cfg, audiences)
+    hotel_alerts, hotel_lists = await _watched_hotel_alerts(
+        session, by_id, reappeared, now, cfg, audiences
+    )
+    # an alert about that offer for the same person already covers the hotel
+    covered = {(a.offer.id, a.audience.profile.id if a.audience else None) for a in pending + search_alerts}
+    for a in hotel_alerts:
+        if (a.offer.id, a.audience.profile.id if a.audience else None) in covered:
+            if a.mark_sent:
+                a.mark_sent()  # the person hears about this price anyway
+            continue
+        pending.append(a)
     # a watched-offer alert already covers that offer
-    watched = {a.offer.id: a for a in pending}
+    watched = {(a.offer.id, a.audience.profile.id if a.audience else None): a for a in pending}
     for a in search_alerts:
-        w = watched.get(a.offer.id)
+        w = watched.get((a.offer.id, a.audience.profile.id if a.audience else None))
         if w is None:
             pending.append(a)
             continue
@@ -474,7 +723,7 @@ async def evaluate_deal_alerts(
     for a in pending:
         text = format_offer_message(a)
         try:
-            delivered = await send(text, _keyboard(a.offer.id))
+            delivered = await _send(send, text, _keyboard(a.offer.id), a.audience)
         except Exception:
             logger.exception("Sending alert for offer %s failed", a.offer.id)
             delivered = False
@@ -492,6 +741,7 @@ async def evaluate_deal_alerts(
             reasons_json={"reasons": a.lines},
             metadata_json={
                 "profile_name": a.profile.name if a.profile else None,
+                "search_profile": a.audience.profile.id if a.audience else None,
                 "previous_price": str(a.previous_price) if a.previous_price is not None else None,
                 "current_price": str(a.offer.price_per_person),
                 "deal": a.offer.deal_details,
@@ -501,15 +751,17 @@ async def evaluate_deal_alerts(
         )
         session.add(event)
         events.append(event)
-    for line, markers in summaries:
+    for line, markers, audience in summaries:
         try:
-            delivered = await send(line, None)
+            delivered = await _send(send, line, None, audience)
         except Exception:
             logger.exception("Sending alert summary failed")
             delivered = False
         if delivered:
             for mark in markers:
                 mark()
+    for pid, data in hotel_lists:
+        await save_watched_hotels(session, data, pid)
     await session.flush()
     if events:
         logger.info("Deal alerts: %d delivered", len(events))

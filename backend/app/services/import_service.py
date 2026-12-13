@@ -1,12 +1,12 @@
 import logging
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.party import Party, party_key
+from app.core.party import Party, party_key, party_key_periods
 from app.services.personal_service import remember_reappeared
 from app.models.enums import Provider, TransportType
 from app.models.offer import Offer
@@ -301,6 +301,13 @@ async def _find_existing_offer(
         return None
     by_variant.external_id = normalized.external_id
     return by_variant
+
+
+def _party_keys(party: Party) -> list[str]:
+    """Every party_key prices for ``party`` can carry on departures in the next ~2 years."""
+    today = datetime.now(timezone.utc).date()
+    keys = {k for _, _, k in party_key_periods(party, today - timedelta(days=1), today + timedelta(days=800))}
+    return sorted(keys)
 
 
 def _party_mismatch(normalized: NormalizedOffer, party: Party) -> str | None:
@@ -616,10 +623,11 @@ async def _mark_unavailable_rows(
     if party is None:
         stmt = stmt.where(Offer.party_key == "")
     else:
+        # Only this family's own keys: another profile's family with the same number of
+        # children but other ages is imported separately and must not be marked gone.
         stmt = stmt.where(
             Offer.party_key != "",
-            Offer.adults == party.adults,
-            Offer.children == party.children,
+            Offer.party_key.in_(_party_keys(party)),
         )
     if seen_row_ids:
         stmt = stmt.where(Offer.id.notin_(list(seen_row_ids)))
