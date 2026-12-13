@@ -64,6 +64,9 @@ class Purchase(BaseModel):
     duration_nights: int | None = None
     departure_city: str = ""
     meal_type: str = ""
+    # party the price was for; alternatives must be for the same party (None = older entry)
+    adults: int | None = None
+    children: int | None = None
     offer_url: str | None = None
     # tracking state
     lowest_seen_pp: float | None = None

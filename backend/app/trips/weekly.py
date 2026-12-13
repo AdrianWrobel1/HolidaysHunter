@@ -70,6 +70,16 @@ async def _price_at(session: AsyncSession, offer_ids: list, when: datetime) -> d
     return {oid: float(p) for oid, p in rows.all()}
 
 
+def _max_pp(prefs) -> float | None:
+    """Tighter of the per-person and the whole-trip budget (both are independent limits)."""
+    limits = []
+    if prefs.budget_pp_max:
+        limits.append(float(prefs.budget_pp_max))
+    if prefs.budget_total_max:
+        limits.append(float(prefs.budget_total_max) / max(1, prefs.adults + prefs.children))
+    return min(limits) if limits else None
+
+
 async def build_report(session: AsyncSession, now: datetime | None = None, max_items: int = 5) -> dict:
     now = now or datetime.now(UTC)
     since = now - timedelta(days=7)
@@ -105,7 +115,7 @@ async def build_report(session: AsyncSession, now: datetime | None = None, max_i
         date_to=d_to,
         nights_min=prefs.nights_min or 5,
         nights_max=prefs.nights_max or 14,
-        max_pp=prefs.budget_pp_max,
+        max_pp=_max_pp(prefs),
         airports=prefs.home_airports,
         meals=prefs.meals or None,
         min_stars=prefs.stars_min,

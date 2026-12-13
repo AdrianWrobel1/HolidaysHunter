@@ -227,6 +227,13 @@ async def test_go_anywhere_top3_diverse_with_reasons(ctx):
     assert any("Deal Score 85" in x for x in best["reasons"]) and best["diy"]["status"] in ("no_fare", "ok")
     assert "Egipt Second" in [o["title"] for o in r["more"]]
 
+    # a food allowance is deducted from the money left for the hotel
+    async with await _client() as c:
+        await c.put("/api/trips/diy-settings", json={"transfer_pp": 80, "luggage_pp": 250, "meals_pp_day": 50, "fare_max_age_days": 7})
+        r3 = (await c.post("/api/trips/anywhere", json=body)).json()
+    diy3 = next(o for o in r3["options"] + r3["more"] if o["kind"] == "flight_hotel")
+    assert diy3["hotel_budget_per_night"] == round((7000 - 1000 - 660 - 700) / 7)
+
     # blacklist removes a country from both packages and flight ideas
     async with await _client() as c:
         await c.post("/api/settings/blacklist/add", json={"kind": "country", "value": "Egipt"})
@@ -239,7 +246,9 @@ async def test_purchase_tracking_alerts_once_per_drop(ctx):
     o = _offer(tag, hotel="Bought Hotel", price=3000)
     twin = _offer(tag, hotel="Bought  hotel", price=2900, city="Warszawa")  # same trip, other airport
     twin.provider = "tui"
-    session.add_all([o, twin])
+    family = _offer(tag, hotel="Bought Hotel", price=1900, city="Gdańsk")  # 2+2 family price per head
+    family.children = 2
+    session.add_all([o, twin, family])
     await session.commit()
     async with await _client() as c:
         r = await c.post("/api/trips/purchases", json={"offer_id": str(o.id), "booking_ref": "ABC1"})
@@ -267,6 +276,15 @@ async def test_purchase_tracking_alerts_once_per_drop(ctx):
         assert lst[0]["best_now_pp"] == 2800 and lst[0]["lowest_seen_pp"] == 2800
         assert (await c.delete(f"/api/trips/purchases/{o.id}")).status_code == 204
         assert (await c.get("/api/trips/purchases")).json() == []
+
+
+def test_weekly_budget_uses_tighter_limit():
+    from app.services.app_settings_service import UserPreferences
+    from app.trips.weekly import _max_pp
+
+    assert _max_pp(UserPreferences()) is None
+    assert _max_pp(UserPreferences(budget_total_max=6000, adults=2)) == 3000
+    assert _max_pp(UserPreferences(budget_pp_max=2500, budget_total_max=6000, adults=2)) == 2500
 
 
 async def test_weekly_report_sections(ctx):

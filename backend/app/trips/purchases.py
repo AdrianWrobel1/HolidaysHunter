@@ -52,6 +52,8 @@ def snapshot(offer: Offer) -> dict:
         "departure_city": offer.departure_city,
         "meal_type": offer.meal_type,
         "offer_url": offer.offer_url,
+        "adults": offer.adults,
+        "children": offer.children,
     }
 
 
@@ -64,21 +66,21 @@ async def _offer(session: AsyncSession, offer_id: str) -> Offer | None:
 
 
 async def same_trip_elsewhere(session: AsyncSession, p: Purchase) -> Offer | None:
-    """Cheapest available offer for the same hotel, date, nights and board (any agency)."""
+    """Cheapest available offer for the same hotel, date, nights, board and party (any agency)."""
     if not p.departure_date or not p.hotel_name:
         return None
-    q = (
-        select(Offer)
-        .where(
-            hotel_condition(p.hotel_name, p.country),
-            Offer.departure_date == p.departure_date,
-            Offer.duration_nights == (p.duration_nights or 0),
-            Offer.meal_type == p.meal_type,
-            Offer.is_available.is_(True),
-        )
-        .order_by(Offer.price_per_person)
-        .limit(1)
-    )
+    conds = [
+        hotel_condition(p.hotel_name, p.country),
+        Offer.departure_date == p.departure_date,
+        Offer.duration_nights == (p.duration_nights or 0),
+        Offer.meal_type == p.meal_type,
+        Offer.is_available.is_(True),
+    ]
+    # Per-person prices are only comparable for the same party: a family price divided by
+    # adults + children is not bookable by two adults (and vice versa).
+    if p.adults is not None:
+        conds += [Offer.adults == p.adults, Offer.children == (p.children or 0)]
+    q = select(Offer).where(*conds).order_by(Offer.price_per_person).limit(1)
     return (await session.execute(q)).scalars().first()
 
 

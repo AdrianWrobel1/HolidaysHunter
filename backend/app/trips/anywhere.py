@@ -241,7 +241,8 @@ def _diy_option(fare, *, persons: int, adults: int, children: int, budget_total:
         return None
     country = country[0].upper() + country[1:]
     flight_total = fare.price * persons
-    extras = (cfg.transfer_pp + cfg.luggage_pp) * persons
+    # same assumptions as diy.break_even: luggage, transfer and (optional) food allowance
+    extras = (cfg.transfer_pp + cfg.luggage_pp) * persons + cfg.meals_pp_day * persons * nights
     left = budget_total - flight_total - extras
     per_night = left / nights
     if per_night < MIN_HOTEL_PER_NIGHT:
@@ -252,7 +253,8 @@ def _diy_option(fare, *, persons: int, adults: int, children: int, budget_total:
     name = p.name if p.name != fare.destination else fare.destination
     reasons = [
         f"Lot w obie strony od {_fmt(fare.price)}/os. ({place(fare.origin).name} → {name})",
-        f"Na nocleg zostaje ok. {_fmt(per_night)} za noc (po bagażu i transferze)",
+        f"Na nocleg zostaje ok. {_fmt(per_night)} za noc (po bagażu, transferze"
+        + (" i jedzeniu" if cfg.meals_pp_day else "") + ")",
     ]
     if temp is not None and wfit >= 88:
         reasons.append(f"Pogoda pod Ciebie: średnio ok. {temp}°C w dzień")
@@ -284,7 +286,7 @@ def _diy_option(fare, *, persons: int, adults: int, children: int, budget_total:
             "hotel_budget_per_night": round(per_night),
             "hotel_links": links,
             "approx_max_temp_c": temp,
-            "total_note": "Lot + bagaż + transfer. Hotel nie jest wliczony.",
+            "total_note": "Lot + bagaż + transfer" + (" + jedzenie" if cfg.meals_pp_day else "") + ". Hotel nie jest wliczony.",
         },
     )
 
