@@ -8,6 +8,7 @@ import { MyDealsSetting } from '@/components/settings/MyDealsSetting';
 import { PhoneAccess } from '@/components/settings/PhoneAccess';
 import { AlertSettingsForm, DataStatus, ImportSettingsForm, TripCostSettingsForm } from '@/components/settings/ServerSettings';
 import { TelegramSetting } from '@/components/settings/TelegramSetting';
+import { DiySettingsForm, WeeklyReportSetting } from '@/components/trips/TripSettings';
 
 export const metadata: Metadata = { title: 'Ustawienia' };
 
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: 'import', label: 'Co sprawdzamy' },
   { id: 'dane', label: 'Dane' },
   { id: 'koszty', label: 'Koszty wyjazdu' },
+  { id: 'lot-hotel', label: 'Lot + hotel' },
   { id: 'telefon', label: 'Telefon' },
 ];
 
@@ -57,6 +59,7 @@ export default function SettingsPage() {
               <TelegramSetting />
             </div>
             <AlertSettingsForm />
+            <WeeklyReportSetting />
           </SettingsSection>
 
           <SettingsSection id="import" title="Co sprawdzamy" description="Kraje, lotniska i częstotliwość automatycznego importu z biur.">
@@ -69,6 +72,10 @@ export default function SettingsPage() {
 
           <SettingsSection id="koszty" title="Koszty wyjazdu" description="Założenia do „prawdziwego kosztu wyjazdu” na stronie oferty i w porównaniu.">
             <TripCostSettingsForm />
+          </SettingsSection>
+
+          <SettingsSection id="lot-hotel" title="Lot + hotel kontra pakiet" description="Założenia do porównania na stronie oferty i w „Jadę gdziekolwiek”.">
+            <DiySettingsForm />
           </SettingsSection>
 
           <SettingsSection id="telefon" title="Telefon">

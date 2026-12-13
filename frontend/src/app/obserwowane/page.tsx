@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
 import { PageShell } from '@/components/app/PageShell';
+import { PurchasesList } from '@/components/trips/PurchasesList';
 import { AlertsList } from '@/components/watch/AlertsList';
 import { PastedLinks } from '@/components/watch/PastedLinks';
 import { SavedSearches } from '@/components/watch/SavedSearches';
@@ -17,6 +18,7 @@ export default function WatchlistPage() {
           <AlertsList />
         </div>
         <div className="flex flex-col gap-6 lg:order-1">
+          <PurchasesList />
           <PastedLinks />
           <WatchedOffers />
           <WatchedHotels />

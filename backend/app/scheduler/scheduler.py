@@ -265,6 +265,16 @@ async def run_link_watch_check() -> None:
         logger.exception("Scheduler: link watch check failed")
 
 
+async def run_trip_watch() -> None:
+    """Hourly: price checks for bought trips, and the weekly report when it is due."""
+    from app.trips.weekly import hourly_job
+
+    try:
+        await hourly_job(async_session_factory)
+    except Exception:
+        logger.exception("Scheduler: trip watch failed")
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
@@ -301,6 +311,17 @@ def configure_scheduler() -> None:
         name="Pasted links check",
         replace_existing=True,
         next_run_time=now + timedelta(minutes=10),
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        run_trip_watch,
+        trigger="interval",
+        minutes=60,
+        id="trip_watch",
+        name="Purchases + weekly report",
+        replace_existing=True,
+        next_run_time=now + timedelta(minutes=5),
         max_instances=1,
         coalesce=True,
     )

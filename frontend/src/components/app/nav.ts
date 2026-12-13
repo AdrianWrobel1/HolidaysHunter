@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarHeart, Flame, GitCompareArrows, Heart, Plane, Search, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CalendarHeart, Compass, Flame, GitCompareArrows, Heart, Plane, Search, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   href: string;
@@ -12,6 +12,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Szukaj', icon: Search, match: (p) => p === '/' || p.startsWith('/oferta') || p.startsWith('/hotel'), mobile: true },
   { href: '/okazje', label: 'Okazje', icon: Flame, match: (p) => p.startsWith('/okazje'), mobile: true },
+  { href: '/gdziekolwiek', label: 'Gdziekolwiek', icon: Compass, match: (p) => p.startsWith('/gdziekolwiek'), mobile: false },
   { href: '/loty', label: 'Loty', icon: Plane, match: (p) => p.startsWith('/loty'), mobile: true },
   { href: '/kalendarz', label: 'Kalendarz', icon: CalendarDays, match: (p) => p.startsWith('/kalendarz'), mobile: false },
   { href: '/urlop', label: 'Urlop', icon: CalendarHeart, match: (p) => p.startsWith('/urlop'), mobile: false },

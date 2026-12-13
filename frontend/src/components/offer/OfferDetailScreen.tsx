@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import type { OfferDetailResponse } from '@/types/api';
 import { BackToSearch } from './BackToSearch';
 import { BestTimeCard, DealScoreCard, ReviewsCard, TripCostCard, WeatherCard } from './OfferSections';
+import { OfferTripSections } from '@/components/trips/OfferTripSections';
 import { HotelActions, RestTimeCard } from './PersonalSections';
 import { PriceComparisonBar } from './PriceComparisonBar';
 import { PriceTimelineCard } from './PriceTimelineCard';
@@ -257,6 +258,8 @@ export function OfferDetailScreen({ id }: { id: string }) {
           </div>
 
           <ReviewsCard offer={offer} />
+
+          <OfferTripSections offer={offer} />
 
 
           <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
