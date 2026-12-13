@@ -163,8 +163,15 @@ async def clean_flights(db_session):
     yield db_session
 
 
-def _fare(dest="BCN", days_ahead=40, price=500, trip=7, **kw) -> Fare:
-    dep = _future(days_ahead)
+def _base() -> date:
+    """First day of the month after next: all test departures share that month."""
+    t = _future(0)
+    m = t.month + 2
+    return date(t.year + (m - 1) // 12, (m - 1) % 12 + 1, 1)
+
+
+def _fare(dest="BCN", day=20, price=500, trip=7, **kw) -> Fare:
+    dep = _base() + timedelta(days=day - 1)
     return Fare(
         origin=kw.pop("origin", "WAW"),
         destination=dest,
@@ -181,7 +188,7 @@ async def _seed_history(session, dest="BCN", n=12, base=500):
     """Typical fares observed on past days for departures in the same month."""
     rows = []
     for i in range(n):
-        dep = _future(40) + timedelta(days=(i % 5) - 2)
+        dep = _base() + timedelta(days=i)  # one sample per departure date
         rows.append(
             FlightFare(
                 origin="WAW", destination=dest, depart_date=dep, return_date=dep + timedelta(days=7),
@@ -373,3 +380,32 @@ async def test_api_watch_crud(api_client):
     assert upd.status_code == 200 and upd.json()["max_price"] == 350
     assert (await api_client.get(f"/api/flights/watches/{w['id']}/preview")).status_code == 200
     assert (await api_client.delete(f"/api/flights/watches/{w['id']}")).status_code == 204
+
+
+def test_found_on_and_gate_from_real_ticket_shape():
+    f = parse_ticket({
+        **TICKET,
+        "gate": "Kiwi.com",
+        "link": "/search/WAW0102BCN07021?t=W6180&search_date=10122026&expected_price=378",
+    })
+    assert f.found_on == date(2026, 12, 10)
+    assert f.gate == "Kiwi.com"
+    assert parse_ticket(TICKET).found_on is None
+
+
+async def test_alert_skips_stale_price(clean_flights):
+    s = clean_flights
+    old = _fare(price=150)
+    old.found_on = _future(-6)
+    await service.save_fares(s, [old], "collect")
+    s.add(FlightWatch(name="Tanio", origins=["WAW"], destinations=[], one_way=False, max_price=Decimal(200),
+                      direct_only=False, avoid_night=False, is_active=True))
+    await s.commit()
+    sent = []
+
+    async def sender(text):
+        sent.append(text)
+        return True
+
+    r = await flight_alerts.run_flight_alerts(async_session_factory, sender=sender, verify=False)
+    assert r["sent"] == 0

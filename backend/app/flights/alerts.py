@@ -28,6 +28,8 @@ MAX_PER_WATCH = 5
 REPEAT_DROP_PCT = 5.0
 REPEAT_DROP_PLN = 30.0
 VERIFY_TOLERANCE = 1.03
+# Aviasales keeps prices up to ~7 days; alert only on prices seen by someone recently.
+MAX_FOUND_AGE_DAYS = 3
 
 
 def watch_matches(w: FlightWatch, f: Fare) -> bool:
@@ -104,6 +106,8 @@ def format_alert(w: FlightWatch, f: Fare, deal: FlightDeal) -> str:
                 "+", ""
             )
         )
+    if f.found_on:
+        lines.append(f"🕒 cena z wyszukiwania {f.found_on:%d.%m}")
     if f.airline:
         lines.append(
             f"🛫 {html.escape(f.airline)}{' ' + html.escape(f.flight_number) if f.flight_number else ''}"
@@ -192,6 +196,8 @@ async def run_flight_alerts(session_factory, sender=None, verify: bool = True) -
                     if sent_here >= MAX_PER_WATCH:
                         break
                     if f.destination in seen_dest:
+                        continue
+                    if f.found_on and (datetime.now(UTC).date() - f.found_on).days > MAX_FOUND_AGE_DAYS:
                         continue
                     prev = notes.get(f.key)
                     if not should_repeat(prev.last_price if prev else None, f.price):

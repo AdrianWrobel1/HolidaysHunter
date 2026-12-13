@@ -1,11 +1,12 @@
 """Client for the Aviasales Data API (Travelpayouts).
 
 Docs: https://support.travelpayouts.com/hc/en-us/articles/203956163
-Prices come from Aviasales users' searches in the last 48 hours (cache, not a
+Prices come from Aviasales users' searches of the last days (cache, up to ~7 days; not a
 live booking quote), per one adult. Rate limit: 600 requests/minute per endpoint.
 """
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -44,6 +45,10 @@ class Fare:
     departure_at: datetime | None = None
     return_at: datetime | None = None
     link: str | None = None
+    # Day an Aviasales user saw this price (search_date in the link): the price's real age.
+    found_on: date | None = None
+    # Seller shown by Aviasales (airline or agency, e.g. "Kiwi.com").
+    gate: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -74,6 +79,19 @@ def _int(value: Any) -> int | None:
     try:
         return int(value) if value is not None else None
     except (TypeError, ValueError):
+        return None
+
+
+_SEARCH_DATE = re.compile(r"[?&]search_date=(\d{2})(\d{2})(\d{4})")
+
+
+def found_on_from_link(link: str | None) -> date | None:
+    m = _SEARCH_DATE.search(link or "")
+    if not m:
+        return None
+    try:
+        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    except ValueError:
         return None
 
 
@@ -109,6 +127,8 @@ def parse_ticket(item: dict[str, Any]) -> Fare | None:
         departure_at=departure_at if has_time else None,
         return_at=return_at if return_at and "T" in str(item.get("return_at") or "") else None,
         link=item.get("link") or None,
+        found_on=found_on_from_link(item.get("link")),
+        gate=(str(item["gate"])[:60] if item.get("gate") else None),
         extra={k: item[k] for k in ("title", "origin_name", "destination_name") if item.get(k)},
     )
 
@@ -186,7 +206,7 @@ class TravelpayoutsClient:
         limit: int = 100,
         page: int = 1,
     ) -> list[Fare]:
-        """Cheapest tickets (last 48 h). Omit destination for "anywhere".
+        """Cheapest cached tickets. Omit destination for "anywhere".
 
         departure_at/return_at: YYYY-MM or YYYY-MM-DD.
         """

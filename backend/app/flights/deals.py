@@ -196,11 +196,11 @@ def evaluate(
         reasons.append("Najniższa cena, jaką widzieliśmy na tej trasie")
     if drop is not None and drop >= 3:
         reasons.append(f"Spadek o {drop:.0f}% od poprzedniego sprawdzenia")
-    if discount >= 60:
+    if discount >= 70:
         warnings.append(
             {
                 "code": "too_cheap",
-                "label": "Podejrzanie tanio: możliwy błąd taryfy, sprawdź szybko u przewoźnika",
+                "label": "Wyjątkowo tanio: promocja albo błąd taryfy, sprawdź szybko, zanim zniknie",
             }
         )
 

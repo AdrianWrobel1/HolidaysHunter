@@ -69,6 +69,8 @@ def row_to_fare(row: FlightFare) -> Fare:
         departure_at=row.departure_at,
         return_at=row.return_at,
         link=row.link,
+        found_on=row.found_on,
+        gate=row.gate,
     )
 
 
@@ -104,6 +106,8 @@ async def save_fares(session: AsyncSession, fares: list[Fare], source: str) -> i
             "departure_at": f.departure_at,
             "return_at": f.return_at,
             "link": f.link,
+            "found_on": f.found_on,
+            "gate": f.gate,
             "observed_on": today,
             "observed_at": now,
             "source": source,
@@ -153,36 +157,58 @@ def stats_key(f: Fare) -> StatsKey:
     return (f.origin, f.destination, trip_bucket(f.trip_days), month_str(f.depart_date))
 
 
+def route_stats_query(since: date, where=()):
+    """Per route, trip type and departure month: distribution of per-departure prices.
+
+    Each (departure date, trip length) contributes ONE value, the median of its daily
+    lows over the observation window, so a cached fare repeated for days or a date
+    that is checked often does not outweigh the rest.
+    """
+    per_date = (
+        select(
+            FlightFare.origin.label("o"),
+            FlightFare.destination.label("d"),
+            _bucket_sql.label("b"),
+            _month_sql.label("m"),
+            func.percentile_cont(0.5).within_group(FlightFare.price).label("p"),
+            func.min(FlightFare.price).label("lo"),
+        )
+        .where(FlightFare.observed_on >= since, *where)
+        .group_by(
+            FlightFare.origin, FlightFare.destination, FlightFare.depart_date, FlightFare.trip_days
+        )
+        .subquery()
+    )
+    return (
+        select(
+            per_date.c.o,
+            per_date.c.d,
+            per_date.c.b,
+            per_date.c.m,
+            func.count().label("n"),
+            func.percentile_cont(0.5).within_group(per_date.c.p).label("p50"),
+            func.percentile_cont(0.25).within_group(per_date.c.p).label("p25"),
+            func.percentile_cont(0.75).within_group(per_date.c.p).label("p75"),
+            func.min(per_date.c.lo).label("pmin"),
+        )
+        .group_by(per_date.c.o, per_date.c.d, per_date.c.b, per_date.c.m)
+    )
+
+
 async def history_stats(session: AsyncSession, keys: set[StatsKey]) -> dict[StatsKey, RouteStats]:
-    """Median/IQR of observed daily-low prices per route, trip type and departure month."""
+    """Typical fare per route, trip type and departure month from stored observations."""
     if not keys:
         return {}
     since = _now().date() - timedelta(days=settings.flights_history_days)
-    routes = {(k[0], k[1]) for k in keys}
+    route_list = list({(k[0], k[1]) for k in keys})
     out: dict[StatsKey, RouteStats] = {}
-    route_list = list(routes)
     for i in range(0, len(route_list), 400):
         chunk = route_list[i : i + 400]
-        q = (
-            select(
-                FlightFare.origin,
-                FlightFare.destination,
-                _bucket_sql.label("bucket"),
-                _month_sql.label("month"),
-                func.count().label("n"),
-                func.percentile_cont(0.5).within_group(FlightFare.price).label("p50"),
-                func.percentile_cont(0.25).within_group(FlightFare.price).label("p25"),
-                func.percentile_cont(0.75).within_group(FlightFare.price).label("p75"),
-                func.min(FlightFare.price).label("pmin"),
-            )
-            .where(
-                FlightFare.observed_on >= since,
-                tuple_(FlightFare.origin, FlightFare.destination).in_(chunk),
-            )
-            .group_by(FlightFare.origin, FlightFare.destination, "bucket", "month")
+        q = route_stats_query(
+            since, (tuple_(FlightFare.origin, FlightFare.destination).in_(chunk),)
         )
         for r in (await session.execute(q)).all():
-            key = (r.origin, r.destination, int(r.bucket), r.month)
+            key = (r.o, r.d, int(r.b), r.m)
             if key in keys:
                 out[key] = RouteStats(
                     sample_size=int(r.n),
@@ -278,6 +304,8 @@ def fare_out(f: Fare, deal: FlightDeal | None = None, observed_at: datetime | No
         "departure_at": f.departure_at.isoformat() if f.departure_at else None,
         "return_at": f.return_at.isoformat() if f.return_at else None,
         "booking_url": booking_url(f.link, f),
+        "found_on": f.found_on.isoformat() if f.found_on else None,
+        "gate": f.gate,
         "observed_at": observed_at.isoformat() if observed_at else None,
         "deal": deal.as_dict() if deal else None,
     }
@@ -406,7 +434,7 @@ async def search_anywhere(
         "items": [fare_out(f, d) for f, d in items[:limit]],
         "total_destinations": len(best),
         "searched_months": months,
-        "source_note": "Ceny Aviasales z wyszukiwań z ostatnich 48 h, za 1 dorosłego.",
+        "source_note": "Ceny Aviasales z wyszukiwań z ostatnich dni, za 1 dorosłego.",
     }
 
 
@@ -541,6 +569,26 @@ async def top_deals(
         q = q.where(FlightFare.origin.in_(origins))
     if date_to:
         q = q.where(FlightFare.depart_date <= date_to)
+    if max_price is not None:
+        q = q.where(FlightFare.price <= max_price)
+    if one_way is not None:
+        q = q.where((FlightFare.trip_days == 0) if one_way else (FlightFare.trip_days > 0))
+    if min_score > 50:
+        # Pre-filter in SQL: keep only fares below the route median by the discount the
+        # score threshold implies (score = 50 + 1.2 * discount%). Exact scoring follows.
+        hist_since = _now().date() - timedelta(days=settings.flights_history_days)
+        stats = route_stats_query(
+            hist_since, (FlightFare.origin.in_(origins),) if origins else ()
+        ).having(func.count() >= 8)
+        stats = stats.subquery()
+        factor = 1 - (min_score - 50) / 1.2 / 100
+        q = q.join(
+            stats,
+            (stats.c.o == FlightFare.origin)
+            & (stats.c.d == FlightFare.destination)
+            & (stats.c.b == _bucket_sql)
+            & (stats.c.m == _month_sql),
+        ).where(FlightFare.price <= stats.c.p50 * factor + 0.5)
     rows = (await session.execute(q)).scalars().all()
     fares_obs = [(row_to_fare(r), r.observed_at) for r in rows]
     fares_obs = [

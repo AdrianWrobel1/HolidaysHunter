@@ -46,6 +46,8 @@ def upgrade() -> None:
         sa.Column("departure_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("return_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("link", sa.Text(), nullable=True),
+        sa.Column("found_on", sa.Date(), nullable=True),
+        sa.Column("gate", sa.String(60), nullable=True),
         sa.Column("observed_on", sa.Date(), nullable=False),
         sa.Column("observed_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("source", sa.String(20), nullable=False),

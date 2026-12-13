@@ -50,6 +50,8 @@ class FlightFare(Base):
     return_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Path returned by the API, e.g. "/search/WAW1502BCN1?t=...". Booking URL is built from it.
     link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    found_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    gate: Mapped[str | None] = mapped_column(String(60), nullable=True)
     observed_on: Mapped[date] = mapped_column(Date, nullable=False)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # "collect" (scheduler), "search" (user search), "special" (Aviasales special offer).
