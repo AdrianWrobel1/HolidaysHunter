@@ -27,8 +27,10 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.deals.conditions import recent_change_lines
 from app.deals.value import offer_value
 from app.deals.validation import validate_offer
+from app.deals.verify import Fetcher, check_line, verify_offers
 from app.models.alert_event import AlertEvent
 from app.models.enums import AlertType
 from app.models.offer import Offer
@@ -75,6 +77,8 @@ class PendingAlert:
     previous_price: Decimal | None = None
     # advances the "already told the user" state; called only after delivery
     mark_sent: Callable[[], None] | None = None
+    # price confirmation and changed conditions, filled in just before sending
+    trust_lines: list[str] = field(default_factory=list)
 
 
 def _pln(value) -> str:
@@ -122,6 +126,8 @@ def format_offer_message(alert: PendingAlert) -> str:
         lines.append(
             f"🏷 <b>−{value['pct']:.0f}% · {_pln(value['amount_pp'])} taniej niż zwykle</b> ({e(value['proof'])})"
         )
+    if alert.trust_lines:
+        lines += [e(x) for x in alert.trust_lines]
     if alert.lines:
         lines.append("")
         lines += [f"• {e(x)}" for x in alert.lines]
@@ -235,6 +241,7 @@ async def _back_in_stock_alerts(
     ignored = await _ignored_offer_ids(session, [r.offer_id for r in rows])
     out: list[PendingAlert] = []
     for row in rows:
+        row.plan_b_sent_at = None  # it may disappear again; then plan B is sent again
         if row.offer_id in ignored:
             continue
         offer = by_id[row.offer_id]
@@ -399,6 +406,7 @@ async def evaluate_deal_alerts(
     now: datetime | None = None,
     sender: Sender | None = None,
     reappeared: Sequence[Offer] = (),
+    fetch: Fetcher | None = None,
 ) -> list[AlertEvent]:
     """Find, record (AlertEvent) and send alerts for the offers an import just saw."""
     now = now or datetime.now(UTC)
@@ -429,6 +437,28 @@ async def evaluate_deal_alerts(
 
         w.mark_sent = both
 
+    # Price confirmation gate: an alert goes out only for a price the agency still
+    # shows. Offers an import saw moments ago count as confirmed by that import;
+    # older ones are read again. Changed / gone / unverifiable offers are held (the
+    # row is updated, so the next import judges the new price on its own merits).
+    checks = await verify_offers(session, [a.offer for a in pending], fetch=fetch, now=now)
+    confirmed: list[PendingAlert] = []
+    for a in pending:
+        check = checks.get(a.offer.id)
+        if check is None or check.status != "confirmed":
+            logger.info(
+                "Alert held for %s: price check %s %s",
+                a.offer.id, check.status if check else "missing", check.note if check else "",
+            )
+            continue
+        line = check_line(a.offer, now)
+        if line:
+            a.trust_lines.append(line)
+        for change in await recent_change_lines(session, a.offer.id, now=now):
+            a.trust_lines.append(f"⚠️ Zmiana warunków: {change}")
+        confirmed.append(a)
+    pending = confirmed
+
     # State advances and an AlertEvent is stored only for messages that were
     # actually delivered, so a Telegram outage (or Telegram switched off)
     # delays an alert to the next import instead of swallowing it.
@@ -458,6 +488,7 @@ async def evaluate_deal_alerts(
                 "previous_price": str(a.previous_price) if a.previous_price is not None else None,
                 "current_price": str(a.offer.price_per_person),
                 "deal": a.offer.deal_details,
+                "price_check": a.offer.price_check_details,
                 "telegram_text": text,
             },
         )

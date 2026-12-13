@@ -223,10 +223,15 @@ async def run_flight_alerts(session_factory, sender=None, verify: bool = True) -
                         verified = await verify_fare(api, f, accept=lambda x, w=w: watch_matches(w, x))
                         if verified is None:
                             continue
-                        if verified.price < f.price:
+                        if verified.price != f.price:
+                            # Always announce the price the API shows now. verify_fare
+                            # accepts up to +3%, so keeping the stored (older, lower)
+                            # price here would send an amount that no longer exists.
                             final = verified
                             final_deal = (await evaluate_fares(session, [verified], calendar_fallback=False))[0][1]
                             if not passes_deal_threshold(w, final_deal):
+                                continue
+                            if not should_repeat(prev.last_price if prev else None, final.price):
                                 continue
                     if not await sender(format_alert(w, final, final_deal)):
                         continue

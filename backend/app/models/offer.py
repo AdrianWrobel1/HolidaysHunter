@@ -93,6 +93,13 @@ class Offer(Base):
     deal_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     deal_scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Last re-check of this offer at the source (app.deals.verify):
+    # confirmed | changed | gone | unverifiable; details holds old/new price and
+    # changed conditions. None = never re-checked.
+    price_check_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    price_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    price_check_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
     # Status
     is_available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # available | gone_variant (hotel still listed, this variant not) | gone_hotel | departed

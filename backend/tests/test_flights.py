@@ -471,3 +471,30 @@ async def test_same_price_refreshes_observation(clean_flights):
     s.expire_all()
     again = (await s.execute(select(FlightFare.observed_at))).scalar_one()
     assert again > first
+
+
+async def test_alert_sends_verified_price_after_small_rise(clean_flights, monkeypatch):
+    """Verification tolerates +3%; the message must then show the new price, not the old one."""
+    s = clean_flights
+    await service.save_fares(s, [_fare(price=150)], "collect")
+    s.add(FlightWatch(name="Tanio", origins=["WAW"], destinations=[], one_way=False, max_price=Decimal(200),
+                      direct_only=False, avoid_night=False, is_active=True))
+    await s.commit()
+
+    async def risen(api, f, accept=None):
+        return Fare(**{**f.__dict__, "price": Decimal("154.00")})
+
+    monkeypatch.setattr(flight_alerts, "verify_fare", risen)
+    monkeypatch.setattr(flight_alerts, "TravelpayoutsClient", FakeApi)
+    sent = []
+
+    async def sender(text):
+        sent.append(text)
+        return True
+
+    r = await flight_alerts.run_flight_alerts(async_session_factory, sender=sender, verify=True)
+    assert r["sent"] == 1
+    assert "154 zł" in sent[0] and "150 zł" not in sent[0]
+    async with async_session_factory() as s2:
+        note = (await s2.execute(select(FlightWatchNotification))).scalar_one()
+        assert note.last_price == Decimal("154.00")

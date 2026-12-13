@@ -49,6 +49,93 @@ export interface OfferResponse {
   flight?: { effective_days: number; lost_days: number; per_day_pp: number | null } | null;
   /** available | gone_variant | gone_hotel | departed */
   availability_status?: string | null;
+  /** Ostatnie sprawdzenie u biura: confirmed | changed | gone | unverifiable. */
+  price_check_status?: PriceCheckStatus | null;
+  price_checked_at?: string | null;
+  price_check_details?: PriceCheck | null;
+}
+
+export type PriceCheckStatus = 'confirmed' | 'changed' | 'gone' | 'unverifiable';
+
+export interface ConditionChange {
+  field: string;
+  label: string;
+  from: string;
+  to: string;
+  text: string;
+}
+
+export interface PriceCheck {
+  status: PriceCheckStatus;
+  label: string;
+  checked_at: string;
+  /** import = potwierdził import przed chwilą, recheck = biuro sprawdzone ponownie */
+  source: 'import' | 'recheck';
+  old_price: number | null;
+  new_price: number | null;
+  changes: ConditionChange[];
+  note: string;
+}
+
+export interface PlanBItem {
+  id: string;
+  kind: 'same_hotel' | 'similar';
+  hotel_name: string;
+  hotel_stars: number | null;
+  hotel_rating: number | null;
+  country: string;
+  region: string | null;
+  provider: string;
+  departure_date: string;
+  departure_city: string;
+  duration_nights: number;
+  meal_type: string;
+  price_per_person: number;
+  price_diff: number;
+  deal_score: number | null;
+  offer_url: string | null;
+  image_url: string | null;
+  why: string;
+}
+
+export interface PlanB {
+  same_hotel: PlanBItem[];
+  similar: PlanBItem[];
+}
+
+export interface VerifyOfferResponse {
+  check: PriceCheck;
+  offer: OfferResponse;
+  plan_b: PlanB | null;
+}
+
+export interface OfferConditionEvent {
+  at: string;
+  changes: ConditionChange[];
+}
+
+export interface WhyNoAlert {
+  profile_id: string;
+  profile_name: string;
+  policy: string;
+  min_score: number | null;
+  verdict: string;
+  steps: { key: string; label: string; count: number }[];
+  blockers: { filter: string; extra_offers: number }[];
+  held_reasons: { reason: string; count: number }[];
+  near_misses: {
+    id: string;
+    hotel_name: string;
+    departure_date: string;
+    departure_city: string;
+    duration_nights: number;
+    price_per_person: number;
+    deal_score: number | null;
+    missing_points: number | null;
+  }[];
+  last_alert_at: string | null;
+  last_alert: string | null;
+  checked_at: string;
 }
 
 export interface DealForecast {

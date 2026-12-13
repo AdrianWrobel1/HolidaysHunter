@@ -3,18 +3,64 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Bell, BellOff, Trash2 } from 'lucide-react';
+import { Bell, BellOff, CircleHelp, Trash2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { deleteTravelProfile, fetchOffers, fetchTravelProfiles, updateTravelProfile } from '@/lib/api';
-import { formatPrice } from '@/lib/format';
+import { deleteTravelProfile, fetchOffers, fetchTravelProfiles, fetchWhyNoAlert, updateTravelProfile } from '@/lib/api';
+import { formatAgo, formatPrice } from '@/lib/format';
 import { profileToFilters } from '@/lib/profiles';
 import { serializeFilters, summarize, toQueryParams } from '@/lib/searchParams';
+import { cn } from '@/lib/utils';
 import type { TravelProfile } from '@/types/api';
+
+/** „Dlaczego nie ma alertu?”: gdzie oferty odpadają w drodze do powiadomienia. */
+function WhyNoAlertPanel({ profileId }: { profileId: string }) {
+  const why = useQuery({ queryKey: ['why-no-alert', profileId], queryFn: () => fetchWhyNoAlert(profileId) });
+  if (why.isPending) return <p className="text-xs text-muted-foreground">Sprawdzam…</p>;
+  if (why.isError || !why.data) return <p className="text-xs text-notice">Nie udało się sprawdzić.</p>;
+  const d = why.data;
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-secondary/60 p-3 text-xs">
+      <p className="text-[13px] font-semibold">{d.verdict}</p>
+      <ol className="tabular flex flex-col gap-0.5">
+        {d.steps.map((s) => (
+          <li key={s.key} className={cn('flex justify-between gap-3', s.count === 0 && 'text-notice')}>
+            <span>{s.label}</span>
+            <b>{s.count}</b>
+          </li>
+        ))}
+      </ol>
+      {d.blockers.length > 0 && (
+        <p>
+          Najbardziej zawęża:{' '}
+          {d.blockers.map((b) => `${b.filter} (bez niego +${b.extra_offers})`).join(', ')}
+        </p>
+      )}
+      {d.held_reasons.length > 0 && (
+        <p>Wstrzymane przy kontroli ceny: {d.held_reasons.map((r) => `${r.reason} (${r.count})`).join(', ')}</p>
+      )}
+      {d.near_misses.length > 0 && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-muted-foreground">Najbliżej progu:</span>
+          {d.near_misses.map((m) => (
+            <Link key={m.id} href={`/oferta/${m.id}`} className="tabular hover:underline">
+              {m.hotel_name}, {new Date(m.departure_date).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}, {formatPrice(m.price_per_person)}/os. · {m.deal_score}/100
+              {m.missing_points ? ` (brakuje ${m.missing_points} pkt)` : ''}
+            </Link>
+          ))}
+        </div>
+      )}
+      <p className="text-muted-foreground">
+        {d.last_alert_at ? `Ostatni alert: ${formatAgo(d.last_alert_at)}.` : 'To wyszukiwanie nie wysłało jeszcze żadnego alertu.'}
+      </p>
+    </div>
+  );
+}
 
 function ProfileCard({ profile }: { profile: TravelProfile }) {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
+  const [showWhy, setShowWhy] = useState(false);
   const filters = profileToFilters(profile);
   const { details } = summarize(filters);
   const href = `/?${serializeFilters(filters)}`;
@@ -93,6 +139,16 @@ function ProfileCard({ profile }: { profile: TravelProfile }) {
           ))}
         </select>
       </label>
+      <button
+        type="button"
+        onClick={() => setShowWhy((v) => !v)}
+        aria-expanded={showWhy}
+        className="flex w-fit items-center gap-1 text-xs font-semibold text-primary hover:underline"
+      >
+        <CircleHelp className="size-3.5" aria-hidden="true" />
+        {showWhy ? 'Ukryj wyjaśnienie' : 'Dlaczego nie ma alertu?'}
+      </button>
+      {showWhy && <WhyNoAlertPanel profileId={profile.id} />}
       </div>
       <div className="flex flex-none flex-col items-end">
         <Button

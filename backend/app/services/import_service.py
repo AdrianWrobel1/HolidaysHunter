@@ -34,6 +34,7 @@ async def run_import(
     4. Record price history on price changes
     5. Mark disappeared offers as unavailable
     """
+    started_at = datetime.now(timezone.utc)
     entry = get_provider_entry(provider)
     importer = entry.create_provider()
     normalizer = entry.create_normalizer()
@@ -182,6 +183,14 @@ async def run_import(
             await evaluate_deal_alerts(session, seen_offers, reappeared=reappeared_offers)
         except Exception:
             logger.exception("[import_service] %s: deal alerts failed", provider.value)
+
+    # --- Watched offers that disappeared in this import: send plan B once ---
+    try:
+        from app.deals.plan_b import notify_gone_watched
+
+        await notify_gone_watched(session, since=started_at)
+    except Exception:
+        logger.exception("[import_service] %s: plan B messages failed", provider.value)
 
     # --- Run Offer QA Validation & Filter Audit ---
     try:
