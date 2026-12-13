@@ -18,14 +18,11 @@ import type {
   TripCostSettings,
   WatchlistItem,
   WeatherResponse,
-<<<<<<< HEAD
   OfferConditionEvent,
   PlanB,
   VerifyOfferResponse,
   WhyNoAlert,
-=======
   SearchProfilesResponse,
->>>>>>> b809c96 (Profile wyszukiwania (dla kogo szukam), ceny rodzinne TUI przez API, alerty z czarną listą i obserwowanymi hotelami)
 } from '@/types/api';
 import {
   AlertsListResponse,

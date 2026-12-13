@@ -6,7 +6,7 @@ Każdy profil ma własne:
 - preferencje z kreatora i strony Profil: skład i wiek dzieci (ceny rodzinne), lotniska,
   budżet, kraje, pogodę, godziny lotów;
 - czarną listę i obserwowane hotele;
-- zapisane wyszukiwania (`travel_profiles.search_profile_id`, migracja `011_search_profiles`);
+- zapisane wyszukiwania (`travel_profiles.search_profile_id`, migracja `013_search_profiles`);
 - opcjonalnie własny czat Telegrama (puste = główny `TELEGRAM_CHAT_ID`).
 
 ## Jak to działa

@@ -63,7 +63,6 @@ export function ProfileScreen() {
 
   return (
     <div className="flex flex-col gap-8">
-<<<<<<< HEAD
       {/* na telefonie tych ekranów nie ma w dolnym pasku */}
       <nav aria-label="Więcej narzędzi" className="flex flex-wrap gap-2 lg:hidden">
         <Link href="/urlop" className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-medium">
@@ -75,8 +74,6 @@ export function ProfileScreen() {
           Kalendarz cen
         </Link>
       </nav>
-      <SettingsSection id="o-mnie" title="O mnie" description="Skład wpływa na ceny: biura liczą dziecko zależnie od wieku.">
-=======
       <SettingsSection
         id="dla-kogo"
         title="Dla kogo szukam"
@@ -90,7 +87,6 @@ export function ProfileScreen() {
         title={profiles.length > 1 && who ? `O mnie: ${who.name}` : 'O mnie'}
         description="Skład wpływa na ceny: biura liczą dziecko zależnie od wieku."
       >
->>>>>>> b809c96 (Profile wyszukiwania (dla kogo szukam), ceny rodzinne TUI przez API, alerty z czarną listą i obserwowanymi hotelami)
         <Card>
           <label className="flex max-w-xs flex-col gap-1 text-xs text-muted-foreground">
             Jak się do Ciebie zwracać
