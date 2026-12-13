@@ -467,13 +467,33 @@ class TelegramBotListener:
         except Exception:
             logger.exception("Failed to answer callback query %s", callback_query_id)
 
+    async def _profile_chat_ids(self) -> set[str]:
+        """Chats configured on search profiles: their alerts carry Obserwuj/Ignoruj buttons,
+        so taps from there are allowed (commands stay limited to the main chat)."""
+        from app.services.search_profiles_service import load_search_profiles
+
+        try:
+            async with async_session_factory() as session:
+                return {
+                    str(p.telegram_chat_id)
+                    for p in await load_search_profiles(session)
+                    if p.telegram_chat_id
+                }
+        except Exception:
+            logger.exception("Could not read the search profiles' Telegram chats")
+            return set()
+
     async def _handle_update(self, update: dict[str, Any]) -> None:
         """Process incoming telegram update (messages or callback queries)."""
         # Handle Callback Queries (Inline Button Taps)
         if "callback_query" in update:
             cb = update["callback_query"]
             chat_id = cb.get("message", {}).get("chat", {}).get("id")
-            if self._allowed_chat_id and str(chat_id) != str(self._allowed_chat_id):
+            if (
+                self._allowed_chat_id
+                and str(chat_id) != str(self._allowed_chat_id)
+                and str(chat_id) not in await self._profile_chat_ids()
+            ):
                 await self._answer_callback_query(cb["id"], "Brak uprawnień.")
                 return
             await self._handle_callback_query(cb)
