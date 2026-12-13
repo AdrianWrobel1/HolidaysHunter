@@ -172,7 +172,10 @@ async def verify_offers(
     fetch = fetch or fetch_listing
     results: dict[Any, PriceCheck] = {}
     to_read: dict[tuple[str, str], list[Any]] = defaultdict(list)
+    unique: dict[Any, Any] = {}
     for o in offers:
+        unique.setdefault(o.id, o)  # one offer may back several alerts; check it once
+    for o in unique.values():
         quick = None if force else fresh_check(o, now)
         if quick is not None:
             results[o.id] = quick

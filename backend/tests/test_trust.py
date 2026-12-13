@@ -311,3 +311,15 @@ async def test_trust_api(ctx, monkeypatch):
         assert body["check"]["status"] == "gone" and body["check"]["label"] == "Oferta zniknęła u biura"
         assert body["offer"]["price_check_status"] == "gone"
         assert body["plan_b"]["same_hotel"][0]["id"] == str(alt.id)
+
+
+async def test_same_offer_twice_is_checked_once(ctx):
+    """One offer can back alerts of two saved searches; the second pass must not see the
+    already-updated row and call it 'confirmed'."""
+    session, country = ctx
+    o = _offer(country, 2000, hotel="Dwa Wyszukiwania", seen_ago=timedelta(hours=2))
+    session.add(o)
+    await session.flush()
+    n = _normalized(o, price_per_person=Decimal(2300), price_total=Decimal(4600))
+    checks = await verify_offers(session, [o, o], fetch=_fetcher([n]), force=True)
+    assert checks[o.id].status == "changed" and checks[o.id].new_price == 2300
