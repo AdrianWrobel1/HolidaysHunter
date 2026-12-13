@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Okazje' };
 
 export default function DealsPage() {
   return (
-    <PageShell title="Okazje" description="Najlepsze ceny względem podobnych ofert i wyjazdy last minute.">
+    <PageShell title="Okazje" description="Oferty wyraźnie tańsze niż zwykle, dopasowane do Twoich ustawień. Pełna lista jest w „Szukaj”.">
       <Suspense>
         <DealsScreen />
       </Suspense>

@@ -4,6 +4,7 @@ import { PageShell } from '@/components/app/PageShell';
 import { ThemeToggle } from '@/components/app/ThemeToggle';
 import { DisplaySettings, SearchDefaults } from '@/components/settings/LocalSettings';
 import { SettingsSection } from '@/components/settings/parts';
+import { MyDealsSetting } from '@/components/settings/MyDealsSetting';
 import { PhoneAccess } from '@/components/settings/PhoneAccess';
 import { AlertSettingsForm, DataStatus, ImportSettingsForm, TripCostSettingsForm } from '@/components/settings/ServerSettings';
 import { TelegramSetting } from '@/components/settings/TelegramSetting';
@@ -11,6 +12,7 @@ import { TelegramSetting } from '@/components/settings/TelegramSetting';
 export const metadata: Metadata = { title: 'Ustawienia' };
 
 const SECTIONS = [
+  { id: 'okazje', label: 'Moje okazje' },
   { id: 'wyglad', label: 'Wygląd' },
   { id: 'wyszukiwanie', label: 'Wyszukiwanie' },
   { id: 'powiadomienia', label: 'Powiadomienia' },
@@ -37,6 +39,10 @@ export default function SettingsPage() {
         </nav>
 
         <div className="flex flex-col gap-8">
+          <SettingsSection id="okazje" title="Moje okazje" description="Odpowiedzi z kreatora. Decydują, co pokazuje zakładka „Okazje”.">
+            <MyDealsSetting />
+          </SettingsSection>
+
           <SettingsSection id="wyglad" title="Wygląd">
             <ThemeToggle />
             <DisplaySettings />
