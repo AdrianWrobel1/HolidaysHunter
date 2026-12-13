@@ -329,6 +329,8 @@ def _get_sort_column(sort_by: str):
         "hotel_rating": Offer.hotel_rating,
         "duration_nights": Offer.duration_nights,
         "value_pct": DISCOUNT_PCT,
+        "beach_m": Offer.beach_m,
+        "transfer_min": Offer.transfer_min,
     }
     return columns.get(sort_by, Offer.price_per_person)
 

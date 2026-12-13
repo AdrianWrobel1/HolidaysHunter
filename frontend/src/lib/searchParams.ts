@@ -25,6 +25,14 @@ export interface SearchFilters {
   adults?: number;
   children?: number;
   transport?: string;
+  /** budżet na cały wyjazd (cena oferty za cały skład) */
+  priceTotalMax?: number;
+  /** plaża (OpenStreetMap) najwyżej N m od hotelu */
+  beachMax?: number;
+  /** dojazd z lotniska najwyżej N min */
+  transferMax?: number;
+  /** udogodnienia hotelu, wszystkie wymagane (aquapark, brodzik, ...) */
+  hotelTags?: string[];
   sort: SortKey;
 }
 
@@ -40,6 +48,8 @@ export const SORTS = {
   cena_calosc: { label: 'Najniższa cena łączna', sort_by: 'price_total', sort_order: 'asc' },
   najdluzej: { label: 'Najdłuższe pobyty', sort_by: 'duration_nights', sort_order: 'desc' },
   najkrocej: { label: 'Najkrótsze pobyty', sort_by: 'duration_nights', sort_order: 'asc' },
+  plaza: { label: 'Najbliżej plaży', sort_by: 'beach_m', sort_order: 'asc' },
+  transfer: { label: 'Najkrótszy transfer', sort_by: 'transfer_min', sort_order: 'asc' },
 } as const;
 export type SortKey = keyof typeof SORTS;
 export const DEFAULT_SORT: SortKey = 'okazja';
@@ -64,6 +74,10 @@ const KEYS = {
   adults: 'dorosli',
   children: 'dzieci',
   transport: 'transport',
+  priceTotalMax: 'cena_calosc_do',
+  beachMax: 'plaza_do',
+  transferMax: 'transfer_do',
+  hotelTags: 'hotel',
   sort: 'sort',
 } as const;
 
@@ -102,13 +116,17 @@ export function parseFilters(sp: URLSearchParams): SearchFilters {
     adults: num(sp.get(KEYS.adults)),
     children: intOrUndef(sp.get(KEYS.children)),
     transport: sp.get(KEYS.transport) || undefined,
+    priceTotalMax: num(sp.get(KEYS.priceTotalMax)),
+    beachMax: num(sp.get(KEYS.beachMax)),
+    transferMax: num(sp.get(KEYS.transferMax)),
+    hotelTags: sp.getAll(KEYS.hotelTags),
     sort: sort && sort in SORTS ? (sort as SortKey) : DEFAULT_SORT,
   };
 }
 
 export function serializeFilters(f: SearchFilters): string {
   const sp = new URLSearchParams();
-  (['countries', 'regions', 'departureCities', 'meals', 'providers'] as const).forEach((k) =>
+  (['countries', 'regions', 'departureCities', 'meals', 'providers', 'hotelTags'] as const).forEach((k) =>
     (f[k] ?? []).forEach((v) => sp.append(KEYS[k], v)),
   );
   ([
@@ -126,6 +144,9 @@ export function serializeFilters(f: SearchFilters): string {
     'adults',
     'children',
     'transport',
+    'priceTotalMax',
+    'beachMax',
+    'transferMax',
   ] as const).forEach((k) => {
     const v = f[k];
     if (v !== undefined && v !== '') sp.set(KEYS[k], String(v));
@@ -156,6 +177,10 @@ export function toQueryParams(f: SearchFilters): OfferQueryParams {
     adults: f.adults,
     children: f.children,
     transport_type: f.transport,
+    price_total_max: f.priceTotalMax,
+    beach_max_m: f.beachMax,
+    transfer_max_min: f.transferMax,
+    hotel_tag: f.hotelTags?.length ? f.hotelTags : undefined,
     sort_by: sort.sort_by,
     sort_order: sort.sort_order,
     available_only: true,
@@ -170,6 +195,7 @@ export function countActive(f: SearchFilters): number {
     f.departureCities.length +
     f.meals.length +
     f.providers.length +
+    (f.hotelTags?.length ?? 0) +
     [
       f.dateFrom || f.dateTo,
       f.nightsMin || f.nightsMax,
@@ -182,6 +208,9 @@ export function countActive(f: SearchFilters): number {
       f.adults,
       f.children !== undefined,
       f.transport,
+      f.priceTotalMax,
+      f.beachMax,
+      f.transferMax,
     ].filter(Boolean).length
   );
 }

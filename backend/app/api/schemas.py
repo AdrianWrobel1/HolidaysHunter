@@ -92,6 +92,11 @@ class OfferResponse(BaseModel):
     price_check_status: str | None = None
     price_checked_at: datetime | None = None
     price_check_details: dict | None = None
+    # Hotel facts (app.hotels): facility tags (union over agencies), metres to the nearest
+    # OpenStreetMap beach, driving minutes from the airport. None = unknown / not checked yet.
+    hotel_tags: list[str] | None = None
+    beach_m: int | None = None
+    transfer_min: int | None = None
 
     model_config = {"from_attributes": True}
 

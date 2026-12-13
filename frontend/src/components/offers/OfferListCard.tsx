@@ -15,6 +15,7 @@ import {
   placeLabel,
   providerLabel,
 } from '@/lib/format';
+import { beachText, TAG_BY_CODE, transferText } from '@/lib/hotelInfo';
 import { useBackInStock, useBlacklist } from '@/lib/personal';
 import { usePrefs } from '@/lib/prefs';
 import { cardWarnings, useUserPreferences } from '@/lib/value';
@@ -114,6 +115,25 @@ function HideButton({ offer, className }: { offer: OfferResponse; className?: st
   );
 }
 
+/** Plaża / transfer / udogodnienia dla dzieci w jednej linii (tylko to, co wiemy). */
+function HotelFacts({ offer, max = 3 }: { offer: OfferResponse; max?: number }) {
+  const beach = beachText(offer.beach_m) ?? (offer.hotel_tags?.includes('przy_plazy') ? 'przy plaży (wg biura)' : null);
+  const transfer = transferText(offer.transfer_min);
+  const kids = (offer.hotel_tags ?? []).filter((t) => TAG_BY_CODE[t]?.kids).slice(0, max);
+  if (!beach && !transfer && !kids.length) return null;
+  return (
+    <p className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-foreground/80">
+      {beach && <span>🏖️ {beach}</span>}
+      {transfer && <span>🚌 {transfer}</span>}
+      {kids.map((t) => (
+        <span key={t}>
+          {TAG_BY_CODE[t].icon} {TAG_BY_CODE[t].short}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
   const { prefs: user } = useUserPreferences();
   const age = useOfferAge(offer, user.max_price_age_hours);
@@ -156,6 +176,7 @@ export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
             {formatDateRange(offer.departure_date, offer.return_date)} · {formatNights(offer.duration_nights)} · z {airport} ·{' '}
             {mealLabel(offer.meal_type, 'short')}
           </p>
+          <HotelFacts offer={offer} />
           {reason && <p className="truncate text-xs font-medium text-value">{reason}</p>}
           <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
             <PriceAgeLabel age={age} />
@@ -195,6 +216,7 @@ export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
           {formatDateRange(offer.departure_date, offer.return_date)} · {formatNights(offer.duration_nights)} · z {airport} ·{' '}
           {mealLabel(offer.meal_type, 'short')}
         </p>
+        <HotelFacts offer={offer} max={2} />
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <PriceAgeLabel age={age} />
           <WarningIcons warnings={warnings} />

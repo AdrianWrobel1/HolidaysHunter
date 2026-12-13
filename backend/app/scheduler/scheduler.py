@@ -275,6 +275,17 @@ async def run_trip_watch() -> None:
         logger.exception("Scheduler: trip watch failed")
 
 
+async def run_hotel_places() -> None:
+    """Every 20 min: hotel facilities, beach distance and airport transfer (OpenStreetMap)."""
+    from app.hotels.places import run_hotel_places as job
+
+    try:
+        stats = await job(async_session_factory, limit=settings.hotel_places_batch)
+        logger.info("Scheduler: hotel places %s", stats)
+    except Exception:
+        logger.exception("Scheduler: hotel places failed")
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
@@ -325,6 +336,18 @@ def configure_scheduler() -> None:
         max_instances=1,
         coalesce=True,
     )
+    if settings.hotel_places_batch > 0:
+        scheduler.add_job(
+            run_hotel_places,
+            trigger="interval",
+            minutes=20,
+            id="hotel_places",
+            name="Hotel beach/transfer (OpenStreetMap)",
+            replace_existing=True,
+            next_run_time=now + timedelta(minutes=3),
+            max_instances=1,
+            coalesce=True,
+        )
     for i, provider in enumerate(get_all_providers()):
         scheduler.add_job(
             run_provider_import,

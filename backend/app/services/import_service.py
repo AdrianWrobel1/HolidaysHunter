@@ -359,6 +359,11 @@ def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
         return_time=normalized.return_time,
         hotel_code=normalized.hotel_code,
         room_code=normalized.room_code,
+        hotel_lat=normalized.hotel_lat,
+        hotel_lon=normalized.hotel_lon,
+        hotel_features=normalized.hotel_features,
+        hotel_tags=normalized.hotel_features,
+        arrival_airport=normalized.arrival_airport,
         variant_key=variant_key_for(normalized),
         product_fp=product_fp_for(normalized),
         is_available=True,
@@ -455,6 +460,15 @@ def _update_offer(existing: Offer, normalized: NormalizedOffer) -> tuple[bool, d
     existing.hotel_code = normalized.hotel_code or existing.hotel_code
     existing.room_code = normalized.room_code
     existing.child_ages = normalized.child_ages
+    # hotel facts: keep what we had when this import doesn't say (beach/transfer/tag union
+    # come from app.hotels.places, not from the import)
+    if normalized.hotel_lat is not None and normalized.hotel_lon is not None:
+        existing.hotel_lat, existing.hotel_lon = normalized.hotel_lat, normalized.hotel_lon
+    if normalized.hotel_features is not None:
+        existing.hotel_features = normalized.hotel_features
+        if not existing.hotel_tags:
+            existing.hotel_tags = normalized.hotel_features
+    existing.arrival_airport = normalized.arrival_airport or existing.arrival_airport
     existing.variant_key = new_vkey
     existing.product_fp = new_fp
     existing.is_available = True
