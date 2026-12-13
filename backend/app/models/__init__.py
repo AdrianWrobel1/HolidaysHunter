@@ -1,6 +1,7 @@
 from app.models.alert_event import AlertEvent
 from app.models.enrichment import AppSetting, ClimateNormals, DestinationLocation
 from app.models.flight import FlightFare, FlightWatch, FlightWatchNotification
+from app.models.link_watch import LinkWatch, LinkWatchPrice
 from app.models.enums import AlertType, MealType, Provider, TransportType
 from app.models.offer import Offer
 from app.models.offer_event import OfferEvent
@@ -26,6 +27,8 @@ __all__ = [
     "FlightFare",
     "FlightWatch",
     "FlightWatchNotification",
+    "LinkWatch",
+    "LinkWatchPrice",
     "MealType",
     "Offer",
     "OfferEvent",
