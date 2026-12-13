@@ -54,6 +54,7 @@ def snapshot(offer: Offer) -> dict:
         "offer_url": offer.offer_url,
         "adults": offer.adults,
         "children": offer.children,
+        "transport_type": offer.transport_type,
     }
 
 
@@ -80,6 +81,9 @@ async def same_trip_elsewhere(session: AsyncSession, p: Purchase) -> Offer | Non
     # adults + children is not bookable by two adults (and vice versa).
     if p.adults is not None:
         conds += [Offer.adults == p.adults, Offer.children == (p.children or 0)]
+    # a coach or own-transport offer is not the same trip as a flight package
+    if p.transport_type:
+        conds.append(Offer.transport_type == p.transport_type)
     q = select(Offer).where(*conds).order_by(Offer.price_per_person).limit(1)
     return (await session.execute(q)).scalars().first()
 

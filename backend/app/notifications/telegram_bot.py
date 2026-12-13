@@ -702,15 +702,13 @@ class TelegramBotListener:
         )
 
     async def _cmd_raport(self, chat_id: int | str) -> None:
-        from app.trips.weekly import build_report, format_report
         from app.trips.store import load_weekly_settings
+        from app.trips.weekly import build_report, fit_telegram, format_report
 
         async with async_session_factory() as session:
             cfg = await load_weekly_settings(session)
             text = format_report(await build_report(session, max_items=cfg.max_items))
-        if len(text) > 4000:
-            text = text[:3990] + "\n…"
-        await self._send_reply(chat_id, text)
+        await self._send_reply(chat_id, fit_telegram(text))
 
     async def _cmd_lastminute(self, chat_id: int | str, args: list[str]) -> None:
         import html as _html

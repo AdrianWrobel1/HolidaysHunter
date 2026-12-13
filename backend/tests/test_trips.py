@@ -248,7 +248,9 @@ async def test_purchase_tracking_alerts_once_per_drop(ctx):
     twin.provider = "tui"
     family = _offer(tag, hotel="Bought Hotel", price=1900, city="Gdańsk")  # 2+2 family price per head
     family.children = 2
-    session.add_all([o, twin, family])
+    coach = _offer(tag, hotel="Bought Hotel", price=1500, city="Kraków")  # no flight: not the same trip
+    coach.transport_type = "bus"
+    session.add_all([o, twin, family, coach])
     await session.commit()
     async with await _client() as c:
         r = await c.post("/api/trips/purchases", json={"offer_id": str(o.id), "booking_ref": "ABC1"})
@@ -287,6 +289,16 @@ def test_weekly_budget_uses_tighter_limit():
     assert _max_pp(UserPreferences(budget_pp_max=2500, budget_total_max=6000, adults=2)) == 2500
 
 
+def test_fit_telegram_cuts_at_line():
+    from app.trips.weekly import fit_telegram
+
+    line = '• <b>Hotel</b> <a href="https://x.pl/' + "a" * 80 + '">oferta</a>'
+    text = "\n".join([line] * 60)
+    short = fit_telegram(text)
+    assert len(short) <= 4000 and short.endswith("\n…")
+    assert short.count("<a ") == short.count("</a>") and short.count("<b>") == short.count("</b>")
+
+
 async def test_weekly_report_sections(ctx):
     session, tag = ctx
     now = datetime.now(UTC)
@@ -294,19 +306,25 @@ async def test_weekly_report_sections(ctx):
     gone = _offer(tag, hotel="Gone Hotel", price=2000, available=False)
     gone.unavailable_since = now - timedelta(days=2)
     worth = _offer(tag, hotel="Worth Buying", price=2200, deal=90, dep=date.today() + timedelta(days=30))
-    session.add_all([cheaper, gone, worth])
+    changed = _offer(tag, hotel="Room Downgraded", price=2400)
+    changed.product_fp = "newroom"
+    session.add_all([cheaper, gone, worth, changed])
     await session.flush()
     session.add_all([
         PriceHistory(offer_id=cheaper.id, price_total=6000, price_per_person=3000, recorded_at=now - timedelta(days=10)),
         PriceHistory(offer_id=cheaper.id, price_total=5000, price_per_person=2500, recorded_at=now - timedelta(days=1)),
         OfferWatchlist(user_chat_id="app", offer_id=cheaper.id),
         OfferWatchlist(user_chat_id="app", offer_id=gone.id),
+        PriceHistory(offer_id=changed.id, price_total=6000, price_per_person=3000, recorded_at=now - timedelta(days=10), product_fp="oldroom"),
+        PriceHistory(offer_id=changed.id, price_total=4800, price_per_person=2400, recorded_at=now - timedelta(days=1), product_fp="newroom"),
+        OfferWatchlist(user_chat_id="app", offer_id=changed.id),
     ])
     await session.commit()
     report = await build_report(session, now)
     text = format_report(report)
     assert "Cheaper Now" in text and "3 000 zł → <b>2 500 zł</b>" in text
     assert "Gone Hotel" in text.split("Zniknęło")[1]
+    assert "Room Downgraded" not in text  # a different room is not a price drop
     assert "Worth Buying" in text.split("Warto kupić")[1]
 
     sent = []

@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import html
 import logging
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.airports import canonical_airport
+from app.deals.variant import current_segment
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
 from app.models.watchlist import OfferWatchlist
@@ -52,22 +54,45 @@ def _offer_line(o: Offer) -> str:
     )
 
 
-async def _price_at(session: AsyncSession, offer_ids: list, when: datetime) -> dict:
-    """Price per person in force at `when` (last history row before it)."""
-    if not offer_ids:
+async def _price_at(session: AsyncSession, offers: list[Offer], when: datetime) -> dict:
+    """Price per person in force at `when`, within the offer's current product segment.
+
+    If the room, board, return date or flight times changed since then, the older price
+    belongs to a different product and is not a "drop" (app.deals.variant.current_segment).
+    """
+    if not offers:
         return {}
-    sub = (
-        select(PriceHistory.offer_id, func.max(PriceHistory.recorded_at).label("at"))
-        .where(PriceHistory.offer_id.in_(offer_ids), PriceHistory.recorded_at <= when)
-        .group_by(PriceHistory.offer_id)
-        .subquery()
-    )
-    rows = await session.execute(
-        select(PriceHistory.offer_id, PriceHistory.price_per_person).join(
-            sub, (PriceHistory.offer_id == sub.c.offer_id) & (PriceHistory.recorded_at == sub.c.at)
+    rows = (
+        (
+            await session.execute(
+                select(PriceHistory)
+                .where(PriceHistory.offer_id.in_([o.id for o in offers]))
+                .order_by(PriceHistory.offer_id, PriceHistory.recorded_at)
+            )
         )
+        .scalars()
+        .all()
     )
-    return {oid: float(p) for oid, p in rows.all()}
+    by_offer: dict = defaultdict(list)
+    for r in rows:
+        by_offer[r.offer_id].append(r)
+    out = {}
+    for o in offers:
+        seg = [r for r in current_segment(by_offer.get(o.id, []), o.product_fp) if r.recorded_at <= when]
+        if seg:
+            out[o.id] = float(seg[-1].price_per_person)
+    return out
+
+
+TELEGRAM_LIMIT = 4000
+
+
+def fit_telegram(text: str, limit: int = TELEGRAM_LIMIT) -> str:
+    """Shorten at a line boundary: every report line closes its own HTML tags."""
+    if len(text) <= limit:
+        return text
+    cut = text.rfind("\n", 0, limit - 2)
+    return text[: cut if cut > 0 else 0] + "\n…"
 
 
 def _max_pp(prefs) -> float | None:
@@ -93,7 +118,7 @@ async def build_report(session: AsyncSession, now: datetime | None = None, max_i
         .unique()
         .all()
     )
-    old = await _price_at(session, [o.id for o in watched], since)
+    old = await _price_at(session, list(watched), since)
     cheaper, gone = [], []
     for o in watched:
         if not o.is_available:
@@ -252,8 +277,7 @@ async def telegram_sender(text: str) -> bool:
     if not telegram_bot_listener.get_enabled():
         return False
     # Telegram caps a message at 4096 characters
-    if len(text) > 4000:
-        text = text[:3990] + "\n…"
+    text = fit_telegram(text)
     return await telegram_bot_listener.send_message(
         chat_id=settings.telegram_chat_id, text=text, disable_web_page_preview=True
     )
