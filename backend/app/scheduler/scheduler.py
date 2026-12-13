@@ -115,6 +115,28 @@ async def run_provider_import(provider: Provider) -> None:
     logger.info("Scheduler: import %s done, %d/%d countries ok", provider.value, ok, len(countries))
 
 
+async def run_hot_refresh() -> int:
+    """Re-import provider x country pairs whose important offers are overdue for their
+    lead time (app.deals.refresh). Close departures and watched offers stay fresh without
+    raising the global import frequency."""
+    from app.deals.refresh import due_refreshes
+
+    cfg = await get_import_settings()
+    if cfg.paused:
+        return 0
+    async with async_session_factory() as session:
+        pairs = await due_refreshes(session)
+    done = 0
+    for provider_value, country in pairs:
+        try:
+            provider = Provider(provider_value)
+        except ValueError:
+            continue
+        logger.info("Scheduler: hot refresh %s / %s", provider_value, country)
+        done += await import_provider_country(provider, country, cfg.departure_cities)
+    return done
+
+
 async def run_full_import() -> dict[str, int]:
     """Import all providers x all countries (used by Telegram /skanuj).
 
@@ -197,6 +219,17 @@ def configure_scheduler() -> None:
         run_date=now + timedelta(seconds=20),
         id="rescore_all",
         replace_existing=True,
+    )
+    scheduler.add_job(
+        run_hot_refresh,
+        trigger="interval",
+        minutes=30,
+        id="hot_refresh",
+        name="Hot refresh (lead-time policy)",
+        replace_existing=True,
+        next_run_time=now + timedelta(minutes=15),
+        max_instances=1,
+        coalesce=True,
     )
     for i, provider in enumerate(get_all_providers()):
         scheduler.add_job(

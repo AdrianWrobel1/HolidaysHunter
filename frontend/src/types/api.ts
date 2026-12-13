@@ -43,6 +43,33 @@ export interface OfferResponse {
   /** Ile taniej niż zwykle (mediana podobnych ofert); null = za mało danych. */
   value?: OfferValue | null;
   warnings?: OfferWarning[];
+  /** Model v2: kupić teraz czy czekać (prognoza 7 dni). */
+  forecast?: DealForecast | null;
+  /** Ile realnie dni urlopu przy tych godzinach lotów. */
+  flight?: { effective_days: number; lost_days: number; per_day_pp: number | null } | null;
+  /** available | gone_variant | gone_hotel | departed */
+  availability_status?: string | null;
+}
+
+export interface DealForecast {
+  horizon_days: number;
+  lead_bucket: string;
+  high_season: boolean;
+  /** Prawdopodobieństwa w horyzoncie: spadek >3%, bez zmian, wzrost >3%, zniknięcie. */
+  p: { drop: number; flat: number; rise: number; gone: number };
+  expected_drop_pct: number;
+  expected_rise_pct: number;
+  n_eff: number;
+  data_weight: number;
+  confidence: 'high' | 'medium' | 'low';
+  recommendation: {
+    action: 'buy_now' | 'wait' | 'no_signal';
+    label: string;
+    why: string;
+    expected_cost_of_waiting_pp: number;
+    expected_saving_if_drop_pp: number;
+    loss_if_gone_pp: number;
+  };
 }
 
 export interface OfferValue {

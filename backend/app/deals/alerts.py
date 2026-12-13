@@ -131,7 +131,16 @@ def format_offer_message(alert: PendingAlert) -> str:
 
 
 def _deal_lines(o: Offer) -> list[str]:
-    return list((o.deal_details or {}).get("reasons") or [])
+    details = o.deal_details or {}
+    lines = list(details.get("reasons") or [])
+    rec = ((details.get("forecast") or {}).get("recommendation")) or {}
+    p = (details.get("forecast") or {}).get("p") or {}
+    if rec.get("action") in ("buy_now", "wait") and p:
+        lines.append(
+            f"{rec['label']}: szansa spadku w 7 dni {p.get('drop', 0) * 100:.0f}%, "
+            f"wzrostu {p.get('rise', 0) * 100:.0f}%, zniknięcia {p.get('gone', 0) * 100:.0f}%."
+        )
+    return lines
 
 
 async def _ignored_offer_ids(session: AsyncSession, offer_ids: Sequence) -> set:
@@ -208,6 +217,45 @@ async def _watch_alerts(
                 lines=[f"Było {_pln(baseline)}/os., teraz {_pln(current)}/os.", *_deal_lines(offer)],
                 previous_price=baseline,
                 mark_sent=_watch_marker(row, current, offer.deal_score),
+            )
+        )
+    return out
+
+
+async def _back_in_stock_alerts(
+    session: AsyncSession, reappeared: Sequence[Offer], now: datetime
+) -> list[PendingAlert]:
+    """Watched offers that disappeared and are bookable again."""
+    by_id = {o.id: o for o in reappeared if o.id is not None}
+    if not by_id:
+        return []
+    rows = (
+        await session.execute(select(OfferWatchlist).where(OfferWatchlist.offer_id.in_(list(by_id))))
+    ).scalars().all()
+    ignored = await _ignored_offer_ids(session, [r.offer_id for r in rows])
+    out: list[PendingAlert] = []
+    for row in rows:
+        if row.offer_id in ignored:
+            continue
+        offer = by_id[row.offer_id]
+        check = validate_offer(offer, now=now)
+        if not check.ok:
+            logger.info("Back-in-stock alert held for %s: %s", offer.id, "; ".join(check.problems))
+            continue
+        current = Decimal(offer.price_per_person)
+
+        def mark(row=row, current=current, offer=offer) -> None:
+            row.last_notified_price = current
+            row.last_notified_deal_score = offer.deal_score
+
+        out.append(
+            PendingAlert(
+                offer=offer,
+                alert_type=AlertType.REAPPEARED,
+                headline="🔁 Obserwowana oferta znów dostępna",
+                lines=[f"Cena teraz {_pln(current)}/os.", *_deal_lines(offer)],
+                previous_price=Decimal(row.last_notified_price) if row.last_notified_price else None,
+                mark_sent=mark,
             )
         )
     return out
@@ -350,6 +398,7 @@ async def evaluate_deal_alerts(
     *,
     now: datetime | None = None,
     sender: Sender | None = None,
+    reappeared: Sequence[Offer] = (),
 ) -> list[AlertEvent]:
     """Find, record (AlertEvent) and send alerts for the offers an import just saw."""
     now = now or datetime.now(UTC)
@@ -357,7 +406,11 @@ async def evaluate_deal_alerts(
     if not by_id:
         return []
     cfg = await load_alert_settings(session)
-    pending = await _watch_alerts(session, by_id, now, cfg)
+    back = await _back_in_stock_alerts(session, reappeared, now)
+    back_ids = {a.offer.id for a in back}
+    pending = back + [
+        a for a in await _watch_alerts(session, by_id, now, cfg) if a.offer.id not in back_ids
+    ]
     search_alerts, summaries = await _search_alerts(session, by_id, now, cfg)
     # a watched-offer alert already covers that offer
     watched = {a.offer.id: a for a in pending}

@@ -141,6 +141,8 @@ class ItakaNormalizer(BaseNormalizer):
         stay_groups = stay.get("participantGroups") or [{}]
         meal = stay.get("meal") or (stay_groups[0] if isinstance(stay_groups[0], dict) else {}).get("meal")
         meal_type = resolve_meal_type((meal or {}).get("title"))
+        room = stay.get("room") or (stay_groups[0] if isinstance(stay_groups[0], dict) else {}).get("room")
+        room_code = (room or {}).get("id") if isinstance(room, dict) else None
 
         offer_url = build_direct_offer_url(
             Provider.ITAKA, label, build_itaka_offer_path(raw_offer, content)
@@ -159,6 +161,8 @@ class ItakaNormalizer(BaseNormalizer):
 
         return NormalizedOffer(
             external_id=str(offer_id),
+            hotel_code=str(raw_offer["supplierObjectId"]) if raw_offer.get("supplierObjectId") else None,
+            room_code=str(room_code) if room_code else None,
             provider=Provider.ITAKA,
             title=hotel_name,
             country=country,

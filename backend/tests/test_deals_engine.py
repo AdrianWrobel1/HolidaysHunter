@@ -35,7 +35,9 @@ def test_cheaper_than_market_scores_high_and_explains_why():
     assert result.comparables == 20
     assert result.market_scope == "region"
     assert result.discount_pct == 20.0
-    assert result.score == 80
+    # v2: tanh(20/25) = 0.66 of the 50-point core range (docs/deal-model.md, calibration)
+    assert result.score == 83
+    assert "outlier_low" in result.flags  # 20% below a +-5% market is a robust outlier
     assert result.label == LABEL_GREAT
     assert result.confidence == "high"
     assert "Taniej o 20%" in result.reasons[0]
@@ -47,7 +49,7 @@ def test_typical_price_is_50_and_pricier_is_below():
     assert MarketIndex([*market(), typical]).score(typical, now=NOW).score == 50
     pricey = snap("p", 4200.0)
     res = MarketIndex([*market(), pricey]).score(pricey, now=NOW)
-    assert res.score == 20
+    assert res.score == 17
     assert "Drożej o 20%" in res.reasons[0]
 
 
