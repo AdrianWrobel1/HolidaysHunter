@@ -18,6 +18,10 @@ import type {
   TripCostSettings,
   WatchlistItem,
   WeatherResponse,
+  OfferConditionEvent,
+  PlanB,
+  VerifyOfferResponse,
+  WhyNoAlert,
 } from '@/types/api';
 import {
   AlertsListResponse,
@@ -590,6 +594,12 @@ export const rescoreDeals = () => sendJson<{ rescored: number; countries: string
 export const fetchWatchlist = () => getJson<WatchlistItem[]>('/watchlist');
 export const watchOffer = (id: string) => sendJson<{ watched: boolean }>('POST', `/watchlist/${id}`);
 export const unwatchOffer = (id: string) => sendJson<void>('DELETE', `/watchlist/${id}`);
+
+// Zaufanie do ceny: ponowne sprawdzenie u biura, zmiany warunków, plan B, „dlaczego brak alertu”
+export const verifyOffer = (id: string) => sendJson<VerifyOfferResponse>('POST', `/offers/${id}/verify`);
+export const fetchOfferChanges = (id: string) => getJson<OfferConditionEvent[]>(`/offers/${id}/changes`);
+export const fetchPlanB = (id: string) => getJson<PlanB>(`/offers/${id}/plan-b`);
+export const fetchWhyNoAlert = (profileId: string) => getJson<WhyNoAlert>(`/profiles/${profileId}/why-no-alert`);
 
 export const fetchImportSettings = () => getJson<ImportSettings>('/settings/import');
 export const saveImportSettings = (s: ImportSettings) => sendJson<ImportSettings>('PUT', '/settings/import', s);

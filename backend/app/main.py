@@ -20,6 +20,7 @@ from app.api.planner import router as planner_router
 from app.api.profiles import router as profiles_router
 from app.api.qa import router as qa_router
 from app.api.telegram import router as telegram_router
+from app.api.trust import router as trust_router
 from app.api.workspace import router as workspace_router
 from app.core.auth import AuthMiddleware, log_auth_configuration
 from app.core.config import settings
@@ -82,6 +83,7 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(telegram_router)
+app.include_router(trust_router)
 app.include_router(offers_router)
 app.include_router(planner_router)
 app.include_router(enrichment_router)

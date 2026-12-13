@@ -35,6 +35,7 @@ import { BestTimeCard, DealScoreCard, ReviewsCard, TripCostCard, WeatherCard } f
 import { HotelActions, RestTimeCard } from './PersonalSections';
 import { PriceComparisonBar } from './PriceComparisonBar';
 import { PriceTimelineCard } from './PriceTimelineCard';
+import { ConditionChangesCard, PlanBCard, PriceCheckBox } from './TrustSections';
 import { useSameHotel, useSimilarOffers } from './useOfferContext';
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -207,9 +208,14 @@ export function OfferDetailScreen({ id }: { id: string }) {
           {/* Telefon: cena i akcje zaraz pod faktami */}
           <Card className="flex flex-col gap-3 p-4 lg:hidden">
             <ValueSummary offer={offer} age={age} people={people} />
+            <PriceCheckBox offer={offer} />
             <WarningList warnings={warnings} />
             <OfferActions offer={offer} />
           </Card>
+
+          <PlanBCard offerId={offer.id} enabled={!offer.is_available} />
+
+          <ConditionChangesCard offerId={offer.id} />
 
           <PriceTimelineCard offer={offer} age={age} threshold={user.min_value_pct} />
 
@@ -298,6 +304,7 @@ export function OfferDetailScreen({ id }: { id: string }) {
         <aside className="sticky top-6 hidden flex-col gap-4 lg:flex">
           <Card className="flex flex-col gap-4 p-5">
             <ValueSummary offer={offer} age={age} people={people} />
+            <PriceCheckBox offer={offer} />
             <WarningList warnings={warnings} />
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
               <dt className="text-muted-foreground">Termin</dt>

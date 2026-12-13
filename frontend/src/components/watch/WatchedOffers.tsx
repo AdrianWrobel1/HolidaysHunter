@@ -50,7 +50,13 @@ export function WatchedOffers() {
                         {down || up ? `${up ? '+' : ''}${price_change_pct}% ` : ''}od {formatPrice(watched_price_per_person)}
                       </span>
                     )}
-                    {!offer.is_available && <span className="ml-1.5 text-xs text-notice">niedostępna</span>}
+                    {!offer.is_available && <span className="ml-1.5 text-xs text-notice">zniknęła · zobacz plan B →</span>}
+                    {offer.is_available && offer.price_check_status === 'confirmed' && (
+                      <span className="ml-1.5 text-xs text-value">✓ potwierdzona</span>
+                    )}
+                    {offer.is_available && offer.price_check_status === 'changed' && (
+                      <span className="ml-1.5 text-xs text-notice">zmiana u biura</span>
+                    )}
                   </span>
                 </Link>
                 <Button

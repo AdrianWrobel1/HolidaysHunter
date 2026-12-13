@@ -28,6 +28,8 @@ class OfferWatchlist(Base):
     )
     last_notified_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     last_notified_deal_score: Mapped[int | None] = mapped_column(nullable=True)
+    # when the "offer is gone, here is plan B" message was sent (once per disappearance)
+    plan_b_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

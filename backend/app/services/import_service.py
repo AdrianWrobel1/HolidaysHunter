@@ -183,6 +183,14 @@ async def run_import(
         except Exception:
             logger.exception("[import_service] %s: deal alerts failed", provider.value)
 
+    # --- Watched offers that disappeared in this import: send plan B once ---
+    try:
+        from app.deals.plan_b import notify_gone_watched
+
+        await notify_gone_watched(session)
+    except Exception:
+        logger.exception("[import_service] %s: plan B messages failed", provider.value)
+
     # --- Run Offer QA Validation & Filter Audit ---
     try:
         await run_qa_audit(session)

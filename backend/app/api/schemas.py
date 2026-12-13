@@ -75,6 +75,10 @@ class OfferResponse(BaseModel):
     flight: dict | None = None
     # available | gone_variant | gone_hotel | departed
     availability_status: str | None = None
+    # last re-check at the agency (app.deals.verify): confirmed | changed | gone | unverifiable
+    price_check_status: str | None = None
+    price_checked_at: datetime | None = None
+    price_check_details: dict | None = None
 
     model_config = {"from_attributes": True}
 
@@ -96,7 +100,8 @@ class OfferResponse(BaseModel):
         # columns added later may be missing or faked on test doubles
         for name, kind in (
             ("outbound_time", str), ("return_time", str), ("last_seen_at", datetime),
-            ("availability_status", str),
+            ("availability_status", str), ("price_check_status", str),
+            ("price_checked_at", datetime), ("price_check_details", dict),
         ):
             if not isinstance(out.get(name), kind):
                 out[name] = None
