@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 
@@ -123,17 +124,32 @@ async def explain_profile(session: AsyncSession, profile: Any, now: datetime | N
         else:
             for p in res.problems:
                 problems[p] += 1
-    announced_keys: set[tuple] = set()
+    # cheapest price already announced per hotel/date, as the alert engine keeps it
+    announced: dict[tuple, Decimal] = {}
     if valid:
         rows = (
             await session.execute(
-                select(Offer)
-                .join(SavedSearchNotification, SavedSearchNotification.offer_id == Offer.id)
+                select(SavedSearchNotification, Offer)
+                .join(Offer, SavedSearchNotification.offer_id == Offer.id)
                 .where(SavedSearchNotification.profile_id == profile.id)
             )
-        ).scalars().all()
-        announced_keys = {package_key(o) for o in rows}
-    fresh = [o for o in valid if package_key(o) not in announced_keys]
+        ).all()
+        for s, o in rows:
+            k = package_key(o)
+            price = Decimal(s.last_price_per_person)
+            announced[k] = min(announced.get(k, price), price)
+
+    def _pending(o: Any) -> bool:
+        """Not announced yet, or cheaper again by enough for a repeat price-drop alert."""
+        prev = announced.get(package_key(o))
+        if prev is None:
+            return True
+        drop = prev - Decimal(o.price_per_person)
+        if prev <= 0 or drop <= 0:
+            return False
+        return float(drop / prev * 100) >= cfg.search_min_drop_pct and float(drop) >= cfg.search_min_drop_pln
+
+    fresh = [o for o in valid if _pending(o)]
 
     steps = [
         {"key": "pool", "label": "Dostępne oferty w wybranych krajach", "count": len(pool)},
@@ -146,7 +162,7 @@ async def explain_profile(session: AsyncSession, profile: Any, now: datetime | N
             "count": len(good),
         },
         {"key": "valid", "label": "Przeszły kontrolę ceny i aktualności", "count": len(valid)},
-        {"key": "new", "label": "Jeszcze o nich nie pisaliśmy", "count": len(fresh)},
+        {"key": "new", "label": "Nowe albo wyraźnie tańsze niż w ostatnim alercie", "count": len(fresh)},
     ]
 
     if not profile.is_active:
