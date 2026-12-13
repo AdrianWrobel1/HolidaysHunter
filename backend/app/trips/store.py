@@ -18,6 +18,8 @@ WEEKLY_REPORT_KEY = "weekly_report"
 RISK_NOTES_KEY = "risk_notes"
 ITINERARY_CACHE_KEY = "itinerary_cache"
 DIY_SETTINGS_KEY = "diy_settings"
+TRAVEL_DOCUMENTS_KEY = "travel_documents"
+TODAY_VISITS_KEY = "today_visits"
 
 
 def _now() -> datetime:
@@ -78,6 +80,10 @@ class Purchase(BaseModel):
     last_alert_pp: float | None = None
     last_checked_at: datetime | None = None
     archived: bool = False
+    # "before you go" checklist (app.trips.checklist): ticked item ids, Telegram reminder state
+    checklist_done: list[str] = Field(default_factory=list)
+    reminded_on: date | None = None
+    reminded_items: list[str] = Field(default_factory=list)
 
 
 class Purchases(BaseModel):
@@ -94,6 +100,32 @@ async def load_purchases(session: AsyncSession, *, lock: bool = False) -> Purcha
 
 async def save_purchases(session: AsyncSession, value: Purchases) -> Purchases:
     await save_json(session, PURCHASES_KEY, value.model_dump(mode="json"))
+    return value
+
+
+# --- travel documents -------------------------------------------------------------------------
+
+
+class TravelDocument(BaseModel):
+    """Only what the checklist needs: whose document, which kind, valid until when.
+    No document numbers are stored."""
+
+    person: str = Field(min_length=1, max_length=40)
+    kind: str = Field("passport", pattern="^(passport|id_card)$")
+    expires_on: date
+
+
+class TravelDocuments(BaseModel):
+    documents: list[TravelDocument] = Field(default_factory=list, max_length=20)
+
+
+async def load_travel_documents(session: AsyncSession) -> TravelDocuments:
+    raw = await load_json(session, TRAVEL_DOCUMENTS_KEY)
+    return TravelDocuments.model_validate(raw) if raw else TravelDocuments()
+
+
+async def save_travel_documents(session: AsyncSession, value: TravelDocuments) -> TravelDocuments:
+    await save_json(session, TRAVEL_DOCUMENTS_KEY, value.model_dump(mode="json"))
     return value
 
 

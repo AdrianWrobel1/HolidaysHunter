@@ -1067,6 +1067,9 @@ export interface AlertSettings {
   max_per_search: number;
   good_deal_score: number;
   great_deal_score: number;
+  price_error_alerts: boolean;
+  price_error_min_discount_pct: number;
+  price_error_my_airports_only: boolean;
 }
 
 export interface SettingsStatus {

@@ -149,14 +149,10 @@ def _party_conditions(party, today: date) -> list:
     ]
 
 
-@router.get("/for-me", response_model=ForMeResponse)
-async def deals_for_me(
-    limit: int = Query(60, ge=1, le=100),
-    session: AsyncSession = Depends(get_session),
-):
-    """"Okazje": only offers that match the start wizard AND are at least
-    `min_value_pct` % cheaper than similar offers, with a fresh, validated price.
-    One per hotel and date, biggest value first."""
+async def for_me_offers(
+    session: AsyncSession, limit: int, extra_conditions: list | None = None
+) -> ForMeResponse:
+    """Offers for "Okazje dla Ciebie"; ``extra_conditions`` narrows them (e.g. new since)."""
     prefs = await load_preferences(session)
     now = datetime.now(UTC)
     party = party_from_preferences(prefs)
@@ -180,6 +176,7 @@ async def deals_for_me(
             *_party_conditions(party, now.date()),
             *(await load_blacklist(session)).conditions(),
             *(daytime_flights_sql() if prefs.flights.avoid_night_flights else []),
+            *(extra_conditions or []),
         ],
     )
     _, matching_total = await list_offers(session, **common, page_size=1)
@@ -207,6 +204,17 @@ async def deals_for_me(
         if len(out) >= limit:
             break
     return ForMeResponse(preferences=prefs, offers=out, matching_total=matching_total)
+
+
+@router.get("/for-me", response_model=ForMeResponse)
+async def deals_for_me(
+    limit: int = Query(60, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+):
+    """"Okazje": only offers that match the start wizard AND are at least
+    `min_value_pct` % cheaper than similar offers, with a fresh, validated price.
+    One per hotel and date, biggest value first."""
+    return await for_me_offers(session, limit)
 
 
 @router.get("/last-minute", response_model=list[DealOfferResponse])

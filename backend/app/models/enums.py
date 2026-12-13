@@ -33,3 +33,4 @@ class AlertType(StrEnum):
     LOWEST_PRICE = "lowest_price"
     HIGH_SCORE = "high_score"
     REAPPEARED = "reappeared"
+    PRICE_ERROR = "price_error"

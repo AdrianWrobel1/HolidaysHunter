@@ -36,6 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deals.conditions import recent_change_lines
+from app.deals import price_errors
 from app.deals.value import offer_value
 from app.deals.validation import validate_offer
 from app.deals.verify import Fetcher, check_line, verify_offers
@@ -45,6 +46,7 @@ from app.models.offer import Offer
 from app.models.saved_search_notification import SavedSearchNotification
 from app.models.travel_profile import TravelProfile
 from app.models.watchlist import OfferIgnore, OfferWatchlist
+from app.core.airports import canonical_airport
 from app.core.party import Party, party_from_preferences, party_key, party_key_periods
 from app.core.search_profile import MAIN_PROFILE
 from app.services.app_settings_service import (
@@ -607,6 +609,62 @@ async def _watched_hotel_alerts(
     return alerts, to_save
 
 
+async def _price_error_alerts(
+    session: AsyncSession,
+    offers: dict,
+    now: datetime,
+    cfg: AlertSettings,
+    audiences: dict[str, Audience],
+) -> list[PendingAlert]:
+    """Ultra-cheap offers (app.deals.price_errors) for every profile that can book them.
+
+    Not tied to a saved search: a price error is worth knowing about wherever it is,
+    as long as the profile's party, blacklist and (optionally) home airports fit.
+    One message per package, again only after a further REPEAT_DROP_PCT drop.
+    """
+    if not cfg.price_error_alerts or not audiences:
+        return []
+    found: dict[tuple, tuple[Offer, price_errors.PriceErrorSignal]] = {}
+    for o in offers.values():
+        sig = price_errors.detect(o, cfg.price_error_min_discount_pct)
+        if sig is None or price_errors.hard_problems(o, now):
+            continue
+        k = package_key(o)
+        if k not in found or o.price_per_person < found[k][0].price_per_person:
+            found[k] = (o, sig)
+    if not found:
+        return []
+    ignored = await _ignored_offer_ids(session, [o.id for o, _ in found.values()])
+    announced = await price_errors.announced_prices(session, now)
+    out: list[PendingAlert] = []
+    for audience in audiences.values():
+        airports: set[str] = set()
+        if cfg.price_error_my_airports_only:
+            prefs = await load_preferences(session, audience.profile.id)
+            airports = {canonical_airport(a) for a in prefs.home_airports or []}
+        for k, (o, sig) in found.items():
+            if o.id in ignored or not audience.sees(o):
+                continue
+            if airports and canonical_airport(o.departure_city) not in airports:
+                continue
+            prev = announced.get((k, audience.profile.id))
+            current = Decimal(o.price_per_person)
+            if not price_errors.worth_repeating(prev, current):
+                continue
+            icon = "🚨" if sig.level == price_errors.LEVEL_ERROR else "⚡"
+            out.append(
+                PendingAlert(
+                    offer=o,
+                    alert_type=AlertType.PRICE_ERROR,
+                    headline=f"{icon} {sig.label}: −{sig.discount_pct:.0f}% względem rynku",
+                    lines=sig.lines(),
+                    previous_price=prev,
+                    audience=audience,
+                )
+            )
+    return out
+
+
 # send(text, reply_markup) for the main chat; send(text, reply_markup, chat_id=...) for a
 # search profile with its own Telegram chat.
 Sender = Callable[..., Awaitable[bool]]
@@ -706,6 +764,44 @@ async def evaluate_deal_alerts(
 
         w.mark_sent = both
 
+    # Price errors replace any other message about the same offer for the same person,
+    # and are re-read at the agency right now (no waiting for the next import).
+    error_alerts = await _price_error_alerts(session, by_id, now, cfg, audiences)
+    error_keys = {(a.offer.id, a.audience.profile.id if a.audience else None) for a in error_alerts}
+    if error_alerts:
+        covered = {k: [] for k in error_keys}
+        rest: list[PendingAlert] = []
+        for a in pending:
+            key = (a.offer.id, a.audience.profile.id if a.audience else None)
+            if key in covered:
+                covered[key].append(a.mark_sent)
+            else:
+                rest.append(a)
+        for a in error_alerts:
+            marks = covered[(a.offer.id, a.audience.profile.id if a.audience else None)]
+
+            def chained_marks(marks=marks) -> None:
+                for mark in marks:
+                    if mark:
+                        mark()
+
+            a.mark_sent = chained_marks
+        error_checks = await verify_offers(
+            session, [a.offer for a in error_alerts], fetch=fetch, now=now, force=True
+        )
+        held_error = {
+            a.offer.id for a in error_alerts
+            if (c := error_checks.get(a.offer.id)) is None or c.status != "confirmed"
+        }
+        # a held price error keeps the other alerts for that offer on the normal path
+        pending = rest + [
+            a for a in pending
+            if (a.offer.id, a.audience.profile.id if a.audience else None) in error_keys
+            and a.offer.id in held_error
+        ]
+    else:
+        error_checks = {}
+
     # Price confirmation gate: an alert goes out only for a price the agency still
     # shows. Offers an import saw moments ago count as confirmed by that import;
     # older ones are read again. Changed / gone / unverifiable offers are held (the
@@ -726,6 +822,15 @@ async def evaluate_deal_alerts(
         for change in await recent_change_lines(session, a.offer.id, now=now):
             a.trust_lines.append(f"⚠️ Zmiana warunków: {change}")
         confirmed.append(a)
+    for a in error_alerts:
+        check = error_checks.get(a.offer.id)
+        if check is None or check.status != "confirmed":
+            logger.info("Price-error alert held for %s: %s", a.offer.id, check.status if check else "missing")
+            continue
+        a.trust_lines.append("✅ Cena sprawdzona w biurze przed chwilą.")
+        for change in await recent_change_lines(session, a.offer.id, now=now):
+            a.trust_lines.append(f"⚠️ Zmiana warunków: {change}")
+        confirmed.insert(0, a)
     pending = confirmed
 
     # State advances and an AlertEvent is stored only for messages that were

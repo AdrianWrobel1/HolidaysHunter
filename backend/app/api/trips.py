@@ -14,6 +14,7 @@ from app.database.session import get_session
 from app.models.offer import Offer
 from app.services.app_settings_service import load_preferences
 from app.trips.anywhere import AnywhereRequest, go_anywhere
+from app.trips.checklist import checklist, upcoming
 from app.trips.diy import compare_offer, load_diy_settings
 from app.trips.hotel_check import find_note, hotel_links, upsert_note
 from app.trips.itinerary import ItineraryRequest, plan_itinerary
@@ -25,6 +26,9 @@ from app.trips.store import (
     HotelNote,
     RiskNote,
     RiskNotes,
+    TravelDocuments,
+    load_travel_documents,
+    save_travel_documents,
     WeeklyReportSettings,
     load_hotel_notes,
     load_purchases,
@@ -205,6 +209,58 @@ async def delete_purchase(offer_id: str, session: AsyncSession = Depends(get_ses
 @router.post("/purchases/check")
 async def check_purchases(notify: bool = False, session: AsyncSession = Depends(get_session)):
     return await run_purchase_checks(session, telegram_sender if notify else None)
+
+
+# --- countdown and "before you go" checklist ----------------------------------------------------
+
+
+@router.get("/checklists")
+async def list_checklists(session: AsyncSession = Depends(get_session)):
+    """Upcoming bought trips, nearest first, each with its countdown and checklist."""
+    today = date.today()
+    docs = await load_travel_documents(session)
+    return [checklist(p, docs, today) for p in upcoming((await load_purchases(session)).items, today)]
+
+
+@router.get("/purchases/{offer_id}/checklist")
+async def get_checklist(offer_id: str, session: AsyncSession = Depends(get_session)):
+    p = (await load_purchases(session)).find(offer_id)
+    if p is None:
+        raise HTTPException(404, "Nie ma takiego zakupu")
+    return checklist(p, await load_travel_documents(session))
+
+
+class ChecklistTick(BaseModel):
+    done: bool
+
+
+@router.put("/purchases/{offer_id}/checklist/{item_id}")
+async def tick_checklist(offer_id: str, item_id: str, body: ChecklistTick, session: AsyncSession = Depends(get_session)):
+    purchases = await load_purchases(session, lock=True)
+    p = purchases.find(offer_id)
+    if p is None:
+        raise HTTPException(404, "Nie ma takiego zakupu")
+    docs = await load_travel_documents(session)
+    if item_id not in {x["id"] for x in checklist(p, docs)["items"]}:
+        raise HTTPException(404, "Nie ma takiego punktu listy")
+    done = set(p.checklist_done)
+    (done.add if body.done else done.discard)(item_id)
+    p.checklist_done = sorted(done)
+    await save_purchases(session, purchases)
+    await session.commit()
+    return checklist(p, docs)
+
+
+@router.get("/documents", response_model=TravelDocuments)
+async def get_documents(session: AsyncSession = Depends(get_session)):
+    return await load_travel_documents(session)
+
+
+@router.put("/documents", response_model=TravelDocuments)
+async def put_documents(body: TravelDocuments, session: AsyncSession = Depends(get_session)):
+    saved = await save_travel_documents(session, body)
+    await session.commit()
+    return saved
 
 
 # --- weekly report ----------------------------------------------------------------------------------

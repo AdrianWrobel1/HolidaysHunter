@@ -242,6 +242,31 @@ export function AlertSettingsForm() {
           min={1}
           max={50}
         />
+        <div className="px-3.5 pt-3 text-xs font-semibold text-muted-foreground">Błędy cenowe (ultratanie oferty)</div>
+        <SwitchRow
+          id="pe-on"
+          label="Natychmiastowy alert"
+          hint="Cena odstaje od rynku; przed wysłaniem sprawdzamy ją jeszcze raz w biurze"
+          checked={v.price_error_alerts ?? true}
+          onChange={(price_error_alerts) => s.set({ price_error_alerts })}
+        />
+        <NumberRow
+          id="pe-pct"
+          label="Taniej niż mediana podobnych ofert o"
+          hint="Od 55% oznaczamy jako „możliwy błąd cenowy”"
+          value={v.price_error_min_discount_pct ?? 40}
+          onChange={(price_error_min_discount_pct) => s.set({ price_error_min_discount_pct })}
+          suffix="%"
+          min={25}
+          max={90}
+        />
+        <SwitchRow
+          id="pe-air"
+          label="Tylko z moich lotnisk"
+          hint="Gdy w profilu są ustawione lotniska"
+          checked={v.price_error_my_airports_only ?? true}
+          onChange={(price_error_my_airports_only) => s.set({ price_error_my_airports_only })}
+        />
       </SettingsCard>
       <SaveBar dirty={s.dirty} saving={s.saving} error={s.error} savedAt={s.savedAt} onSave={s.save} onReset={s.reset} />
     </div>
