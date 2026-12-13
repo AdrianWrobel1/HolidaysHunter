@@ -220,3 +220,16 @@ async def test_hotel_whitespace_and_night_flights(ctx):
         assert (await client.get("/api/deals/for-me")).json()["matching_total"] == 1
         await client.post("/api/settings/blacklist/add", json={"kind": "hotel", "value": "Sunny Beach", "country": country})
         assert (await client.get("/api/deals/for-me")).json()["matching_total"] == 0
+
+
+async def test_blacklist_add_concurrent(ctx):
+    import asyncio
+
+    session, country = ctx
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        await asyncio.gather(
+            *[client.post("/api/settings/blacklist/add", json={"kind": "hotel", "value": f"H{i}", "country": country}) for i in range(5)]
+        )
+        r = await client.get("/api/settings/blacklist")
+        assert sorted(h["name"] for h in r.json()["hotels"]) == [f"H{i}" for i in range(5)]

@@ -162,10 +162,11 @@ function Tag({ children, onRemove, disabled }: { children: React.ReactNode; onRe
 }
 
 function BlacklistEditor({ countries }: { countries: string[] }) {
-  const { blacklist: bl, save } = useBlacklist();
+  const { blacklist: bl, save, loaded } = useBlacklist();
   const [region, setRegion] = useState('');
   // jedna zmiana naraz: każdy zapis wysyła całą listę, więc równoległe kliknięcia by się nadpisały
-  const busy = save.isPending;
+  // ...i dopiero po wczytaniu zapisanej listy (inaczej pusta lista nadpisałaby zapisaną)
+  const busy = save.isPending || !loaded;
   const put = (next: Partial<Blacklist>) => {
     if (!busy) save.mutate({ ...bl, ...next });
   };
@@ -228,7 +229,7 @@ function BlacklistEditor({ countries }: { countries: string[] }) {
         </ul>
       )}
       <p className="text-xs text-muted-foreground" aria-live="polite">
-        {save.isPending ? 'Zapisuję…' : save.isError ? `Nie zapisano: ${save.error.message}` : total ? `Ukrywasz ${total} pozycji. Hotel ukryjesz też przyciskiem na karcie oferty.` : 'Nic nie ukrywasz. Hotel ukryjesz też przyciskiem na karcie oferty.'}
+        {!loaded ? 'Wczytuję czarną listę…' : save.isPending ? 'Zapisuję…' : save.isError ? `Nie zapisano: ${save.error.message}` : total ? `Ukrywasz ${total} pozycji. Hotel ukryjesz też przyciskiem na karcie oferty.` : 'Nic nie ukrywasz. Hotel ukryjesz też przyciskiem na karcie oferty.'}
       </p>
     </Card>
   );

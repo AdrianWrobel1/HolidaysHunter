@@ -24,6 +24,7 @@ from app.services.personal_service import (
     hotel_condition,
     hotel_norm,
     load_blacklist,
+    lock_blacklist,
     load_reappeared,
     load_watched_hotels,
     save_blacklist,
@@ -66,8 +67,8 @@ class BlacklistAdd(BaseModel):
 
 @router.post("/settings/blacklist/add", response_model=Blacklist)
 async def add_to_blacklist(body: BlacklistAdd, session: AsyncSession = Depends(get_session)):
-    """One-tap "Ukryj" from an offer card."""
-    bl = await load_blacklist(session)
+    """One-tap "Ukryj" from an offer card. Row-locked, so two quick taps both stick."""
+    bl = await lock_blacklist(session)
     v = body.value.strip()
     if not v:
         raise HTTPException(422, "Pusta wartość")

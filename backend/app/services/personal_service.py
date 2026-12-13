@@ -150,6 +150,16 @@ async def load_blacklist(session: AsyncSession) -> Blacklist:
     return Blacklist.model_validate(raw) if raw else Blacklist()
 
 
+async def lock_blacklist(session: AsyncSession) -> Blacklist:
+    """Load the blacklist with a row lock (creating it first if needed), so concurrent
+    read-modify-write edits are applied one after another instead of overwriting each other."""
+    await upsert(session, AppSetting, "key", {"key": BLACKLIST_KEY, "value": {}}, overwrite=False)
+    row = (
+        await session.execute(select(AppSetting).where(AppSetting.key == BLACKLIST_KEY).with_for_update())
+    ).scalar_one()
+    return Blacklist.model_validate(row.value or {})
+
+
 async def save_blacklist(session: AsyncSession, value: Blacklist) -> Blacklist:
     await _save(session, BLACKLIST_KEY, value.model_dump(mode="json"))
     return value
