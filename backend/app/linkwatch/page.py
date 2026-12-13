@@ -136,9 +136,10 @@ def _candidates(html: str, link: OfferLink) -> list[dict]:
             if len(sig.intersection(d.keys())) >= (1 if link.provider in (Provider.ITAKA, Provider.RAINBOW) else 3):
                 out.append(d)
     if link.provider == Provider.WAKACJE_PL:
-        # the search set-up lives outside the offer; assume the link's travellers, prices per person
-        search = {"adults": link.adults or 2, "children": link.children or 0, "total_price": False}
-        out = [{**d, "_search": d.get("_search") or search, "_href": d.get("_href") or link.url} for d in out]
+        # the price basis (per person / total) comes only from the page's own search set-up
+        # (parse_wakacje_html adds it as _search); without it the normalizer rejects the offer
+        # and we fall back to an untrusted hint instead of guessing
+        out = [{**d, "_href": d.get("_href") or link.url} for d in out]
     return out
 
 

@@ -478,3 +478,23 @@ def test_page_candidate_with_other_meal_plan_is_ignored():
     )
     assert match_score(NormalizedOffer(meal_type="bed_and_breakfast", **kw), link) == -1
     assert match_score(NormalizedOffer(meal_type="all_inclusive", **kw), link) > 0
+
+
+def test_wakacje_links_with_different_dates_get_different_keys():
+    from app.linkwatch.service import link_key
+
+    a = parse_offer_link("https://www.wakacje.pl/oferty/x/hotel-15957.html?od-2027-10-20,z-bydgoszczy")
+    b = parse_offer_link("https://www.wakacje.pl/oferty/x/hotel-15957.html?od-2027-10-27,z-bydgoszczy")
+    assert link_key(a) != link_key(b)
+
+
+def test_wakacje_page_without_price_basis_is_not_trusted():
+    import json as _json
+
+    link = parse_offer_link("https://www.wakacje.pl/oferty/x/club-side-coast-15957.html?od-2027-10-20,7-dni,z-katowic")
+    state = {"props": {"pageProps": {"offer": {
+        "id": 15957, "departureDate": "2027-10-20", "returnDate": "2027-10-27", "durationNights": 7, "price": 6000,
+    }}}}
+    html = f'<script id="__NEXT_DATA__" type="application/json">{_json.dumps(state)}</script>'
+    res = parse_offer_page(html, link)
+    assert res.offer is None

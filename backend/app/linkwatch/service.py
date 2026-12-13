@@ -49,7 +49,9 @@ def link_key(link: OfferLink) -> str:
     if link.url_key and link.provider.value == "rainbow":
         return f"{link.provider.value}:key:{link.url_key}"[:600]
     if link.external_id_prefix:
-        extra = f":{link.airport or ''}:{link.meal_type or ''}"
+        extra = (
+            f":{link.departure_date or ''}:{link.nights or ''}:{link.airport or ''}:{link.meal_type or ''}"
+        )
         return f"{link.provider.value}:pfx:{link.external_id_prefix}{extra}"[:600]
     return f"{link.provider.value}:url:{link.url.split('#')[0]}"[:600]
 
