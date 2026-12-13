@@ -99,6 +99,22 @@ async def find_round_trip(
     if not destinations:
         return None
     since = datetime.now(UTC) - timedelta(days=max_age_days)
+    exact = (
+        await session.execute(
+            select(FlightFare)
+            .where(
+                FlightFare.origin == origin,
+                FlightFare.destination.in_(destinations),
+                FlightFare.depart_date == depart,
+                FlightFare.trip_days == nights,
+                FlightFare.observed_at >= since,
+            )
+            .order_by(FlightFare.price)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if exact is not None:
+        return _row_fare(exact, True)
     rows = (
         (
             await session.execute(
@@ -111,15 +127,12 @@ async def find_round_trip(
                     FlightFare.observed_at >= since,
                 )
                 .order_by(FlightFare.price)
-                .limit(50)
+                .limit(1)
             )
         )
         .scalars()
         .all()
     )
-    exact = [r for r in rows if r.depart_date == depart and r.trip_days == nights]
-    if exact:
-        return _row_fare(exact[0], True)
     return _row_fare(rows[0], False) if rows else None
 
 

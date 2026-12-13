@@ -252,7 +252,10 @@ async def _gemini_plan(o: Offer, req: ItineraryRequest, temp: int | None, risks:
 
 
 def _cache_key(o: Offer, req: ItineraryRequest) -> str:
-    raw = json.dumps([str(o.id), o.departure_date.isoformat(), o.duration_nights, o.outbound_time, req.pace, sorted(req.interests), req.child_ages])
+    # Every input of the prompt is part of the key, so a changed flight time, board or party
+    # after a re-import never reuses a plan made for other trip facts.
+    facts = {**_facts(o, req, None, []), "zainteresowania": sorted(req.interests)}
+    raw = json.dumps([str(o.id), facts], ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha1(raw.encode()).hexdigest()[:16]
 
 
