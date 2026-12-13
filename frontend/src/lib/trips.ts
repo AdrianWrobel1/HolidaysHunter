@@ -264,3 +264,55 @@ export const planItinerary = (offerId: string, body: { pace: Pace; child_ages?: 
 
 export const zl = (n: number | null | undefined) =>
   n === null || n === undefined ? '–' : `${Math.round(n).toLocaleString('pl-PL')} zł`;
+
+// --- odliczanie i lista „przed wyjazdem” ---------------------------------------------------------
+
+export type ChecklistStatus = 'done' | 'overdue' | 'soon' | 'later';
+
+export interface ChecklistItem {
+  id: string;
+  group: string;
+  group_label: string;
+  title: string;
+  detail: string;
+  due_date: string;
+  days_before: number;
+  status: ChecklistStatus;
+  done: boolean;
+  /** Zrobione automatycznie (np. dowód wystarczy, EKUZ tu nie działa). */
+  auto: boolean;
+  warning: boolean;
+  link: string | null;
+  link_label: string | null;
+  extra?: Record<string, unknown>;
+}
+
+export interface TripChecklist {
+  offer_id: string;
+  hotel_name: string;
+  country: string;
+  departure_date: string | null;
+  return_date: string | null;
+  days_left: number | null;
+  countdown: string;
+  done: number;
+  total: number;
+  next: ChecklistItem | null;
+  warnings: number;
+  items: ChecklistItem[];
+  rules_checked: string;
+  msz_url: string;
+}
+
+export interface TravelDocument {
+  person: string;
+  kind: 'passport' | 'id_card';
+  expires_on: string;
+}
+
+export const fetchChecklists = () => req<TripChecklist[]>('/checklists');
+export const tickChecklist = (offerId: string, itemId: string, done: boolean) =>
+  req<TripChecklist>(`/purchases/${offerId}/checklist/${itemId}`, { method: 'PUT', body: JSON.stringify({ done }) });
+export const fetchDocuments = () => req<{ documents: TravelDocument[] }>('/documents');
+export const saveDocuments = (documents: TravelDocument[]) =>
+  req<{ documents: TravelDocument[] }>('/documents', { method: 'PUT', body: JSON.stringify({ documents }) });

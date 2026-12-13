@@ -4,7 +4,7 @@
   "description": "Okazje na wakacje z Itaki, TUI, Rainbow i Wakacje.pl w jednym miejscu",
   "lang": "pl",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/dzis",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

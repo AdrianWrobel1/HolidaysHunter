@@ -18,7 +18,12 @@ export function PurchasesList() {
   }
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-[15px] font-semibold">Kupione (pilnuję ceny)</h2>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-semibold">Kupione (pilnuję ceny)</h2>
+        <Link href="/wyjazdy" className="text-sm font-medium text-primary hover:underline">
+          Odliczanie i lista przed wyjazdem
+        </Link>
+      </div>
       <ul className="flex flex-col gap-2">
         {q.data.map((p) => (
           <li key={p.offer_id}>

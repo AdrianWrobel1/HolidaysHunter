@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ArrowDown, BadgePercent, Plus, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowDown, BadgePercent, Plus, RotateCcw, Siren, Trophy } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { fetchAlerts, markAlertRead, markAllAlertsRead } from '@/lib/api';
@@ -16,6 +16,7 @@ const ICONS: Record<string, typeof Plus> = {
   high_score: BadgePercent,
   reappeared: RotateCcw,
   new_match: Plus,
+  price_error: Siren,
 };
 
 function priceLine(a: AlertEvent): string | null {

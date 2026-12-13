@@ -101,6 +101,14 @@ class AlertSettings(BaseModel):
     max_per_search: int = Field(5, ge=1, le=50)
     good_deal_score: int = Field(62, ge=0, le=100, description="Próg dla 'Dobra cena i lepsze'")
     great_deal_score: int = Field(80, ge=0, le=100, description="Próg dla 'Tylko super okazje'")
+    # Price errors (app.deals.price_errors): immediate alert after a forced re-read at the agency.
+    price_error_alerts: bool = Field(True, description="Natychmiastowy alert o błędach cenowych")
+    price_error_min_discount_pct: float = Field(
+        40.0, ge=25, le=90, description="O ile % taniej niż mediana podobnych ofert"
+    )
+    price_error_my_airports_only: bool = Field(
+        True, description="Tylko wyloty z moich lotnisk (gdy są ustawione w profilu)"
+    )
 
 
 class UserPreferences(BaseModel):
