@@ -139,7 +139,14 @@ def _candidates(html: str, link: OfferLink) -> list[dict]:
         # the price basis (per person / total) comes only from the page's own search set-up
         # (parse_wakacje_html adds it as _search); without it the normalizer rejects the offer
         # and we fall back to an untrusted hint instead of guessing
-        out = [{**d, "_href": d.get("_href") or link.url} for d in out]
+        # a card without its own link gets the pasted URL only when its hotel id is the link's
+        # (otherwise the URL would hand another hotel the link's identity)
+        out = [
+            {**d, "_href": link.url}
+            if not d.get("_href") and link.hotel_code and str(d.get("id")) == link.hotel_code
+            else d
+            for d in out
+        ]
     return out
 
 
@@ -158,6 +165,12 @@ def match_score(o: NormalizedOffer, link: OfferLink) -> int:
         score += 20
     if score == 0:
         return -1
+    if (
+        link.provider == Provider.WAKACJE_PL
+        and link.hotel_code
+        and not o.external_id.startswith(f"wak:{link.hotel_code}:")
+    ):
+        return -1  # Wakacje.pl ids carry the hotel id: another hotel can't be this offer
     if link.departure_date:
         if o.departure_date != link.departure_date:
             return -1

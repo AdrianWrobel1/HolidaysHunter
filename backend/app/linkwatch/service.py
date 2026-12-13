@@ -77,6 +77,9 @@ def _fits_trip(o: Offer, link: OfferLink) -> bool:
         and (not link.nights or o.duration_nights == link.nights)
         and (not link.airport or canonical_airport(o.departure_city) == link.airport)
         and (not link.meal_type or o.meal_type == link.meal_type)
+        # a price for another party is another offer
+        and (not link.adults or o.adults == link.adults)
+        and (link.children is None or o.children == link.children)
     )
 
 

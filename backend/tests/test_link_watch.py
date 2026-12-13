@@ -525,3 +525,39 @@ async def test_check_all_reads_longest_unchecked_pages_first(session, monkeypatc
 
     await check_all(s, read_page=reader, now=now)
     assert [u for u in read if tag in u] == [url_b]
+
+
+def test_wakacje_page_candidate_of_another_hotel_gets_no_identity(monkeypatch):
+    from app.linkwatch import page as page_mod
+    from app.providers.schemas import NormalizedOffer
+
+    link = parse_offer_link("https://www.wakacje.pl/oferty/turcja/side/club-side-coast-15957.html?od-2027-10-20,7-dni,z-katowic")
+    monkeypatch.setattr(page_mod, "_search_page_raw", lambda _h, _p: [{"id": 15957}, {"id": 4242}])
+    monkeypatch.setattr(page_mod, "_state", lambda _h, _p: None)
+    cands = page_mod._candidates("<html></html>", link)
+    assert cands[0]["_href"] == link.url and not cands[1].get("_href")
+
+    def offer(ext):
+        return NormalizedOffer(
+            external_id=ext, provider=Provider.WAKACJE_PL, title="X", country="Turcja", hotel_name="X",
+            departure_date=date(2027, 10, 20), return_date=date(2027, 10, 27), duration_nights=7,
+            departure_city="Katowice", adults=2, meal_type="all_inclusive", transport_type="flight",
+            price_total=Decimal(4000), price_per_person=Decimal(2000), offer_url=link.url,
+        )
+
+    assert page_mod.match_score(offer("wak:4242:2027-10-20:7n:KTW:all-inclusive:X"), link) == -1
+    assert page_mod.match_score(offer("wak:15957:2027-10-20:7n:KTW:all-inclusive:X"), link) > 0
+
+
+def test_same_trip_fallback_requires_the_parsed_party():
+    from types import SimpleNamespace
+
+    from app.linkwatch.service import _fits_trip
+
+    link = parse_offer_link("https://www.tui.pl/wypoczynek/grecja/kreta/hotel-x-her12345/OfferCodeWS/KTWHER20270601060020270601202706080700L07HER12345")
+    link.adults = 3
+    o = SimpleNamespace(departure_date=link.departure_date, duration_nights=link.nights, departure_city="Katowice",
+                        meal_type=link.meal_type, adults=2, children=0)
+    assert not _fits_trip(o, link)
+    o.adults = 3
+    assert _fits_trip(o, link)
