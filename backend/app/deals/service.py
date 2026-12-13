@@ -73,6 +73,7 @@ def tracked_from_offer(offer: Offer) -> TrackedVariant | None:
         last_seen_at=_aware(offer.last_seen_at),
         is_available=bool(offer.is_available),
         prices=[(_aware(h.recorded_at), float(h.price_per_person)) for h in rows],
+        gone_observed_at=_aware(offer.unavailable_since) if getattr(offer, "unavailable_since", None) else None,
     )
 
 

@@ -257,7 +257,12 @@ podglądania przyszłości:
   w porównaniu z „zawsze kupuj”, „zawsze czekaj” i wyrocznią.
 * **Deal Score**: rynek odtwarzamy dokładnie z cen obowiązujących w chwili T. Sprawdzamy
   AUC (U Manna–Whitneya), czyli czy wysoki score oznacza, że później nie było ≥ 3% taniej,
-  oraz wskaźnik trafień w pasmach 0–41, 42–61, 62–79 i 80+.
+  oraz wskaźnik trafień w pasmach 0–41, 42–61, 62–79 i 80+. „Dobry zakup” oznacza, że
+  przez 14 dni (albo do wylotu) nie było ≥ 3% taniej. Okna, które jeszcze się nie
+  skończyły, są pomijane (censoring) i liczone w polu `censored`.
+* Zniknięcie oferty datujemy importem, który pierwszy jej nie zobaczył
+  (`unavailable_since`). Do treningu wchodzi dopiero wtedy, gdy ten import nastąpił
+  przed cutoffem.
 
 Na danych syntetycznych (test) model ma Brier niższy niż sam prior. **Raport na prawdziwej
 bazie trzeba uruchomić lokalnie**, bo kontener w chmurze nie ma dostępu do produkcyjnej

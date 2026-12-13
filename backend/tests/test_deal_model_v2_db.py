@@ -130,3 +130,9 @@ async def test_back_in_stock_alert_for_watched_offer(session):
     events = await evaluate_deal_alerts(session, [o], reappeared=[o], sender=sender)
     assert len(events) == 1 and events[0].alert_type == "reappeared"
     assert "znów dostępna" in sent[0]
+
+
+async def test_wakacje_operators_are_never_merged_by_variant(session):
+    from app.services.import_service import VARIANT_TAKEOVER_PROVIDERS
+
+    assert VARIANT_TAKEOVER_PROVIDERS == {"itaka"}

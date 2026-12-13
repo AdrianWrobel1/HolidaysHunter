@@ -299,3 +299,29 @@ def test_refresh_policy():
     assert refresh_interval(date(2027, 6, 1), today) == timedelta(hours=24)
     assert max_alert_age(date(2027, 1, 3), today) == timedelta(hours=3)
     assert max_alert_age(date(2027, 6, 1), today) == timedelta(hours=36)
+
+
+def test_median_ci_large_sample_does_not_overflow():
+    lo, hi = stats.median_ci(list(range(2000)), 0.90)
+    assert 950 < lo < 1000 < hi < 1050
+
+
+def test_gone_label_waits_until_disappearance_was_observed():
+    t0 = NOW - timedelta(days=30)
+    dep = (NOW + timedelta(days=30)).date()
+    v = TrackedVariant("g", dep, t0, t0 + timedelta(days=3), False, [(t0, 1000.0)],
+                       gone_observed_at=t0 + timedelta(days=6))
+    # at as_of = day 5 we had not yet seen it missing: no "gone" label, history censored
+    assert not any(s.outcome == "gone" for s in label_samples([v], as_of=t0 + timedelta(days=5)))
+    assert any(s.outcome == "gone" for s in label_samples([v], as_of=NOW))
+
+
+def test_backtest_censors_unresolved_follow_up():
+    from app.deals.backtest import _future_min
+
+    t0 = NOW - timedelta(days=5)
+    v = TrackedVariant("a", (NOW + timedelta(days=60)).date(), t0, NOW, True, [(t0, 1000.0)])
+    assert _future_min(v, t0, NOW) == (False, None)  # 14-day window not over yet
+    old = TrackedVariant("b", (NOW + timedelta(days=60)).date(), t0 - timedelta(days=30), NOW, True,
+                         [(t0 - timedelta(days=30), 1000.0), (t0 - timedelta(days=25), 900.0)])
+    assert _future_min(old, t0 - timedelta(days=30), NOW) == (True, 900.0)

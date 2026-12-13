@@ -91,10 +91,6 @@ def weighted_quantile(values: Sequence[float], weights: Sequence[float], q: floa
     return pairs[-1][0]
 
 
-def _binom_cdf(k: int, n: int, p: float = 0.5) -> float:
-    return sum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
-
-
 def median_ci(values: Sequence[float], level: float = 0.90) -> tuple[float, float] | None:
     """Distribution-free CI for the median: [x_(k), x_(n-k+1)] with Binomial(n, 1/2).
 
@@ -103,9 +99,13 @@ def median_ci(values: Sequence[float], level: float = 0.90) -> tuple[float, floa
     xs = sorted(values)
     n = len(xs)
     best: int | None = None
+    log_half_n = n * math.log(0.5)
+    cdf = 0.0  # P(B <= k - 1), accumulated in one pass; pmf in log space (no overflow)
     for k in range(1, n // 2 + 1):
+        i = k - 1
+        cdf += math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + log_half_n)
         # P(x_(k) <= median <= x_(n-k+1)) = 1 - 2 * P(B <= k - 1)
-        if 1 - 2 * _binom_cdf(k - 1, n) >= level - 1e-12:
+        if 1 - 2 * cdf >= level - 1e-12:
             best = k
         else:
             break

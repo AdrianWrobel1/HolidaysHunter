@@ -215,6 +215,11 @@ async def _find_existing_offer(
     found = result.scalar_one_or_none()
     if found is not None:
         return found
+    # Only ITAKA re-issues ids for the same trip. Other providers' ids already encode the
+    # variant (and Wakacje.pl's the tour operator, which the variant key does not), so a
+    # fallback there would merge independently bookable offers.
+    if normalized.provider.value not in VARIANT_TAKEOVER_PROVIDERS:
+        return None
 
     vkey = variant_key_for(normalized)
     by_variant = (
@@ -302,6 +307,8 @@ def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
 
     return offer
 
+
+VARIANT_TAKEOVER_PROVIDERS = {Provider.ITAKA.value}
 
 _PRODUCT_FIELDS = ("return_date", "duration_nights", "meal_type", "room_code", "outbound_time", "return_time")
 

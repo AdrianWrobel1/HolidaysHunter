@@ -42,6 +42,7 @@ from app.deals.forecast import (
 from app.deals.seasonality import estimate_factors
 
 GOOD_BUY_TOLERANCE = 0.03
+FOLLOW_UP = timedelta(days=14)  # "good buy" = nothing >= 3% cheaper within 14 days
 SCORE_BANDS = [(0, 42), (42, 62), (62, 80), (80, 101)]
 
 
@@ -164,9 +165,20 @@ def _price_at(v: TrackedVariant, t: datetime) -> float | None:
     return value if value is not None else v.prices[0][1]
 
 
-def _future_min(v: TrackedVariant, t: datetime) -> float | None:
-    later = [p for a, p in v.prices if _aware(a) > t]
-    return min(later) if later else None
+def _future_min(v: TrackedVariant, t: datetime, final: datetime) -> tuple[bool, float | None]:
+    """(resolved, min price in (t, t + FOLLOW_UP]) - unresolved windows are censored.
+
+    The window is resolved when it ended before `final` and we watched the variant until
+    its end, or when the variant left the market (gone / departed) before that.
+    """
+    dep = datetime.combine(v.departure_date, datetime.min.time(), tzinfo=UTC)
+    end = min(t + FOLLOW_UP, dep)
+    last = _aware(v.last_seen_at)
+    left_market = not v.is_available and last < end
+    if not left_market and (end > final or last < end):
+        return False, None
+    later = [p for a, p in v.prices if t < _aware(a) <= end]
+    return True, (min(later) if later else None)
 
 
 def auc(pos: Sequence[float], neg: Sequence[float]) -> float | None:
@@ -180,8 +192,11 @@ def auc(pos: Sequence[float], neg: Sequence[float]) -> float | None:
     return wins / (len(pos) * len(neg))
 
 
-def backtest_scores(offers: Sequence[HistoricOffer], cutoffs: Sequence[datetime]) -> dict:
+def backtest_scores(
+    offers: Sequence[HistoricOffer], cutoffs: Sequence[datetime], final: datetime
+) -> dict:
     scored: list[tuple[int, bool, float]] = []  # score, good buy, later saving %
+    censored = 0
     for cut in cutoffs:
         alive: list[tuple[HistoricOffer, OfferSnapshot]] = []
         for o in offers:
@@ -201,7 +216,10 @@ def backtest_scores(offers: Sequence[HistoricOffer], cutoffs: Sequence[datetime]
             res = index.score(snap, now=cut)
             if res.score is None:
                 continue
-            fmin = _future_min(o.variant, cut)
+            resolved, fmin = _future_min(o.variant, cut, final)
+            if not resolved:
+                censored += 1
+                continue
             saving = (snap.price_per_person - fmin) / snap.price_per_person if fmin else 0.0
             scored.append((res.score, saving < GOOD_BUY_TOLERANCE, round(saving * 100, 2)))
 
@@ -217,7 +235,7 @@ def backtest_scores(offers: Sequence[HistoricOffer], cutoffs: Sequence[datetime]
             }
         )
     a = auc([s for s, g, _ in scored if g], [s for s, g, _ in scored if not g])
-    return {"scored": len(scored), "auc_good_buy": round(a, 3) if a is not None else None, "bands": bands}
+    return {"scored": len(scored), "censored": censored, "auc_good_buy": round(a, 3) if a is not None else None, "bands": bands}
 
 
 def run_backtest(offers: Sequence[HistoricOffer], *, weeks: int = 8, final: datetime | None = None) -> dict:
@@ -229,7 +247,7 @@ def run_backtest(offers: Sequence[HistoricOffer], *, weeks: int = 8, final: date
         "variants": len(variants),
         "cutoffs": [c.date().isoformat() for c in cutoffs],
         "forecast": backtest_forecast(variants, cutoffs, final),
-        "deal_score": backtest_scores(offers, cutoffs),
+        "deal_score": backtest_scores(offers, cutoffs, final),
         "note": (
             "Wyniki dotyczą tylko ofert, które śledziliśmy; oferta znikająca z listy "
             "liczy się jako 'gone' (wyprzedana lub wycofana - tego nie rozróżniamy)."

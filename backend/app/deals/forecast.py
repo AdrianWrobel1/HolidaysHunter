@@ -99,6 +99,8 @@ class TrackedVariant:
     last_seen_at: datetime
     is_available: bool
     prices: list[tuple[datetime, float]]  # change points, ascending
+    # first import that did NOT see it (Offer.unavailable_since); None = unknown (old rows)
+    gone_observed_at: datetime | None = None
 
 
 @dataclass
@@ -137,9 +139,13 @@ def label_samples(
 
         dep = datetime.combine(v.departure_date, time(12), tzinfo=UTC)
         observed_until = min(last, as_of) if as_of else last
-        gone_at = None if v.is_available or last >= dep - timedelta(days=1) else last
-        if as_of and gone_at and gone_at > as_of:
-            gone_at = None  # not known yet at as_of
+        # disappearance is dated by the import that first missed it, and only counts once
+        # that import happened before as_of (no look-ahead)
+        gone_at = None
+        if not v.is_available and last < dep - timedelta(days=1):
+            gone_at = _aware(v.gone_observed_at) if v.gone_observed_at else last
+            if as_of and gone_at > as_of:
+                gone_at = None
         t = first
         while t < dep:
             lead = (v.departure_date - t.date()).days
@@ -152,7 +158,7 @@ def label_samples(
                 t += timedelta(days=1)
                 continue
             high = is_high_season(v.departure_date)
-            if gone_at is not None and t <= gone_at < end:
+            if gone_at is not None and t <= gone_at <= end:
                 out.append(Sample(v.key, t, lead, high, "gone", 0.0, p0))
                 break
             if end > observed_until:
