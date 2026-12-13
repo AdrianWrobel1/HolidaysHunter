@@ -203,14 +203,10 @@ async def last_minute(
         max_nights=max_nights,
         min_stars=min_stars,
         meal_types=_csv(meal_type),
+        extra_conditions=(await load_blacklist(session)).conditions(),
     )
     rows = await last_minute_radar(session, filters, limit=limit)
-    blacklist = await load_blacklist(session)
-    return [
-        DealOfferResponse(offer=OfferResponse.model_validate(o), reasons=r)
-        for o, r in rows
-        if not blacklist.hides(o)
-    ]
+    return [DealOfferResponse(offer=OfferResponse.model_validate(o), reasons=r) for o, r in rows]
 
 
 @router.get("/best-time")

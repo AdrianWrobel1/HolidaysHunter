@@ -136,6 +136,7 @@ class HotelSummary(BaseModel):
 class HotelResponse(BaseModel):
     hotel: HotelSummary
     offers: list[OfferResponse]
+    offers_truncated: bool = False
     calendar: list[CalendarCell]
     back_ids: list[str]
 
@@ -148,25 +149,41 @@ async def hotel_page(
     children: int | None = Query(None, ge=0),
     session: AsyncSession = Depends(get_session),
 ):
-    """Everything we have for one hotel across agencies: dates, nights, airports, boards."""
-    stmt = select(Offer).where(hotel_condition(name, country), Offer.departure_date >= datetime.now(UTC).date())
-    if adults is not None:
-        stmt = stmt.where(Offer.adults == adults)
-    if children is not None:
-        stmt = stmt.where(Offer.children == children)
-    rows = (
-        await session.execute(stmt.order_by(Offer.departure_date, Offer.price_per_person).limit(HOTEL_MAX_OFFERS))
-    ).scalars().all()
-    if not rows:
-        raise HTTPException(404, "Nie mamy ofert tego hotelu")
+    """Everything we have for one hotel across agencies: dates, nights, airports, boards.
 
-    available = [o for o in rows if o.is_available]
-    ref = max(rows, key=lambda o: (o.is_available, o.last_seen_at))
-    prices = [float(o.price_per_person) for o in available]
+    Summary and calendar use every matching row (light columns); only the variants list is capped."""
+    base = [hotel_condition(name, country), Offer.departure_date >= datetime.now(UTC).date()]
+    if adults is not None:
+        base.append(Offer.adults == adults)
+    if children is not None:
+        base.append(Offer.children == children)
+    light = (
+        await session.execute(
+            select(
+                Offer.id, Offer.is_available, Offer.price_per_person, Offer.departure_date, Offer.departure_city,
+                Offer.duration_nights, Offer.meal_type, Offer.provider, Offer.hotel_name,
+            ).where(*base)
+        )
+    ).all()
+    if not light:
+        raise HTTPException(404, "Nie mamy ofert tego hotelu")
+    avail_rows = [r for r in light if r.is_available]
+    rows = (
+        await session.execute(
+            select(Offer)
+            .where(*base, Offer.is_available.is_(True))
+            .order_by(Offer.departure_date, Offer.price_per_person)
+            .limit(HOTEL_MAX_OFFERS)
+        )
+    ).scalars().all()
+    ref = rows[0] if rows else (
+        await session.execute(select(Offer).where(*base).order_by(Offer.last_seen_at.desc()).limit(1))
+    ).scalar_one()
+    prices = [float(r.price_per_person) for r in avail_rows]
     watched = await load_watched_hotels(session)
     bl = await load_blacklist(session)
     back = await load_reappeared(session)
-    back_ids = [str(o.id) for o in available if str(o.id) in back]
+    back_ids = [str(r.id) for r in avail_rows if str(r.id) in back]
 
     return HotelResponse(
         hotel=HotelSummary(
@@ -176,23 +193,24 @@ async def hotel_page(
             city=ref.city,
             stars=float(ref.hotel_stars) if ref.hotel_stars is not None else None,
             rating=float(ref.hotel_rating) if ref.hotel_rating is not None else None,
-            image_url=next((o.image_url for o in rows if o.image_url), None),
-            providers=sorted({o.provider for o in rows}),
-            airports=sorted({canonical_airport(o.departure_city) for o in available}),
-            nights=sorted({o.duration_nights for o in available}),
-            meals=sorted({o.meal_type for o in available}),
-            available=len(available),
-            unavailable=len(rows) - len(available),
+            image_url=next((o.image_url for o in rows if o.image_url), ref.image_url),
+            providers=sorted({r.provider for r in light}),
+            airports=sorted({canonical_airport(r.departure_city) for r in avail_rows}),
+            nights=sorted({r.duration_nights for r in avail_rows}),
+            meals=sorted({r.meal_type for r in avail_rows}),
+            available=len(avail_rows),
+            unavailable=len(light) - len(avail_rows),
             min_pp=min(prices) if prices else None,
             median_pp=round(statistics.median(prices)) if prices else None,
             watched=any(h.key == (hotel_norm(name), country) for h in watched.hotels),
             blacklisted=(hotel_norm(name), country) in {h.key for h in bl.hotels},
             back_in_stock=len(back_ids),
         ),
-        offers=[OfferResponse.model_validate(o) for o in available],
+        offers=[OfferResponse.model_validate(o) for o in rows],
+        offers_truncated=len(avail_rows) > len(rows),
         calendar=_calendar_cells(
-            (o.departure_date, o.departure_city, float(o.price_per_person), str(o.id), o.hotel_name, o.duration_nights)
-            for o in available
+            (r.departure_date, r.departure_city, float(r.price_per_person), str(r.id), r.hotel_name, r.duration_nights)
+            for r in avail_rows
         ),
         back_ids=back_ids,
     )

@@ -166,6 +166,8 @@ export interface HotelSummary {
 export interface HotelResponse {
   hotel: HotelSummary;
   offers: OfferResponse[];
+  /** lista wariantów ucięta do 600 (podsumowanie i kalendarz liczą wszystko) */
+  offers_truncated?: boolean;
   calendar: CalendarCell[];
   back_ids: string[];
 }

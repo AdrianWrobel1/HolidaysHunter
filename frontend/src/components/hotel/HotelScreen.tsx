@@ -158,6 +158,7 @@ export function HotelScreen({ name, country }: { name: string; country: string }
           {filterRow('Wyżywienie', h.meals, meal, setMeal as never, (v: string) => mealLabel(v, 'short'))}
           {filterRow('Biuro', h.providers, provider, setProvider as never, (v: string) => providerLabel(v))}
         </div>
+        {q.data.offers_truncated && <p className="text-xs text-muted-foreground">Pokazujemy 600 najbliższych terminów; kalendarz i podsumowanie liczą wszystkie.</p>}
         <VariantsTable offers={offers} back={back} />
       </section>
     </div>

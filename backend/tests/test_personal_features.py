@@ -178,3 +178,26 @@ async def test_remember_reappeared(ctx):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert str(o.id) in (await client.get("/api/offers-back")).json()
+
+
+async def test_reappeared_expires_on_read(ctx):
+    session, _ = ctx
+    old = datetime.now(UTC) - timedelta(days=20)
+    await remember_reappeared(session, [type("X", (), {"id": "old"})()], now=old)
+    await session.commit()
+    assert "old" not in await load_reappeared(session)
+
+
+async def test_last_minute_blacklist_before_limit(ctx):
+    session, country = ctx
+    blocked = [_offer(country, 900 + i, hotel=f"Blocked {i}", days=5, provider="tui") for i in range(3)]
+    allowed = _offer(country, 2500, hotel="Allowed", days=6, provider="itaka")
+    session.add_all([*blocked, allowed])
+    await session.commit()
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        await client.post("/api/settings/blacklist/add", json={"kind": "provider", "value": "tui"})
+        r = await client.get("/api/deals/last-minute", params={"country": country, "limit": 1})
+        assert r.status_code == 200, r.text
+        names = [x["offer"]["hotel_name"] for x in r.json()]
+        assert names == ["Allowed"]

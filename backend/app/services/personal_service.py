@@ -159,9 +159,11 @@ def hotel_condition(name: str, country: str):
 # --- offers that came back ------------------------------------------------------------------
 
 
-async def load_reappeared(session: AsyncSession) -> dict[str, str]:
-    """offer id -> ISO time it became available again (last 14 days)."""
-    return dict(await _load(session, REAPPEARED_KEY) or {})
+async def load_reappeared(session: AsyncSession, now: datetime | None = None) -> dict[str, str]:
+    """offer id -> ISO time it became available again (last 14 days; older entries are dropped on read)."""
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=REAPPEARED_KEEP_DAYS)
+    raw = await _load(session, REAPPEARED_KEY) or {}
+    return {k: v for k, v in raw.items() if (ts := _parse(v)) and ts >= cutoff}
 
 
 async def remember_reappeared(session: AsyncSession, offers: list[Any], now: datetime | None = None) -> int:
@@ -169,9 +171,7 @@ async def remember_reappeared(session: AsyncSession, offers: list[Any], now: dat
     if not offers:
         return 0
     now = now or datetime.now(UTC)
-    data = await load_reappeared(session)
-    cutoff = now - timedelta(days=REAPPEARED_KEEP_DAYS)
-    data = {k: v for k, v in data.items() if _parse(v) and _parse(v) >= cutoff}
+    data = await load_reappeared(session, now)
     for o in offers:
         data[str(o.id)] = now.isoformat()
     if len(data) > REAPPEARED_MAX:

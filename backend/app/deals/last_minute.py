@@ -29,6 +29,8 @@ class RadarFilters:
     max_nights: int | None = None
     min_stars: float | None = None
     meal_types: list[str] | None = None
+    # extra SQL conditions, e.g. the user's blacklist (applied before dedupe and limit)
+    extra_conditions: list | None = None
 
 
 async def last_minute_radar(
@@ -74,6 +76,8 @@ async def last_minute_radar(
         stmt = stmt.where(Offer.hotel_stars >= filters.min_stars)
     if filters.meal_types:
         stmt = stmt.where(Offer.meal_type.in_(filters.meal_types))
+    if filters.extra_conditions:
+        stmt = stmt.where(*filters.extra_conditions)
 
     offers = list((await session.execute(stmt)).scalars().all())
 
