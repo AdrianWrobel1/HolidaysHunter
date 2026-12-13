@@ -108,6 +108,108 @@ export interface UserPreferences {
   stars_min: number | null;
   min_value_pct: number;
   max_price_age_hours: number;
+  /** Profil (strona /profil). */
+  display_name: string | null;
+  /** Wiek dzieci w dniu wyjazdu, tyle pozycji co `children`. */
+  child_ages: number[];
+  /** Budżet na cały wyjazd dla całej grupy (zł). */
+  budget_total_max: number | null;
+  /** Także w „Szukaj” pokazuj tylko wyloty z moich lotnisk. */
+  airports_strict: boolean;
+  weather: WeatherPrefs;
+  flights: FlightPrefs;
+  tutorial_done: boolean;
+}
+
+export interface WeatherPrefs {
+  air_min: number;
+  air_max: number;
+  sea_min: number | null;
+  heat_tolerance: 'low' | 'medium' | 'high';
+  rain_matters: boolean;
+}
+
+export interface FlightPrefs {
+  /** "HH:MM": wylot później = pierwszy dzień stracony */
+  latest_good_outbound: string;
+  /** "HH:MM": powrót wcześniej = ostatni dzień stracony */
+  earliest_good_return: string;
+  avoid_night_flights: boolean;
+  transfer_hours: number;
+}
+
+export interface HotelRef {
+  name: string;
+  country: string;
+}
+
+export interface Blacklist {
+  countries: string[];
+  regions: string[];
+  hotels: HotelRef[];
+  providers: string[];
+  offer_ids: string[];
+}
+
+export interface CalendarCell {
+  date: string;
+  airport: string;
+  min_pp: number;
+  offer_id: string;
+  hotel_name: string | null;
+  nights: number | null;
+  count: number;
+}
+
+export interface CalendarResponse {
+  airports: string[];
+  dates: string[];
+  cells: CalendarCell[];
+  offers_considered: number;
+  truncated: boolean;
+}
+
+export interface HotelSummary {
+  name: string;
+  country: string;
+  region: string | null;
+  city: string | null;
+  stars: number | null;
+  rating: number | null;
+  image_url: string | null;
+  providers: string[];
+  airports: string[];
+  nights: number[];
+  meals: string[];
+  available: number;
+  unavailable: number;
+  min_pp: number | null;
+  median_pp: number | null;
+  watched: boolean;
+  blacklisted: boolean;
+  back_in_stock: number;
+}
+
+export interface HotelResponse {
+  hotel: HotelSummary;
+  offers: OfferResponse[];
+  /** lista wariantów ucięta do 600 (podsumowanie i kalendarz liczą wszystko) */
+  offers_truncated?: boolean;
+  calendar: CalendarCell[];
+  back_ids: string[];
+}
+
+export interface WatchedHotelStatus {
+  name: string;
+  country: string;
+  added_at: string;
+  target_pp: number | null;
+  available: number;
+  cheapest: OfferResponse | null;
+  below_target: boolean;
+  back_in_stock: boolean;
+  back_at: string | null;
+  sold_out: boolean;
 }
 
 export interface ForMeResponse {

@@ -17,6 +17,7 @@ from app.api.schemas import (
     SeasonalAnalyticsResponse,
 )
 from app.database.session import get_session
+from app.services.personal_service import load_blacklist
 from app.services.offer_service import (
     compute_days_available,
     compute_price_change_pct,
@@ -67,6 +68,8 @@ async def list_offers_endpoint(
     children: int | None = Query(None, ge=0),
     search: str | None = Query(None, min_length=2, max_length=100),
     available_only: bool = Query(True),
+    price_total_max: Decimal | None = Query(None, ge=0, description="Budżet na cały wyjazd (cena oferty za cały skład)"),
+    hide_blacklisted: bool = Query(True, description="Ukryj kraje/regiony/hotele/biura z czarnej listy"),
     sort_by: str = Query("price_per_person"),
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
     session: AsyncSession = Depends(get_session),
@@ -110,6 +113,8 @@ async def list_offers_endpoint(
         children=children,
         search=search,
         available_only=available_only,
+        price_total_max=price_total_max,
+        extra_conditions=(await load_blacklist(session)).conditions() if hide_blacklisted else None,
         sort_by=sort_by,
         sort_order=sort_order,
         page=page,

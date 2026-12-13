@@ -4,6 +4,7 @@ import { Bell } from 'lucide-react';
 
 import { Logo } from '@/components/app/Logo';
 import { PageShell } from '@/components/app/PageShell';
+import { StartCard } from '@/components/onboarding/Tutorial';
 import { SearchScreen } from '@/components/search/SearchScreen';
 
 export default function SearchPage() {
@@ -19,6 +20,7 @@ export default function SearchPage() {
         </Link>
       </header>
       <h1 className="mb-4 hidden text-3xl font-bold tracking-tight lg:block">Szukaj wakacji</h1>
+      <StartCard />
       <Suspense>
         <SearchScreen />
       </Suspense>

@@ -23,9 +23,14 @@ export function MyDealsSetting() {
       ) : (
         <p className="text-sm text-muted-foreground">Kreator jeszcze nie był uruchomiony, więc „Okazje” nie wiedzą, czego szukasz.</p>
       )}
-      <Button asChild variant="outline" size="sm" className="self-start">
-        <Link href="/start">{prefs.onboarded ? 'Zmień w kreatorze' : 'Uruchom kreator'}</Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm">
+          <Link href="/start">{prefs.onboarded ? 'Zmień w kreatorze' : 'Uruchom kreator'}</Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link href="/profil">Profil: pogoda, loty, czarna lista</Link>
+        </Button>
+      </div>
     </div>
   );
 }

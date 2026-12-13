@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { fetchPreferences, savePreferences } from '@/lib/api';
-import type { OfferResponse, OfferWarning, UserPreferences } from '@/types/api';
+import { flightTimeWarnings } from '@/lib/personal';
+import type { FlightPrefs, OfferResponse, OfferWarning, UserPreferences } from '@/types/api';
 
 /** Ustawienia, gdy kreator jeszcze nie był uruchomiony (takie same jak na serwerze). */
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
@@ -22,6 +23,13 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   stars_min: null,
   min_value_pct: 15,
   max_price_age_hours: 6,
+  display_name: null,
+  child_ages: [],
+  budget_total_max: null,
+  airports_strict: false,
+  weather: { air_min: 24, air_max: 30, sea_min: 22, heat_tolerance: 'medium', rain_matters: true },
+  flights: { latest_good_outbound: '14:00', earliest_good_return: '10:00', avoid_night_flights: false, transfer_hours: 1.5 },
+  tutorial_done: false,
 };
 
 /** Odpowiedzi z kreatora (serwer). Wspólne dla wszystkich kart, pobierane raz. */
@@ -35,7 +43,9 @@ export function useUserPreferences() {
       qc.invalidateQueries({ queryKey: ['deals-for-me'] });
     },
   });
-  return { prefs: q.data ?? DEFAULT_USER_PREFERENCES, loaded: q.isSuccess, isError: q.isError, save };
+  // starszy serwer może nie znać nowych pól: uzupełnij domyślnymi
+  const prefs = q.data ? { ...DEFAULT_USER_PREFERENCES, ...q.data } : DEFAULT_USER_PREFERENCES;
+  return { prefs, loaded: q.isSuccess, isError: q.isError, save };
 }
 
 /** Bieżący czas odświeżany co minutę (do "Sprawdzone 4 min temu"). */
@@ -69,9 +79,10 @@ export function priceAge(lastSeen: string | null | undefined, maxAgeHours: numbe
   return { minutes, label: `Sprawdzone ${ago}`, stale: minutes > maxAgeHours * 60 };
 }
 
-/** Ostrzeżenia z serwera + "inne lotnisko" (zależy od tego, skąd lecisz). */
-export function cardWarnings(offer: OfferResponse, homeAirports: string[]): OfferWarning[] {
+/** Ostrzeżenia z serwera + "inne lotnisko" (zależy od tego, skąd lecisz) + godziny lotów wg profilu. */
+export function cardWarnings(offer: OfferResponse, homeAirports: string[], flights?: FlightPrefs): OfferWarning[] {
   const list = [...(offer.warnings ?? [])];
+  if (flights) list.push(...flightTimeWarnings(offer, flights));
   const airport = offer.departure_airport || offer.departure_city;
   if (homeAirports.length && airport && !homeAirports.includes(airport)) {
     list.unshift({ code: 'other_airport', label: `Inne lotnisko: ${airport} (lecisz z: ${homeAirports.join(', ')})` });

@@ -18,6 +18,7 @@ export function prefsSummary(p: UserPreferences): string[] {
   return [
     p.home_airports.length ? `z ${p.home_airports.join(', ')}` : 'z każdego lotniska',
     p.budget_pp_max ? `do ${formatPrice(p.budget_pp_max)}/os.` : 'bez limitu ceny',
+    p.budget_total_max ? `całość do ${formatPrice(p.budget_total_max)}` : '',
     p.date_from || p.date_to ? `${d(p.date_from)} – ${d(p.date_to)}` : 'dowolny termin',
     p.nights_min && p.nights_max ? `${p.nights_min}–${p.nights_max} nocy` : p.nights_min ? `od ${formatNights(p.nights_min)}` : '',
     formatPeople(p.adults, p.children),
@@ -47,6 +48,7 @@ export function ForMe({ user, q }: { user: ReturnType<typeof useUserPreferences>
     );
   }
 
+  // "unikam lotów w nocy" filtruje serwer (przed limitem), tu tylko informujemy
   const offers = q.data?.offers ?? [];
   return (
     <div className="flex flex-col gap-4">
@@ -81,7 +83,7 @@ export function ForMe({ user, q }: { user: ReturnType<typeof useUserPreferences>
         {q.isPending
           ? 'Szukam…'
           : q.data
-            ? `${offers.length} ${offers.length === 1 ? 'okazja' : 'okazji'} co najmniej ${p.min_value_pct}% taniej niż zwykle, z ${q.data.matching_total} ofert pasujących do ustawień. Ceny starsze niż ${p.max_price_age_hours} godz. pomijamy.`
+            ? `${offers.length} ${offers.length === 1 ? 'okazja' : 'okazji'} co najmniej ${p.min_value_pct}% taniej niż zwykle, z ${q.data.matching_total} ofert pasujących do ustawień. Ceny starsze niż ${p.max_price_age_hours} godz. pomijamy.${p.flights?.avoid_night_flights ? ' Bez nocnych lotów (Profil).' : ''}`
             : ''}
       </p>
 

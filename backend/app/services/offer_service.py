@@ -54,6 +54,8 @@ async def list_offers(
     children: int | None = None,
     search: str | None = None,
     available_only: bool = True,
+    price_total_max: Decimal | None = None,
+    extra_conditions: list | None = None,
     sort_by: str = "price_per_person",
     sort_order: str = "asc",
     page: int = 1,
@@ -210,6 +212,13 @@ async def list_offers(
 
     if price_max is not None:
         filter_conditions.append(("price_max", Offer.price_per_person <= price_max))
+
+    if price_total_max is not None:
+        # whole trip for the offer's party (price_total is for adults + children of the offer)
+        filter_conditions.append(("price_total_max", Offer.price_total <= price_total_max))
+
+    for i, cond in enumerate(extra_conditions or []):
+        filter_conditions.append((f"extra_{i}", cond))
 
     if date_from:
         filter_conditions.append(("date_from", Offer.departure_date >= date_from))

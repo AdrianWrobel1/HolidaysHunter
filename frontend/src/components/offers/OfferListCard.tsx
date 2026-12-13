@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { GitCompareArrows } from 'lucide-react';
+import { EyeOff, GitCompareArrows, RotateCcw } from 'lucide-react';
 
 import { useCompare } from '@/lib/compare';
 import {
@@ -13,6 +13,7 @@ import {
   placeLabel,
   providerLabel,
 } from '@/lib/format';
+import { useBackInStock, useBlacklist } from '@/lib/personal';
 import { usePrefs } from '@/lib/prefs';
 import { cardWarnings, useUserPreferences } from '@/lib/value';
 import { cn } from '@/lib/utils';
@@ -67,10 +68,43 @@ function CompareButton({ id, className }: { id: string; className?: string }) {
   );
 }
 
+function BackBadge({ className }: { className?: string }) {
+  return (
+    <span
+      title="Oferta była wyprzedana, a teraz znów można ją kupić"
+      className={cn('inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-sm', className)}
+    >
+      <RotateCcw className="size-3" aria-hidden="true" />
+      Wróciła
+    </span>
+  );
+}
+
+/** Ukryj hotel z wyników (czarna lista; cofniesz w Profilu). */
+function HideButton({ offer, className }: { offer: OfferResponse; className?: string }) {
+  const { add } = useBlacklist();
+  return (
+    <button
+      type="button"
+      onClick={() => add.mutate({ kind: 'hotel', value: offer.hotel_name, country: offer.country })}
+      disabled={add.isPending}
+      title="Ukryj ten hotel (cofniesz w Profilu → Czarna lista)"
+      className={cn(
+        'flex size-8 items-center justify-center rounded-full border border-border bg-card/95 text-muted-foreground shadow-sm transition-colors hover:text-foreground',
+        className,
+      )}
+    >
+      <EyeOff className="size-4" aria-hidden="true" />
+      <span className="sr-only">Ukryj ten hotel</span>
+    </button>
+  );
+}
+
 export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
   const { prefs: user } = useUserPreferences();
   const age = useOfferAge(offer, user.max_price_age_hours);
-  const warnings = cardWarnings(offer, user.home_airports);
+  const warnings = cardWarnings(offer, user.home_airports, user.flights);
+  const back = useBackInStock()[offer.id];
   const rating = formatRating(offer.hotel_rating);
   const stars = offer.hotel_stars ? `${offer.hotel_stars}★` : null;
   const href = `/oferta/${offer.id}`;
@@ -85,7 +119,10 @@ export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
         href={href}
         className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md"
       >
-        <OfferImage src={offer.image_url} alt={offer.hotel_name} className={cn('w-full', grid ? 'aspect-[16/9]' : 'aspect-video')} />
+        <div className="relative">
+          <OfferImage src={offer.image_url} alt={offer.hotel_name} className={cn('w-full', grid ? 'aspect-[16/9]' : 'aspect-video')} />
+          {back && <BackBadge className="absolute bottom-2 left-2" />}
+        </div>
         <div className="flex flex-1 flex-col gap-1.5 px-3.5 pb-3 pt-3">
           {/* 1. wartość (zawsze tu i w tym kolorze), obok cena */}
           <div className="flex items-start justify-between gap-3">
@@ -116,6 +153,7 @@ export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
         id={offer.id}
         className="absolute right-2.5 top-2.5 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover:opacity-100 lg:aria-pressed:opacity-100"
       />
+      <HideButton offer={offer} className="absolute right-12 top-2.5 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover:opacity-100" />
       </div>
     );
   }
@@ -124,6 +162,7 @@ export function OfferListCard({ offer, variant = 'compact', reasons }: Props) {
     <Link href={href} className="flex gap-3 rounded-2xl border border-border bg-card p-2.5 transition-shadow hover:shadow-md">
       <div className="relative flex-none">
         <OfferImage src={offer.image_url} alt={offer.hotel_name} className="h-32 w-24 rounded-[10px] lg:h-36 lg:w-44" />
+        {back && <BackBadge className="absolute bottom-1.5 left-1.5" />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-start justify-between gap-2">

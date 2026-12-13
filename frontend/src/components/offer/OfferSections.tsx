@@ -6,10 +6,12 @@ import { CloudRain, Droplets, Sun, ThermometerSun, Waves } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { fetchBestTime, fetchDealDetail, fetchOfferReviews, fetchOfferTripCost, fetchOfferWeather } from '@/lib/api';
 import { formatPrice } from '@/lib/format';
+import { weatherFit } from '@/lib/personal';
 import { cn } from '@/lib/utils';
+import { useUserPreferences } from '@/lib/value';
 import type { OfferDetailResponse } from '@/types/api';
 
-function SectionCard({ title, aside, children, className }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function SectionCard({ title, aside, children, className }: { title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <Card className={cn('flex flex-col gap-3 p-4 lg:p-5', className)}>
       <div className="flex items-baseline justify-between gap-3">
@@ -112,6 +114,8 @@ export function DealScoreCard({ offer }: { offer: OfferDetailResponse }) {
 export function WeatherCard({ offer }: { offer: OfferDetailResponse }) {
   const q = useQuery({ queryKey: ['weather', offer.id], queryFn: () => fetchOfferWeather(offer.id), staleTime: 60 * 60_000, retry: 0 });
   const w = q.data;
+  const { prefs } = useUserPreferences();
+  const fit = weatherFit(w, prefs.weather);
   const source = w?.source === 'forecast' ? 'prognoza' : w?.source === 'mixed' ? 'prognoza + średnie z lat' : 'średnie z ostatnich lat';
 
   return (
@@ -125,6 +129,7 @@ export function WeatherCard({ offer }: { offer: OfferDetailResponse }) {
       ) : (
         <>
           {w.summary && <p className="text-sm font-medium">{w.summary}</p>}
+          {fit && <WeatherFitLine fit={fit} />}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               { icon: ThermometerSun, label: 'Powietrze (dzień)', value: fmt1(w.air_temp_max, '°C'), sub: w.air_temp_min !== null && w.air_temp_min !== undefined ? `noc ${fmt1(w.air_temp_min, '°C')}` : undefined },
@@ -349,4 +354,20 @@ export function BestTimeCard({ offer }: { offer: OfferDetailResponse }) {
   );
 }
 
-export { SectionCard };
+
+/** „Pogoda dla Ciebie” wg preferencji z profilu (nie „im cieplej, tym lepiej”). */
+export function WeatherFitLine({ fit, compact = false }: { fit: NonNullable<ReturnType<typeof weatherFit>>; compact?: boolean }) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col gap-0.5 rounded-xl px-3 py-2 text-sm',
+        fit.tone === 'good' ? 'bg-accent text-accent-foreground' : fit.tone === 'bad' ? 'bg-notice/12 text-notice' : 'bg-secondary',
+      )}
+    >
+      <span className="font-semibold">
+        {fit.label} · {fit.score}/100
+      </span>
+      {!compact && <span className="text-xs opacity-80">{fit.reasons.join(' · ')} · preferencje zmienisz w Profilu</span>}
+    </div>
+  );
+}

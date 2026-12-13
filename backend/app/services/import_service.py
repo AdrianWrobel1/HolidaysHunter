@@ -5,6 +5,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.personal_service import remember_reappeared
 from app.models.enums import Provider, TransportType
 from app.models.offer import Offer
 from app.models.offer_event import OfferEvent
@@ -157,12 +158,18 @@ async def run_import(
         )
 
     await session.flush()  # assigns ids to new offers
-    await _mark_unavailable(
+    back_again = await _mark_unavailable(
         session, provider, seen_offer_ids, filter_params=filter_params,
         seen_countries=seen_countries, seen_row_ids={o.id for o in seen_offers},
     )
 
     await session.flush()
+
+    # Offers that were sold out and are bookable again ("Wróciła" badge, watched hotels)
+    try:
+        await remember_reappeared(session, [*reappeared_offers, *(back_again or [])])
+    except Exception:
+        logger.exception("[import_service] %s: remembering reappeared offers failed", provider.value)
 
     # --- Post-import pipeline: deal scores, then alerts on validated deals ---
     if seen_offers:

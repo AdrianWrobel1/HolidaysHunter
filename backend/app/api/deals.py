@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.services.personal_service import daytime_flights_sql, load_blacklist
 from app.api.schemas import OfferResponse
 from app.core.airports import expand_airports
 from app.core.config import settings
@@ -104,6 +105,7 @@ async def top_deals(
         stmt = stmt.where(Offer.departure_city.in_(expand_airports(cities, raw_names) or cities))
     if adults is not None:
         stmt = stmt.where(Offer.adults == adults)
+    stmt = stmt.where(*(await load_blacklist(session)).conditions())
     offers = (await session.execute(stmt)).scalars().all()
     seen: set[tuple] = set()
     out: list[DealOfferResponse] = []
@@ -153,6 +155,11 @@ async def deals_for_me(
         adults=prefs.adults,
         children=prefs.children,
         fresh_hours=prefs.max_price_age_hours,
+        price_total_max=Decimal(prefs.budget_total_max) if prefs.budget_total_max else None,
+        extra_conditions=[
+            *(await load_blacklist(session)).conditions(),
+            *(daytime_flights_sql() if prefs.flights.avoid_night_flights else []),
+        ],
     )
     _, matching_total = await list_offers(session, **common, page_size=1)
     offers, _ = await list_offers(
@@ -208,6 +215,7 @@ async def last_minute(
         max_nights=max_nights,
         min_stars=min_stars,
         meal_types=_csv(meal_type),
+        extra_conditions=(await load_blacklist(session)).conditions(),
     )
     rows = await last_minute_radar(session, filters, limit=limit)
     return [DealOfferResponse(offer=OfferResponse.model_validate(o), reasons=r) for o, r in rows]
