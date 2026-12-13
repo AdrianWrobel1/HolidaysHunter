@@ -52,6 +52,15 @@ def months_between(start: date, end: date, cap: int = 12) -> list[str]:
     return out
 
 
+def _local_dt(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def row_to_fare(row: FlightFare) -> Fare:
     return Fare(
         origin=row.origin,
@@ -66,8 +75,8 @@ def row_to_fare(row: FlightFare) -> Fare:
         transfers=row.transfers,
         return_transfers=row.return_transfers,
         duration_minutes=row.duration_minutes,
-        departure_at=row.departure_at,
-        return_at=row.return_at,
+        departure_at=_local_dt(row.departure_at),
+        return_at=_local_dt(row.return_at),
         link=row.link,
         found_on=row.found_on,
         gate=row.gate,
@@ -103,8 +112,8 @@ async def save_fares(session: AsyncSession, fares: list[Fare], source: str) -> i
             "transfers": f.transfers,
             "return_transfers": f.return_transfers,
             "duration_minutes": f.duration_minutes,
-            "departure_at": f.departure_at,
-            "return_at": f.return_at,
+            "departure_at": f.departure_at.isoformat() if f.departure_at else None,
+            "return_at": f.return_at.isoformat() if f.return_at else None,
             "link": f.link,
             "found_on": f.found_on,
             "gate": f.gate,
@@ -389,7 +398,7 @@ async def search_anywhere(
 ) -> dict:
     """Cheapest destination from any of the origins ("dokądkolwiek")."""
     await ensure_places()
-    months = months_between(date_from, date_to, cap=4)
+    months = months_between(date_from, date_to, cap=6)  # 120 days span at most 5 months
     fares: list[Fare] = []
     async with TravelpayoutsClient() as api:
         for origin in origins:

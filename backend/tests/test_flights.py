@@ -272,7 +272,7 @@ async def test_alert_skipped_when_verification_fails(clean_flights, monkeypatch)
                       direct_only=False, avoid_night=False, is_active=True))
     await s.commit()
 
-    async def gone(api, f):
+    async def gone(api, f, accept=None):
         return None
 
     monkeypatch.setattr(flight_alerts, "verify_fare", gone)
@@ -409,3 +409,36 @@ async def test_alert_skips_stale_price(clean_flights):
 
     r = await flight_alerts.run_flight_alerts(async_session_factory, sender=sender, verify=False)
     assert r["sent"] == 0
+
+
+async def test_local_departure_time_survives_storage(clean_flights):
+    s = clean_flights
+    f = parse_ticket(TICKET)  # departs 06:35+01:00
+    await service.save_fares(s, [f], "collect")
+    await s.commit()
+    row = (await s.execute(select(FlightFare))).scalar_one()
+    back = service.row_to_fare(row)
+    assert back.departure_at.hour == 6 and back.departure_at.utcoffset() == timedelta(hours=1)
+    assert service.fare_out(back)["departure_at"].startswith("2027-02-14T06:35:00+01:00")
+    assert service.matches(back, avoid_night=True)
+
+
+def test_anywhere_months_cover_whole_range():
+    assert service.months_between(date(2027, 1, 15), date(2027, 5, 15), cap=6) == [
+        "2027-01", "2027-02", "2027-03", "2027-04", "2027-05",
+    ]
+
+
+async def test_verify_keeps_only_itineraries_the_watch_accepts():
+    f = parse_ticket(TICKET)  # direct, 289 zł
+    cheaper_with_stop = parse_ticket({**TICKET, "price": 250, "transfers": 1})
+    same_direct = parse_ticket(TICKET)
+
+    class Api:
+        async def prices_for_dates(self, *a, **kw):
+            return [cheaper_with_stop, same_direct]
+
+    w = FlightWatch(name="x", origins=["WAW"], destinations=["BCN"], one_way=False, direct_only=True,
+                    avoid_night=False, max_price=Decimal(400), is_active=True)
+    got = await flight_alerts.verify_fare(Api(), f, accept=lambda x: service.matches(x, direct=w.direct_only))
+    assert got is not None and got.price == Decimal("289.00") and got.transfers == 0

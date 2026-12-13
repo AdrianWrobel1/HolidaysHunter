@@ -63,8 +63,16 @@ def should_repeat(last_price: Decimal | None, price: Decimal) -> bool:
     return drop >= REPEAT_DROP_PLN and drop / float(last_price) * 100 >= REPEAT_DROP_PCT
 
 
-async def verify_fare(api: TravelpayoutsClient, f: Fare) -> Fare | None:
-    """Ask the API again for exactly this route and dates; None if the price is gone."""
+def is_fresh(f: Fare) -> bool:
+    return f.found_on is None or (datetime.now(UTC).date() - f.found_on).days <= MAX_FOUND_AGE_DAYS
+
+
+async def verify_fare(api: TravelpayoutsClient, f: Fare, accept=None) -> Fare | None:
+    """Ask the API again for exactly this route and dates; None if the price is gone.
+
+    ``accept`` filters the fresh itineraries (e.g. the watch's direct / night rules),
+    so a cheaper itinerary the watch would reject never replaces the matching one.
+    """
     try:
         fresh = await api.prices_for_dates(
             f.origin,
@@ -77,7 +85,14 @@ async def verify_fare(api: TravelpayoutsClient, f: Fare) -> Fare | None:
     except FlightsApiError as exc:
         logger.warning("Flights: verification failed for %s: %s", f.key, exc)
         return None
-    same = [x for x in fresh if x.depart_date == f.depart_date and x.return_date == f.return_date]
+    same = [
+        x
+        for x in fresh
+        if x.depart_date == f.depart_date
+        and x.return_date == f.return_date
+        and is_fresh(x)
+        and (accept is None or accept(x))
+    ]
     if not same:
         return None
     best = min(same, key=lambda x: x.price)
@@ -197,19 +212,23 @@ async def run_flight_alerts(session_factory, sender=None, verify: bool = True) -
                         break
                     if f.destination in seen_dest:
                         continue
-                    if f.found_on and (datetime.now(UTC).date() - f.found_on).days > MAX_FOUND_AGE_DAYS:
+                    if not is_fresh(f):
                         continue
                     prev = notes.get(f.key)
                     if not should_repeat(prev.last_price if prev else None, f.price):
                         continue
                     checked += 1
-                    final = f
+                    final, final_deal = f, d
                     if api is not None:
-                        verified = await verify_fare(api, f)
+                        verified = await verify_fare(api, f, accept=lambda x, w=w: watch_matches(w, x))
                         if verified is None:
                             continue
-                        final = verified if verified.price < f.price else f
-                    if not await sender(format_alert(w, final, d)):
+                        if verified.price < f.price:
+                            final = verified
+                            final_deal = (await evaluate_fares(session, [verified], calendar_fallback=False))[0][1]
+                            if not passes_deal_threshold(w, final_deal):
+                                continue
+                    if not await sender(format_alert(w, final, final_deal)):
                         continue
                     seen_dest.add(f.destination)
                     sent_here += 1

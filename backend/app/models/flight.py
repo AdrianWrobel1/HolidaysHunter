@@ -46,8 +46,10 @@ class FlightFare(Base):
     transfers: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     return_transfers: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    departure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    return_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # ISO 8601 with the airport's UTC offset, e.g. "2027-02-14T06:35:00+01:00". Kept as text:
+    # a timestamptz column would come back in UTC and lose the local hour shown to users.
+    departure_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    return_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
     # Path returned by the API, e.g. "/search/WAW1502BCN1?t=...". Booking URL is built from it.
     link: Mapped[str | None] = mapped_column(Text, nullable=True)
     found_on: Mapped[date | None] = mapped_column(Date, nullable=True)
