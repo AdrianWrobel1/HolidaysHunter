@@ -158,10 +158,15 @@ def label_samples(
                 t += timedelta(days=1)
                 continue
             high = is_high_season(v.departure_date)
-            if gone_at is not None and t <= gone_at <= end:
+            if gone_at is not None and t <= last and t <= gone_at <= end:
                 out.append(Sample(v.key, t, lead, high, "gone", 0.0, p0))
                 break
             if end > observed_until:
+                if gone_at is not None and t <= last:
+                    # this window ends between the last sighting and the observed
+                    # disappearance: unresolved, but a later anchor may still reach it
+                    t += timedelta(days=1)
+                    continue
                 break  # censored
             p1 = value_at(end)
             change = (p1 - p0) / p0

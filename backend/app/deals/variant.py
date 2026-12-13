@@ -99,15 +99,18 @@ def variant_key_for(obj: Any) -> str:
 
 
 def product_fp_for(obj: Any) -> str:
+    """Fingerprint of the product, including its variant identity: a change of board or
+    length under the same provider id also starts a new history segment."""
     transport = getattr(obj, "transport_type", None)
     transport = getattr(transport, "value", transport)
-    return product_fingerprint(
+    own = product_fingerprint(
         return_date=getattr(obj, "return_date", None),
         transport_type=transport,
         outbound_time=getattr(obj, "outbound_time", None),
         return_time=getattr(obj, "return_time", None),
         room_code=getattr(obj, "room_code", None),
     )
+    return _digest([variant_key_for(obj), own], 16)
 
 
 def current_segment(rows: Sequence[Any], current_fp: str | None) -> list[Any]:

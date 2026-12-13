@@ -325,3 +325,16 @@ def test_backtest_censors_unresolved_follow_up():
     old = TrackedVariant("b", (NOW + timedelta(days=60)).date(), t0 - timedelta(days=30), NOW, True,
                          [(t0 - timedelta(days=30), 1000.0), (t0 - timedelta(days=25), 900.0)])
     assert _future_min(old, t0 - timedelta(days=30), NOW) == (True, 900.0)
+
+
+def test_board_change_starts_new_segment():
+    assert product_fp_for(_norm()) != product_fp_for(_norm(meal_type=SimpleNamespace(value="bed_and_breakfast")))
+
+
+def test_gone_after_last_sighting_still_labelled():
+    first = datetime(2027, 10, 1, 12, tzinfo=UTC)
+    last = datetime(2027, 10, 11, 11, tzinfo=UTC)
+    v = TrackedVariant("g", date(2027, 11, 20), first, last, False, [(first, 1000.0)],
+                       gone_observed_at=datetime(2027, 10, 11, 13, tzinfo=UTC))
+    outcomes = [s.outcome for s in label_samples([v], as_of=datetime(2027, 11, 1, tzinfo=UTC))]
+    assert outcomes[-1] == "gone" and outcomes.count("flat") == 3
