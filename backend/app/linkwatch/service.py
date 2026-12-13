@@ -68,6 +68,16 @@ def _rank(o: Offer, link: OfferLink) -> tuple:
     )
 
 
+def _fits_trip(o: Offer, link: OfferLink) -> bool:
+    """Everything the link states about the trip must hold (the ranking only orders matches)."""
+    return (
+        (not link.departure_date or o.departure_date == link.departure_date)
+        and (not link.nights or o.duration_nights == link.nights)
+        and (not link.airport or canonical_airport(o.departure_city) == link.airport)
+        and (not link.meal_type or o.meal_type == link.meal_type)
+    )
+
+
 async def find_offer(session: AsyncSession, link: OfferLink) -> tuple[Offer | None, str | None]:
     """The imported offer this link points at: (offer, "exact" | "same_trip" | "same_hotel")."""
     base = select(Offer).where(Offer.provider == link.provider.value)
@@ -88,7 +98,7 @@ async def find_offer(session: AsyncSession, link: OfferLink) -> tuple[Offer | No
         rows = (
             await session.execute(base.where(Offer.external_id.startswith(link.external_id_prefix)))
         ).scalars().all()
-        rows = [o for o in rows if not link.airport or canonical_airport(o.departure_city) == link.airport]
+        rows = [o for o in rows if _fits_trip(o, link)]
         if rows:
             return sorted(rows, key=lambda o: _rank(o, link))[0], "same_trip"
 
@@ -107,7 +117,7 @@ async def find_offer(session: AsyncSession, link: OfferLink) -> tuple[Offer | No
         if link.nights:
             stmt = stmt.where(Offer.duration_nights == link.nights)
         rows = (await session.execute(stmt)).scalars().all()
-        rows = [o for o in rows if not link.airport or canonical_airport(o.departure_city) == link.airport]
+        rows = [o for o in rows if _fits_trip(o, link)]
         if rows:
             return sorted(rows, key=lambda o: _rank(o, link))[0], "same_trip"
         return None, None

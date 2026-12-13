@@ -442,3 +442,22 @@ async def test_hotel_watch_does_not_expire_with_its_departure(session):
     watch, _ = await add_link(s, hotel_url, read_page=_no_page)
     await check_all(s, read_page=None, now=datetime.now(UTC) + timedelta(days=61))
     assert watch.active
+
+
+async def test_wakacje_match_respects_date_and_meal(session):
+    from app.linkwatch.service import find_offer
+
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=80)
+    hid = str(int(tag, 16) % 10_000_000 + 7)
+    base = f"https://www.wakacje.pl/oferty/x/hotel-{tag}-{hid}.html"
+    other_day = _offer(tag, external_id=f"wak:{hid}:{dep + timedelta(days=1)}:7n:KTW:all-inclusive:X",
+                       provider="wakacje_pl", url=base, dep=dep + timedelta(days=1), price=1000)
+    bb = _offer(tag, external_id=f"wak:{hid}:{dep}:7n:KTW:sniadania:X", provider="wakacje_pl", url=base, dep=dep, price=1100)
+    bb.meal_type = "bed_and_breakfast"
+    s.add_all([other_day, bb])
+    await s.flush()
+    # date without nights: the other day must not match
+    assert await find_offer(s, parse_offer_link(f"{base}?od-{dep},z-katowic,sniadania")) == (bb, "same_trip")
+    # all inclusive asked, only breakfast on that day -> no match
+    assert await find_offer(s, parse_offer_link(f"{base}?od-{dep},7-dni,all-inclusive,z-katowic")) == (None, None)
