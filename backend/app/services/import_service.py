@@ -34,7 +34,6 @@ async def run_import(
     4. Record price history on price changes
     5. Mark disappeared offers as unavailable
     """
-    started_at = datetime.now(timezone.utc)
     entry = get_provider_entry(provider)
     importer = entry.create_provider()
     normalizer = entry.create_normalizer()
@@ -188,7 +187,7 @@ async def run_import(
     try:
         from app.deals.plan_b import notify_gone_watched
 
-        await notify_gone_watched(session, since=started_at)
+        await notify_gone_watched(session)
     except Exception:
         logger.exception("[import_service] %s: plan B messages failed", provider.value)
 

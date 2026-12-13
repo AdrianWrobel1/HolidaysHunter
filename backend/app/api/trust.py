@@ -36,7 +36,16 @@ async def verify_offer_now(offer_id: UUID, session: AsyncSession = Depends(get_s
             pass
     await session.commit()
     await session.refresh(offer)
-    plan_b = await find_plan_b(session, offer) if check.status == "gone" else None
+    plan_b = None
+    if check.status == "gone":
+        plan_b = await find_plan_b(session, offer)
+        from app.deals.plan_b import notify_gone_watched
+
+        try:  # a watched offer found gone here gets its plan B message too
+            await notify_gone_watched(session)
+            await session.commit()
+        except Exception:
+            pass
     return {
         "check": check.as_details(),
         "offer": OfferResponse.model_validate(offer).model_dump(mode="json"),

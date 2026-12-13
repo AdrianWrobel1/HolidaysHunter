@@ -28,6 +28,9 @@ SIMILAR_DAYS = 10
 SIMILAR_NIGHTS = 2
 SIMILAR_MAX_PRICE_RATIO = Decimal("1.25")
 GONE_STATUSES = ("gone_variant", "gone_hotel")
+# Plan B is retried until delivered, but only for recent disappearances, so an
+# upgrade (or a long Telegram outage) does not flood the chat with old news.
+PLAN_B_MAX_AGE = timedelta(days=7)
 
 
 def _hotel_name(o: Any) -> str:
@@ -188,8 +191,14 @@ def format_plan_b_message(offer: Any, plan: dict, max_items: int = 3) -> str:
     return "\n".join(lines)
 
 
-async def notify_gone_watched(session: AsyncSession, *, since: datetime, sender=None) -> int:
-    """Send plan B once for each watched offer that disappeared since ``since``."""
+async def notify_gone_watched(session: AsyncSession, *, since: datetime | None = None, sender=None) -> int:
+    """Send plan B once for each watched offer that disappeared and has no plan B yet.
+
+    Selected by the delivery marker (plan_b_sent_at), so a message that failed, or an
+    offer marked gone by a manual price check, is picked up by the next run. ``since``
+    defaults to PLAN_B_MAX_AGE ago.
+    """
+    since = since or datetime.now(UTC) - PLAN_B_MAX_AGE
     from app.deals.alerts import _default_sender, _ignored_offer_ids
     from app.models.offer import Offer
     from app.models.watchlist import OfferWatchlist
@@ -202,6 +211,7 @@ async def notify_gone_watched(session: AsyncSession, *, since: datetime, sender=
                 Offer.is_available.is_(False),
                 Offer.availability_status.in_(GONE_STATUSES),
                 Offer.unavailable_since >= since,
+                Offer.departure_date > datetime.now(UTC).date(),
                 OfferWatchlist.plan_b_sent_at.is_(None),
             )
         )

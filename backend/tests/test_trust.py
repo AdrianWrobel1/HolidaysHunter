@@ -323,3 +323,31 @@ async def test_same_offer_twice_is_checked_once(ctx):
     n = _normalized(o, price_per_person=Decimal(2300), price_total=Decimal(4600))
     checks = await verify_offers(session, [o, o], fetch=_fetcher([n]), force=True)
     assert checks[o.id].status == "changed" and checks[o.id].new_price == 2300
+
+
+async def test_plan_b_retried_after_failed_delivery(ctx):
+    session, country = ctx
+    gone = _offer(country, 2500, hotel="Pechowy")
+    session.add(gone)
+    await session.flush()
+    session.add(OfferWatchlist(user_chat_id="chat", offer_id=gone.id, last_notified_price=gone.price_per_person))
+    gone.is_available = False
+    gone.availability_status = "gone_variant"
+    gone.unavailable_since = datetime.now(UTC) - timedelta(hours=5)  # earlier import
+    await session.flush()
+
+    async def down(text):
+        return False
+
+    assert await notify_gone_watched(session, sender=down) == 0
+    out = Outbox()
+    assert await notify_gone_watched(session, sender=out) == 1  # next run, no import window
+    old = _offer(country, 2500, hotel="Dawno")
+    old.is_available = False
+    old.availability_status = "gone_variant"
+    old.unavailable_since = datetime.now(UTC) - timedelta(days=30)
+    session.add(old)
+    await session.flush()
+    session.add(OfferWatchlist(user_chat_id="chat", offer_id=old.id, last_notified_price=old.price_per_person))
+    await session.flush()
+    assert await notify_gone_watched(session, sender=out) == 0  # old news is not sent
