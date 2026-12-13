@@ -244,6 +244,7 @@ async def test_go_anywhere_top3_diverse_with_reasons(ctx):
 async def test_purchase_tracking_alerts_once_per_drop(ctx):
     session, tag = ctx
     o = _offer(tag, hotel="Bought Hotel", price=3000)
+    o.product_fp = "boughtproduct"
     twin = _offer(tag, hotel="Bought  hotel", price=2900, city="Warszawa")  # same trip, other airport
     twin.provider = "tui"
     family = _offer(tag, hotel="Bought Hotel", price=1900, city="Gdańsk")  # 2+2 family price per head
@@ -273,6 +274,21 @@ async def test_purchase_tracking_alerts_once_per_drop(ctx):
     o.price_per_person = Decimal(2800)
     await session.commit()
     assert (await run_purchase_checks(session, sender))["sent"] == 1
+
+    # the same row turned into another product (e.g. other room): its price is not a saving
+    from app.trips.purchases import purchase_status
+    from app.trips.store import load_purchases
+
+    p = (await load_purchases(session)).items[0]
+    p_fp = p.product_fp
+    o.product_fp = "otherproduct"
+    o.price_per_person = Decimal(1000)
+    await session.commit()
+    st = await purchase_status(session, p)
+    assert st["product_changed"] and st["current_pp"] is None and st["best_now_pp"] == 2900
+    o.product_fp = p_fp
+    o.price_per_person = Decimal(2800)
+    await session.commit()
     async with await _client() as c:
         lst = (await c.get("/api/trips/purchases")).json()
         assert lst[0]["best_now_pp"] == 2800 and lst[0]["lowest_seen_pp"] == 2800
@@ -306,6 +322,9 @@ async def test_weekly_report_sections(ctx):
     gone = _offer(tag, hotel="Gone Hotel", price=2000, available=False)
     gone.unavailable_since = now - timedelta(days=2)
     worth = _offer(tag, hotel="Worth Buying", price=2200, deal=90, dep=date.today() + timedelta(days=30))
+    family = _offer(tag, hotel="Family Price", price=1500, deal=95, dep=date.today() + timedelta(days=30))
+    family.children = 2  # per-head family price: not bookable by the 2-adult profile
+    session.add(family)
     changed = _offer(tag, hotel="Room Downgraded", price=2400)
     changed.product_fp = "newroom"
     session.add_all([cheaper, gone, worth, changed])
@@ -325,6 +344,7 @@ async def test_weekly_report_sections(ctx):
     assert "Cheaper Now" in text and "3 000 zł → <b>2 500 zł</b>" in text
     assert "Gone Hotel" in text.split("Zniknęło")[1]
     assert "Room Downgraded" not in text  # a different room is not a price drop
+    assert "Family Price" not in text
     assert "Worth Buying" in text.split("Warto kupić")[1]
 
     sent = []

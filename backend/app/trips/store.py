@@ -68,6 +68,9 @@ class Purchase(BaseModel):
     adults: int | None = None
     children: int | None = None
     transport_type: str | None = None
+    # product fingerprint at purchase (board, room, return date, flight times); a later
+    # import can change the same row into a different product
+    product_fp: str | None = None
     offer_url: str | None = None
     # tracking state
     lowest_seen_pp: float | None = None

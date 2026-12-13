@@ -138,6 +138,9 @@ async def package_candidates(
     countries: list[str] | None = None,
     max_age_hours: int = CANDIDATE_MAX_AGE_HOURS,
     now: datetime | None = None,
+    adults: int | None = None,
+    children: int | None = None,
+    extra_conditions: list | None = None,
 ) -> list[Offer]:
     now = now or datetime.now(UTC)
     bl = await load_blacklist(session)
@@ -160,6 +163,10 @@ async def package_candidates(
         q = q.where(Offer.hotel_stars >= min_stars)
     if countries:
         q = q.where(Offer.country.in_(countries))
+    if adults is not None:
+        q = q.where(Offer.adults == adults, Offer.children == (children or 0))
+    if extra_conditions:
+        q = q.where(*extra_conditions)
     q = q.order_by(Offer.deal_score.desc().nulls_last(), Offer.price_per_person).limit(CANDIDATE_LIMIT)
     return list((await session.execute(q)).scalars().all())
 

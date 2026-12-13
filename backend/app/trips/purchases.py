@@ -55,6 +55,7 @@ def snapshot(offer: Offer) -> dict:
         "adults": offer.adults,
         "children": offer.children,
         "transport_type": offer.transport_type,
+        "product_fp": offer.product_fp,
     }
 
 
@@ -66,7 +67,7 @@ async def _offer(session: AsyncSession, offer_id: str) -> Offer | None:
     return await session.get(Offer, oid)
 
 
-async def same_trip_elsewhere(session: AsyncSession, p: Purchase) -> Offer | None:
+async def same_trip_elsewhere(session: AsyncSession, p: Purchase, exclude_id=None) -> Offer | None:
     """Cheapest available offer for the same hotel, date, nights, board and party (any agency)."""
     if not p.departure_date or not p.hotel_name:
         return None
@@ -75,6 +76,7 @@ async def same_trip_elsewhere(session: AsyncSession, p: Purchase) -> Offer | Non
         Offer.departure_date == p.departure_date,
         Offer.duration_nights == (p.duration_nights or 0),
         Offer.meal_type == p.meal_type,
+        *([Offer.return_date == p.return_date] if p.return_date else []),
         Offer.is_available.is_(True),
     ]
     # Per-person prices are only comparable for the same party: a family price divided by
@@ -84,6 +86,8 @@ async def same_trip_elsewhere(session: AsyncSession, p: Purchase) -> Offer | Non
     # a coach or own-transport offer is not the same trip as a flight package
     if p.transport_type:
         conds.append(Offer.transport_type == p.transport_type)
+    if exclude_id is not None:
+        conds.append(Offer.id != exclude_id)
     q = select(Offer).where(*conds).order_by(Offer.price_per_person).limit(1)
     return (await session.execute(q)).scalars().first()
 
@@ -91,8 +95,10 @@ async def same_trip_elsewhere(session: AsyncSession, p: Purchase) -> Offer | Non
 async def purchase_status(session: AsyncSession, p: Purchase, today: date | None = None) -> dict:
     today = today or date.today()
     offer = await _offer(session, p.offer_id)
-    current = float(offer.price_per_person) if offer and offer.is_available else None
-    other = await same_trip_elsewhere(session, p)
+    # the row may have been updated into another product (room, board, dates, flights)
+    changed = bool(offer and p.product_fp and offer.product_fp and offer.product_fp != p.product_fp)
+    current = float(offer.price_per_person) if offer and offer.is_available and not changed else None
+    other = await same_trip_elsewhere(session, p, exclude_id=offer.id if changed else None)
     other_pp = float(other.price_per_person) if other else None
     best = min((x for x in (current, other_pp) if x is not None), default=None)
     diff_pp = round(p.paid_pp - best) if best is not None else None
@@ -100,6 +106,7 @@ async def purchase_status(session: AsyncSession, p: Purchase, today: date | None
         **p.model_dump(mode="json"),
         "current_pp": round(current) if current is not None else None,
         "current_available": bool(offer and offer.is_available),
+        "product_changed": changed,
         "current_seen_at": offer.last_seen_at.isoformat() if offer else None,
         "elsewhere": (
             {

@@ -18,7 +18,9 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deals import _party_conditions
 from app.core.airports import canonical_airport
+from app.core.party import party_from_preferences
 from app.deals.variant import current_segment
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
@@ -147,6 +149,11 @@ async def build_report(session: AsyncSession, now: datetime | None = None, max_i
         countries=prefs.countries or None,
         max_age_hours=48,
         now=now,
+        # only prices bookable by the profile's party (a family price per head is not
+        # a 2-adult price, and vice versa), as in /api/deals/for-me
+        adults=prefs.adults,
+        children=prefs.children,
+        extra_conditions=_party_conditions(party_from_preferences(prefs), now.date()),
     )
     worth, seen = [], set()
     for o in cands:
