@@ -394,3 +394,51 @@ async def test_hotel_link_gets_drop_alerts(session):
     await s.flush()
     await check_link(s, watch, read_page=_no_page, sender=sender)
     assert watch.offer_id == cheaper.id and len(sent) == 1 and "2700" in sent[0]
+
+
+async def test_page_alerts_after_imported_row_is_gone(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    code, url = _tui_url(tag, dep)
+    offer = _offer(tag, external_id=code, url=url, dep=dep, price=3000)
+    s.add(offer)
+    await s.flush()
+    watch, _ = await add_link(s, url, read_page=_no_page)
+    offer.is_available = False
+    from app.providers.schemas import NormalizedOffer
+
+    prices = iter([Decimal(3000), Decimal(2600)])
+
+    async def page(_link):
+        p = next(prices)
+        o = NormalizedOffer(
+            external_id=code, provider=Provider.TUI, title="Hotel Test", country="Grecja", hotel_name="Hotel Test",
+            departure_date=dep, return_date=dep + timedelta(days=7), duration_nights=7, departure_city="Katowice",
+            adults=2, meal_type="all_inclusive", transport_type="flight", price_total=p * 2, price_per_person=p,
+        )
+        return PageResult(True, offer=o, available=True)
+
+    sent: list[str] = []
+
+    async def sender(text, _m):
+        sent.append(text)
+        return True
+
+    await check_link(s, watch, read_page=page, sender=sender, force_page=True)
+    await check_link(s, watch, read_page=page, sender=sender, force_page=True)
+    assert len(sent) == 1 and "2600" in sent[0]
+    await s.execute(delete(OfferWatchlist).where(OfferWatchlist.offer_id == offer.id))
+
+
+async def test_hotel_watch_does_not_expire_with_its_departure(session):
+    from app.linkwatch.service import check_all
+
+    s, tag = session
+    hotel_url = f"https://www.tui.pl/wypoczynek/grecja/kreta/hotel-test-{tag}-her{int(tag, 16) % 99999}"
+    dep = datetime.now(UTC).date() + timedelta(days=60)
+    code, url = _tui_url(tag, dep)
+    s.add(_offer(tag, external_id=code, url=url, dep=dep))
+    await s.flush()
+    watch, _ = await add_link(s, hotel_url, read_page=_no_page)
+    await check_all(s, read_page=None, now=datetime.now(UTC) + timedelta(days=61))
+    assert watch.active

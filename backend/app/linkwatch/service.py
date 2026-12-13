@@ -15,7 +15,7 @@ from __future__ import annotations
 import html as html_lib
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import or_, select
@@ -297,7 +297,8 @@ async def check_link(
     if offer is not None and watch.status == "gone":
         # the imported row is gone and the page agrees
         watch.last_error = watch.last_error or "Biuro nie ma już tej oferty."
-    if result.offer is not None and watch.offer_id is None:
+    if result.offer is not None:
+        # here the imported row (if any) is gone, so the page is the only price source
         await _page_alert(session, watch, before, sender)
 
 
@@ -422,7 +423,9 @@ async def check_all(
     rows = (await session.execute(select(LinkWatch).where(LinkWatch.active.is_(True)))).scalars().all()
     pages = 0
     for w in rows:
-        if w.departure_date and w.departure_date < now.date():
+        # only a link to one trip expires; a hotel link moves on to the next cheapest departure
+        trip_date = (w.parsed or {}).get("departure_date")
+        if trip_date and date.fromisoformat(trip_date) < now.date():
             w.status, w.active = "gone", False
             continue
         page_due = w.offer is None or not w.offer.is_available
