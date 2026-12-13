@@ -403,3 +403,45 @@ async def test_family_import_keeps_other_family_offers(ctx):
     )
     assert mine.is_available is False and theirs.is_available is True
     assert gone == [] or all(o.id != theirs.id for o in gone)
+
+
+def test_party_ok_uses_the_departure_day_ages():
+    """A key the children will only reach later must not match an earlier departure."""
+    from types import SimpleNamespace
+
+    from app.deals.alerts import Audience
+    from app.services.search_profiles_service import SearchProfile
+
+    aud = Audience(
+        profile=SearchProfile(id="rodzina", name="Rodzina"),
+        blacklist=Blacklist(),
+        party=FAMILY,
+        party_keys=frozenset(),
+    )
+    dep = date(2026, 12, 20)  # children born 2018-05-10 and 2021-03-02 are 8 and 5
+    assert aud.party_ok(SimpleNamespace(party_key="2+2:5,8", departure_date=dep))
+    assert not aud.party_ok(SimpleNamespace(party_key="2+2:7,8", departure_date=dep))
+    assert not aud.party_ok(SimpleNamespace(party_key="", departure_date=dep))
+
+
+async def test_covered_hotel_alert_waits_for_delivery(ctx):
+    """A watched-hotel alert merged into a search alert advances only once delivered."""
+    session, country = ctx
+    await save_watched_hotels(
+        session, WatchedHotels(hotels=[WatchedHotel(name="Wspólny", country=country, target_pp=2500)])
+    )
+    o = _offer(country, 2000, hotel="Wspólny")
+    session.add(o)
+    session.add(TravelProfile(name="SP-cover", countries=[country], is_active=True,
+                              notification_policy="ALL_ALERTS"))
+    await session.flush()
+
+    async def down(text, markup, chat_id=None):
+        return False
+
+    await evaluate_deal_alerts(session, [o], sender=down)
+    assert (await load_watched_hotels(session)).hotels[0].last_alert_pp is None
+    out = Outbox()
+    await evaluate_deal_alerts(session, [o], sender=out)
+    assert len(out.messages) == 1  # one message covers search and hotel
+    assert (await load_watched_hotels(session)).hotels[0].last_alert_pp == 2000.0

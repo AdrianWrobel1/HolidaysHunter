@@ -45,7 +45,7 @@ from app.models.offer import Offer
 from app.models.saved_search_notification import SavedSearchNotification
 from app.models.travel_profile import TravelProfile
 from app.models.watchlist import OfferIgnore, OfferWatchlist
-from app.core.party import Party, party_from_preferences, party_key_periods
+from app.core.party import Party, party_from_preferences, party_key, party_key_periods
 from app.core.search_profile import MAIN_PROFILE
 from app.services.app_settings_service import (
     AlertSettings,
@@ -103,10 +103,15 @@ class Audience:
     show_name: bool = False
 
     def party_ok(self, offer: Offer) -> bool:
+        """Priced for exactly this party on the offer's departure day (children's ages
+        change on birthdays, so the key is computed for that date, not any future one)."""
         key = getattr(offer, "party_key", "") or ""
         if self.party is None:
             return key == ""
-        return key in self.party_keys
+        expected = party_key(
+            self.party.adults, self.party.children, self.party.ages_on(offer.departure_date)
+        )
+        return key == expected
 
     def hides(self, offer: Offer) -> bool:
         return self.blacklist.hides(offer)
@@ -668,14 +673,22 @@ async def evaluate_deal_alerts(
     hotel_alerts, hotel_lists = await _watched_hotel_alerts(
         session, by_id, reappeared, now, cfg, audiences
     )
-    # an alert about that offer for the same person already covers the hotel
-    covered = {(a.offer.id, a.audience.profile.id if a.audience else None) for a in pending + search_alerts}
+    # an alert about that offer for the same person already covers the hotel; the hotel's
+    # state advances only when that covering message is actually delivered
+    covering = {(a.offer.id, a.audience.profile.id if a.audience else None): a for a in pending + search_alerts}
     for a in hotel_alerts:
-        if (a.offer.id, a.audience.profile.id if a.audience else None) in covered:
-            if a.mark_sent:
-                a.mark_sent()  # the person hears about this price anyway
+        cover = covering.get((a.offer.id, a.audience.profile.id if a.audience else None))
+        if cover is None:
+            pending.append(a)
             continue
-        pending.append(a)
+        first, second = cover.mark_sent, a.mark_sent
+
+        def chained(first=first, second=second) -> None:
+            for mark in (first, second):
+                if mark:
+                    mark()
+
+        cover.mark_sent = chained
     # a watched-offer alert already covers that offer
     watched = {(a.offer.id, a.audience.profile.id if a.audience else None): a for a in pending}
     for a in search_alerts:

@@ -32,7 +32,11 @@ export function ProfileScreen() {
   const { prefs: saved, loaded, save } = useUserPreferences();
   const { current: who, profiles } = useSearchProfiles();
   const options = useQuery({ queryKey: ['filter-options'], queryFn: fetchFilterOptions, staleTime: 10 * 60_000 });
-  const [draft, setDraft] = useState<UserPreferences | null>(null);
+  // A draft belongs to the profile it was edited for: after switching to another person
+  // it is dropped, so unsaved edits are never shown or saved under someone else's name.
+  const [edit, setEdit] = useState<{ owner: string | undefined; prefs: UserPreferences } | null>(null);
+  const draft = edit && edit.owner === who?.id ? edit.prefs : null;
+  const setDraft = (prefs: UserPreferences | null) => setEdit(prefs ? { owner: who?.id, prefs } : null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const p = draft ?? saved;
   const set = (patch: Partial<UserPreferences>) => setDraft({ ...p, ...patch });
