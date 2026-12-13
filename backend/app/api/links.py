@@ -160,6 +160,18 @@ async def set_target(watch_id: UUID, body: TargetBody, session: AsyncSession = D
 async def delete_link(watch_id: UUID, session: AsyncSession = Depends(get_session)):
     w = await _get(session, watch_id)
     if w.offer_id is not None and w.match_kind in ("exact", "same_trip"):
-        await remove_from_watchlist(session, owner_chat_id(), w.offer_id)
+        # another active link may rely on the same watchlist entry for its drop alerts
+        others = (
+            await session.execute(
+                select(LinkWatch.id).where(
+                    LinkWatch.offer_id == w.offer_id,
+                    LinkWatch.id != w.id,
+                    LinkWatch.active.is_(True),
+                    LinkWatch.match_kind.in_(("exact", "same_trip")),
+                )
+            )
+        ).first()
+        if others is None:
+            await remove_from_watchlist(session, owner_chat_id(), w.offer_id)
     await session.delete(w)
     await session.commit()

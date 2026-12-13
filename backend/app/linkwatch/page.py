@@ -187,8 +187,11 @@ def match_score(o: NormalizedOffer, link: OfferLink) -> int:
         if str(o.meal_type) != link.meal_type:
             return -1
         score += 2
-    if link.adults and o.adults == link.adults:
-        score += 1
+    # a price for another party is another offer
+    if link.adults and o.adults != link.adults:
+        return -1
+    if link.children is not None and o.children != link.children:
+        return -1
     return score
 
 

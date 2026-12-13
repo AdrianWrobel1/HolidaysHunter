@@ -561,3 +561,42 @@ def test_same_trip_fallback_requires_the_parsed_party():
     assert not _fits_trip(o, link)
     o.adults = 3
     assert _fits_trip(o, link)
+
+
+def test_page_candidate_for_another_party_is_rejected():
+    from app.linkwatch.page import match_score
+    from app.providers.schemas import NormalizedOffer
+
+    link = parse_offer_link("https://www.tui.pl/wypoczynek/grecja/kreta/hotel-x-her12345/OfferCodeWS/KTWHER20270601060020270601202706080700L07HER12345")
+    link.adults, link.children = 3, 0
+    o = NormalizedOffer(
+        external_id="other", provider=Provider.TUI, title="X", country="Grecja", hotel_name="X",
+        departure_date=link.departure_date, return_date=link.departure_date + timedelta(days=7), duration_nights=7,
+        departure_city="Katowice", adults=2, children=0, meal_type="all_inclusive", transport_type="flight",
+        price_total=Decimal(4000), price_per_person=Decimal(2000),
+        offer_url="https://www.tui.pl/wypoczynek/grecja/kreta/hotel-x-her12345/",
+    )
+    assert match_score(o, link) == -1
+    assert match_score(o.model_copy(update={"adults": 3, "price_total": Decimal(6000)}), link) > 0
+
+
+async def test_deleting_one_link_keeps_the_shared_watchlist_entry(session):
+    s, tag = session
+    dep = datetime.now(UTC).date() + timedelta(days=50)
+    code, url = _tui_url(tag, dep)
+    offer = _offer(tag, external_id=code, url=url, dep=dep)
+    s.add(offer)
+    await s.flush()
+    a, _ = await add_link(s, url, read_page=_no_page)
+    b = LinkWatch(url=url + "?b=1", provider="tui", link_key=f"tui:test:{tag}:b", parsed={}, offer_id=offer.id,
+                  match_kind="same_trip", status="matched", active=True)
+    s.add(b)
+    await s.commit()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        assert (await c.delete(f"/api/links/{a.id}")).status_code == 204
+        q = select(OfferWatchlist).where(OfferWatchlist.offer_id == offer.id)
+        async with async_session_factory() as s2:
+            assert (await s2.execute(q)).first() is not None
+        assert (await c.delete(f"/api/links/{b.id}")).status_code == 204
+        async with async_session_factory() as s2:
+            assert (await s2.execute(q)).first() is None
