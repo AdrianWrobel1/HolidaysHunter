@@ -46,8 +46,8 @@ services:
     depends_on:
       - backend
     ports:
-      # Tylko ten komputer. Telefon łączy się przez Tailscale ("tailscale serve"),
-      # który sam przekazuje ruch na localhost:3000 — patrz TELEFON.md.
+      # Tylko ten komputer. Telefon łączy się przez Tailscale Funnel (port 8443),
+      # który przekazuje ruch na localhost:3000; wymaga APP_PASSWORD — patrz TELEFON.md.
       - "127.0.0.1:3000:3000"
 
 volumes:

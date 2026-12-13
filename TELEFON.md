@@ -1,55 +1,41 @@
 # HolidaysHunter na telefonie
 
-Aplikacja dalej działa na Twoim komputerze. Telefon łączy się z nią przez **Tailscale**:
-darmową, prywatną sieć tylko Twoich urządzeń. Działa w domu i poza domem (LTE, inne Wi‑Fi),
-z kłódką HTTPS, więc aplikację da się zainstalować jak zwykłą apkę. Nikt spoza Twojego
-konta Tailscale jej nie zobaczy, dlatego hasło do aplikacji nie jest potrzebne.
+Na telefonie wystarczy wpisać link (bez instalowania czegokolwiek):
 
-Warunek: komputer musi być włączony (nie uśpiony), a Docker uruchomiony.
+**https://desktop-mesqhgp.tailaa37bc.ts.net:8443**
 
-## Raz, na komputerze (ok. 5 minut)
+i zalogować się hasłem `APP_PASSWORD` z pliku `backend/.env`. Logowanie trzyma 30 dni.
 
-1. Zainstaluj Tailscale dla Windows: https://tailscale.com/download/windows
-   i zaloguj się (np. kontem Google). Zajmuje ok. 100 MB.
-2. Uruchom aplikację jak zwykle (w folderze projektu, w PowerShellu):
-   ```powershell
-   docker compose -f docker-compose.prod.yml up -d --build
-   ```
-3. W PowerShellu wpisz:
-   ```powershell
-   tailscale serve --bg 3000
-   ```
-   Przy pierwszym razie Tailscale może pokazać link z prośbą o włączenie HTTPS
-   ("Enable HTTPS"). Otwórz go, kliknij zgodę i wpisz komendę jeszcze raz.
-   Na końcu zobaczysz adres w stylu:
-   `https://desktop-mesqhgp.cos-tam.ts.net/` — to jest adres aplikacji.
-   Komenda zostaje zapamiętana, także po restarcie komputera.
+Aplikacja dalej działa na tym komputerze. Link wystawia ją do internetu przez
+**Tailscale Funnel** (z kłódką HTTPS), dlatego hasło jest obowiązkowe
+(`AUTH_DISABLED=false`, `APP_PASSWORD=...` w `backend/.env`).
 
-## Raz, na telefonie
+Warunek: komputer musi być włączony (nie uśpiony), Docker i Tailscale uruchomione.
 
-1. Zainstaluj aplikację **Tailscale** (Google Play / App Store) i zaloguj się
-   **tym samym kontem** co na komputerze. Włącz przełącznik (VPN).
-2. Otwórz w przeglądarce adres z kroku 3 (`https://...ts.net`).
-3. Zainstaluj jako aplikację:
-   - **Android (Chrome):** menu ⋮ → „Zainstaluj aplikację” / „Dodaj do ekranu głównego”.
-   - **iPhone (Safari):** przycisk Udostępnij → „Do ekranu początkowego”.
+## Zainstaluj jak apkę
 
-Gotowe. Ikona HolidaysHunter będzie na ekranie telefonu.
+- **Android (Chrome):** menu ⋮ → „Zainstaluj aplikację” / „Dodaj do ekranu głównego”.
+- **iPhone (Safari):** przycisk Udostępnij → „Do ekranu początkowego”.
+
+## Jak to jest ustawione (na komputerze)
+
+```powershell
+tailscale funnel --bg --https=8443 3000
+```
+
+Port 8443, bo główny adres (`:443`) Funnela zajmuje już inna aplikacja (port 8010).
+Ustawienie zostaje zapamiętane także po restarcie komputera.
 
 ## Gdy nie działa
 
-- **Strona się nie otwiera na telefonie:** sprawdź, czy w apce Tailscale na telefonie
-  przełącznik jest włączony, a komputer jest włączony i widoczny w apce jako „Connected”.
-- **Sprawdź na komputerze:** `tailscale serve status` powinno pokazać
-  `https://...ts.net` → `http://127.0.0.1:3000`. Jeśli pusto, wpisz znów `tailscale serve --bg 3000`.
-- **Na komputerze działa http://localhost:3000?** Jeśli nie, problem jest w Dockerze, nie w telefonie.
-- **Wyłączyć dostęp z telefonu:** `tailscale serve reset`.
+- `tailscale funnel status` powinno pokazać `https://...ts.net:8443` → `http://127.0.0.1:3000`.
+  Jeśli nie, wpisz znów komendę z sekcji wyżej.
+- **Na komputerze działa http://localhost:3000?** Jeśli nie, problem jest w Dockerze.
+- **Zmiana hasła:** zmień `APP_PASSWORD` w `backend/.env` i uruchom
+  `docker compose -f docker-compose.prod.yml up -d` (wszyscy zostaną wylogowani).
+- **Wyłączyć dostęp z internetu:** `tailscale funnel --https=8443 off`.
 
-## Dlaczego nie zwykłe Wi‑Fi (http://192.168...:3000)?
+## Później: bez włączonego komputera
 
-Bez HTTPS telefon nie pozwoli zainstalować aplikacji, działałoby to tylko w domu,
-a każdy w tej samej sieci miałby dostęp bez hasła. Dlatego frontend nasłuchuje teraz
-tylko na tym komputerze (`127.0.0.1:3000`), a do telefonu trafia wyłącznie przez Tailscale.
-
-Jeśli kiedyś aplikacja ma działać bez włączonego komputera, trzeba ją przenieść na serwer
-w chmurze i ustawić `APP_PASSWORD` w `backend/.env`.
+Żeby aplikacja działała przy wyłączonym komputerze, trzeba ją przenieść na serwer
+w chmurze (np. darmowy plan) z tym samym `APP_PASSWORD`.
