@@ -74,6 +74,24 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_timeout_seconds: float = 25.0
 
+    # --- Flights (Travelpayouts / Aviasales Data API) -----------------------
+    # Free token: travelpayouts.com -> Profile -> API token. Without it the
+    # flights module stays off (the Loty tab explains how to enable it).
+    travelpayouts_token: str = ""
+    # Partner marker appended to booking links (affiliate attribution).
+    travelpayouts_marker: str = ""
+    travelpayouts_base_url: str = "https://api.travelpayouts.com"
+    flights_booking_host: str = "www.aviasales.com"
+    # Optional Aviasales market (e.g. "pl"); empty = inferred from origin.
+    flights_market: str = ""
+    # Home airports (IATA city codes) collected by the scheduler.
+    flight_origins: str = "WAW,KRK,KTW,GDN,WRO,POZ"
+    flights_months_ahead: int = 6
+    flights_interval_minutes: int = 180
+    # Max tickets per API call during collection (API max 1000).
+    flights_collect_limit: int = 300
+    flights_history_days: int = 180
+
     @field_validator("database_url", mode="before")
     @classmethod
     def assemble_db_connection(cls, v: str | None) -> str:
@@ -92,6 +110,14 @@ class Settings(BaseSettings):
     @property
     def import_departure_city_list(self) -> list[str]:
         return _split_csv(self.import_departure_cities)
+
+    @property
+    def flight_origin_list(self) -> list[str]:
+        return [c.upper() for c in _split_csv(self.flight_origins)]
+
+    @property
+    def flights_enabled(self) -> bool:
+        return bool(self.travelpayouts_token)
 
     @property
     def cors_origin_list(self) -> list[str]:

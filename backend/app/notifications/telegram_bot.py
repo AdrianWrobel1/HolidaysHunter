@@ -501,6 +501,8 @@ class TelegramBotListener:
             await self._cmd_promocje(chat_id)
         elif cmd in ("/lastminute", "/last_minute"):
             await self._cmd_lastminute(chat_id, args)
+        elif cmd in ("/loty", "/flights"):
+            await self._cmd_loty(chat_id, args)
         elif cmd in ("/profile", "/profiles"):
             await self._cmd_profiles(chat_id)
         elif cmd == "/delete_profile":
@@ -614,6 +616,7 @@ class TelegramBotListener:
             "• /status — Stan bazy, powiadomień i profili",
             "• /promocje — najlepsze okazje (cena vs podobne oferty)",
             "• /lastminute [dni] — najlepsze wyloty w najbliższych dniach (domyślnie 14)",
+            "• /loty [lotnisko] — najlepsze okazje lotnicze (np. <code>/loty KRK</code>)",
             "• /skanuj — Natychmiastowe pobieranie świeżych okazji ze wszystkich biur!",
             "• /profiles — Interaktywne zarządzanie profilami z przyciskami Inline",
             "• /pause_profile [id/nr] — Wstrzymaj wysyłanie alertów dla profilu",
@@ -719,6 +722,37 @@ class TelegramBotListener:
                 f"   💰 <b>{o.price_per_person:.0f} zł/os.</b> · {label}{score}\n"
                 + (f"   {why}\n" if why else "")
                 + (f'   🔗 <a href="{_html.escape(o.offer_url, quote=True)}">oferta</a>\n' if o.offer_url else "")
+            )
+        await self._send_reply(chat_id, "\n".join(lines))
+
+    async def _cmd_loty(self, chat_id: int | str, args: list[str]) -> None:
+        import html as _html
+
+        from app.flights.service import top_deals
+
+        if not settings.flights_enabled:
+            await self._send_reply(chat_id, "ℹ️ Loty są wyłączone: brak TRAVELPAYOUTS_TOKEN w backend/.env.")
+            return
+        origins = [a.upper() for a in args if len(a) == 3 and a.isalpha()] or None
+        async with async_session_factory() as session:
+            rows = await top_deals(session, origins, min_score=62, limit=8)
+        if not rows:
+            await self._send_reply(chat_id, "ℹ️ Na razie brak wyraźnych okazji lotniczych. Historia cen jeszcze się zbiera.")
+            return
+        lines = ["✈️ <b>Okazje lotnicze</b>\n"]
+        for idx, r in enumerate(rows, 1):
+            d = r["deal"] or {}
+            when = r["depart_date"][8:10] + "." + r["depart_date"][5:7]
+            if r["return_date"]:
+                when += f"–{r['return_date'][8:10]}.{r['return_date'][5:7]}"
+            link = r.get("booking_url")
+            lines.append(
+                f"{idx}. <b>{_html.escape(r['origin_name'].split(' (')[0])} → {_html.escape(r['destination_name'])}</b>"
+                f" · {when}\n"
+                f"   💰 <b>{r['price']:.0f} zł</b> · {_html.escape(d.get('label') or '')}"
+                + (f" (zwykle {d['typical_price']:.0f} zł)" if d.get("typical_price") else "")
+                + "\n"
+                + (f'   🔗 <a href="{_html.escape(link, quote=True)}">sprawdź</a>\n' if link else "")
             )
         await self._send_reply(chat_id, "\n".join(lines))
 

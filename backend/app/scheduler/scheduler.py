@@ -203,6 +203,16 @@ async def _apply_saved_interval() -> None:
         reschedule_imports(cfg.interval_minutes)
 
 
+async def run_flight_collection() -> None:
+    """Scheduled job: cheapest fares from home airports + flight alerts. Never raises."""
+    from app.flights.service import collect
+
+    try:
+        await collect(async_session_factory)
+    except Exception:
+        logger.exception("Scheduler: flight collection failed")
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
@@ -253,11 +263,31 @@ def configure_scheduler() -> None:
         )
 
 
+def configure_flight_jobs() -> None:
+    """Flight fares collection (Loty), only when a Travelpayouts token is set."""
+    now = datetime.now(UTC)
+    if settings.flights_enabled:
+        scheduler.add_job(
+            run_flight_collection,
+            trigger="interval",
+            minutes=settings.flights_interval_minutes,
+            id="flights_collect",
+            name="Flights collect",
+            replace_existing=True,
+            next_run_time=now + timedelta(seconds=40),
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=600,
+        )
+        logger.info("Scheduler: flights every %d minutes", settings.flights_interval_minutes)
+
+
 def start_scheduler() -> None:
     if not settings.scheduler_enabled:
         logger.info("Scheduler disabled (SCHEDULER_ENABLED=false)")
         return
     configure_scheduler()
+    configure_flight_jobs()
     scheduler.start()
     logger.info(
         "Scheduler started: countries=%s, departure_cities=%s",
