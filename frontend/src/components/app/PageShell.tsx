@@ -1,3 +1,4 @@
+import { ProfileSwitcher } from '@/components/profiles/ProfileSwitcher';
 import { cn } from '@/lib/utils';
 
 /**
@@ -28,6 +29,8 @@ export function PageShell({
         className,
       )}
     >
+      {/* telefon: przełącznik profilu nad tytułem, gdy jest więcej niż jeden profil */}
+      <ProfileSwitcher hideWhenSingle className="mb-3 lg:hidden" />
       {(title || actions) && (
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3 lg:mb-6">
           <div className="flex flex-col gap-1">

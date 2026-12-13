@@ -11,11 +11,58 @@ try:
 except ImportError:
     async_playwright = None  # type: ignore[assignment]
 
+from app.core.party import Party
 from app.providers.base import BaseProvider
 
 logger = logging.getLogger(__name__)
 
 TUI_BASE_SEARCH_URL = "https://www.tui.pl/wypoczynek/wyniki-wyszukiwania-samolot"
+# JSON search API the tui.pl results page itself calls (checked live Dec 2026). It filters by
+# 2-letter destination codes ("EG", "ES"), takes the party (numberOfAdults + childrenBirthdays
+# as dd.MM.yyyy) and pages through all results. Needs only the site's public headers.
+TUI_SEARCH_API_URL = "https://www.tui.pl/api/services/tui-search/api/search/offers"
+API_HEADERS = {
+    "tui-api-key": "www",
+    "x-market": "pl",
+    "x-market-language": "pl",
+    "x-market-currency": "PLN",
+    "accept": "application/json, text/plain, */*",
+    "content-type": "application/json;charset=UTF-8",
+    "origin": "https://www.tui.pl",
+    "referer": TUI_BASE_SEARCH_URL,
+    "user-agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+    ),
+}
+API_PAGE_SIZE = 100
+API_MAX_PAGES = 5
+API_DURATION = ("5", "14")
+
+# Destination codes for the search API (ISO 3166-1 alpha-2; EG/ES/GR/TR checked live).
+API_COUNTRY_CODES: dict[str, str] = {
+    "Hiszpania": "ES",
+    "Grecja": "GR",
+    "Turcja": "TR",
+    "Egipt": "EG",
+    "Włochy": "IT",
+    "Bułgaria": "BG",
+    "Cypr": "CY",
+    "Chorwacja": "HR",
+    "Tunezja": "TN",
+    "Dominikana": "DO",
+    "Malediwy": "MV",
+    "Meksyk": "MX",
+    "Zjednoczone Emiraty Arabskie": "AE",
+    "Tanzania": "TZ",
+    "Albania": "AL",
+    "Czarnogóra": "ME",
+    "Portugalia": "PT",
+    "Malta": "MT",
+    "Maroko": "MA",
+    "Tajlandia": "TH",
+    "Kenia": "KE",
+}
 
 COUNTRY_CODE_MAP: dict[str, str] = {
     "Hiszpania": "ESP",
@@ -168,11 +215,29 @@ def parse_tui_html(html: str) -> list[dict[str, Any]]:
     return discover_best_offer_collection(decode_next_data_payload(html))
 
 
+def api_search_body(country_code: str, party: Party | None, page: int) -> dict[str, Any]:
+    """Request body of TUI's search API for one country and party."""
+    adults = party.adults if party else 2
+    births = [d.strftime("%d.%m.%Y") for d in party.child_birth_dates] if party else []
+    return {
+        "offerType": "BY_PLANE",
+        "childrenBirthdays": births,
+        "departuresCodes": [],
+        "destinationsCodes": [country_code],
+        "numberOfAdults": adults,
+        "durationFrom": API_DURATION[0],
+        "durationTo": API_DURATION[1],
+        "site": "wypoczynek/wyniki-wyszukiwania-samolot",
+        "metaData": {"page": page, "pageSize": API_PAGE_SIZE, "sorting": "price"},
+        "filters": [],
+    }
+
+
 class TuiProvider(BaseProvider):
-    """Imports offers from TUI by fetching search page state and extracting __NEXT_DATA__."""
+    """Imports TUI offers from the site's JSON search API (falls back to the results page)."""
 
     async def fetch_offers(self, filter_params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        from app.core.countries import get_country_slug, normalize_country_name
+        from app.core.countries import normalize_country_name
 
         country_param = filter_params.get("country") if filter_params else None
         target_country = "Hiszpania"
@@ -180,10 +245,51 @@ class TuiProvider(BaseProvider):
             target_country = country_param[0]
         elif isinstance(country_param, str) and country_param:
             target_country = country_param
-
         canonical_country = normalize_country_name(target_country)
-        country_code = COUNTRY_CODE_MAP.get(canonical_country)
+        party = Party.from_dict((filter_params or {}).get("party"))
 
+        api_code = API_COUNTRY_CODES.get(canonical_country)
+        if api_code:
+            offers = await self._fetch_api(api_code, party)
+            if offers is not None:
+                return offers
+        if party is not None:
+            # The results page shows family offers only after client-side loading, so a
+            # family price can only come from the API.
+            logger.error("TUI: family prices need the search API, which failed for %s", target_country)
+            return []
+        return await self._fetch_page(target_country, canonical_country, filter_params)
+
+    async def _fetch_api(self, country_code: str, party: Party | None) -> list[dict[str, Any]] | None:
+        """All pages (up to API_MAX_PAGES) of the API; None when the API does not answer."""
+        offers: list[dict[str, Any]] = []
+        try:
+            async with httpx.AsyncClient(timeout=30.0, headers=API_HEADERS) as client:
+                for page in range(API_MAX_PAGES):
+                    resp = await client.post(TUI_SEARCH_API_URL, json=api_search_body(country_code, party, page))
+                    if resp.status_code != 200:
+                        logger.error("TUI API: HTTP %s for %s page %d", resp.status_code, country_code, page)
+                        return offers or None
+                    data = resp.json()
+                    batch = [o for o in data.get("offers") or [] if isinstance(o, dict)]
+                    offers += batch
+                    pages = int((data.get("pagination") or {}).get("pagesCount") or 0)
+                    if not batch or page + 1 >= pages:
+                        break
+        except Exception as exc:
+            logger.error("TUI API: request failed for %s: %s", country_code, exc)
+            return offers or None
+        logger.info(
+            "TUI API: %d offers for %s%s", len(offers), country_code, f" ({party.label()})" if party else ""
+        )
+        return offers
+
+    async def _fetch_page(
+        self, target_country: str, canonical_country: str, filter_params: dict[str, Any] | None
+    ) -> list[dict[str, Any]]:
+        from app.core.countries import get_country_slug
+
+        country_code = COUNTRY_CODE_MAP.get(canonical_country)
         if country_code:
             target_url = f"{TUI_BASE_SEARCH_URL}?pm_source=OFFERS&pm_name=Search_Form&destinationsCodes={country_code}"
         else:

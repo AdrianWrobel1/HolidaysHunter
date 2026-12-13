@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useCompare } from '@/lib/compare';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
+import { ProfileSwitcher } from '@/components/profiles/ProfileSwitcher';
 import { NAV_ITEMS } from './nav';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -21,6 +22,7 @@ export function Sidebar() {
         <Logo />
         <span className="text-[17px] font-bold tracking-tight">HolidaysHunter</span>
       </Link>
+      <ProfileSwitcher className="mb-4" />
       <nav aria-label="Główna nawigacja" className="flex-1">
         <ul className="flex flex-col gap-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon, match }) => {

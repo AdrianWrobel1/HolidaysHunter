@@ -218,7 +218,7 @@ def test_market_compares_only_the_same_party():
     [
         (Provider.ITAKA, True),
         (Provider.RAINBOW, True),
-        (Provider.TUI, False),
+        (Provider.TUI, True),
         (Provider.WAKACJE_PL, False),
     ],
 )
@@ -231,11 +231,11 @@ async def test_scheduler_adds_family_import(monkeypatch, provider, family_import
         calls.append(party)
         return True
 
-    async def fake_party():
-        return FAMILY
+    async def fake_parties():
+        return [FAMILY]
 
     monkeypatch.setattr(sched, "_import_once", fake_once)
-    monkeypatch.setattr(sched, "get_family_party", fake_party)
+    monkeypatch.setattr(sched, "get_family_parties", fake_parties)
     assert await sched.import_provider_country(provider, "Egipt") is True
     assert calls == ([None, FAMILY] if family_import else [None])
     assert sched.build_filter_params("Egipt", [], FAMILY)["party"] == {

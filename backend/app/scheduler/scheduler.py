@@ -14,7 +14,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.core.party import FAMILY_PRICING_PROVIDERS, Party, party_from_preferences
+from app.core.party import FAMILY_PRICING_PROVIDERS, Party
 from app.core.countries import normalize_country_name
 from app.database.session import async_session_factory
 from app.models.enums import Provider
@@ -23,7 +23,6 @@ from app.providers.registry import get_all_providers
 from app.services.app_settings_service import (
     ImportSettings,
     load_import_settings,
-    load_preferences,
 )
 from app.services.import_service import run_import
 
@@ -93,14 +92,17 @@ def build_filter_params(
     return params
 
 
-async def get_family_party() -> Party | None:
-    """The profile's party when it differs from the default 2 adults (app.core.party)."""
+async def get_family_parties() -> list[Party]:
+    """Every search profile's party that differs from the default 2 adults, once each
+    (two profiles with the same family share one import)."""
+    from app.services.search_profiles_service import distinct_parties, profile_parties
+
     try:
         async with async_session_factory() as session:
-            return party_from_preferences(await load_preferences(session))
+            return distinct_parties(await profile_parties(session))
     except Exception:
-        logger.exception("Scheduler: could not read the family party from the profile")
-        return None
+        logger.exception("Scheduler: could not read the parties of the search profiles")
+        return []
 
 
 async def _import_once(
@@ -129,12 +131,11 @@ async def import_provider_country(
 ) -> bool:
     """Import one provider for one country in its own session. Never raises.
 
-    When the profile has a family (children or other than 2 adults) and the provider takes
-    children's birth dates, a second import fetches the family's own prices."""
+    For every search profile with a family (children or other than 2 adults), when the
+    provider takes children's birth dates, another import fetches that family's own prices."""
     ok = await _import_once(provider, country, departure_cities, None)
     if provider.value in FAMILY_PRICING_PROVIDERS:
-        party = await get_family_party()
-        if party is not None:
+        for party in await get_family_parties():
             await _import_once(provider, country, departure_cities, party)
     return ok
 
