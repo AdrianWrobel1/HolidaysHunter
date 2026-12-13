@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useCompare } from '@/lib/compare';
@@ -30,6 +30,15 @@ export function BottomNav() {
   const pathname = usePathname();
   const compare = useCompare();
   const [moreOpen, setMoreOpen] = useState(false);
+  // Po przejściu na układ komputerowy (np. obrót tabletu) panel jest ukryty, ale jego tło zostałoby – zamknij go.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const close = () => mq.matches && setMoreOpen(false);
+    close();
+    mq.addEventListener('change', close);
+    return () => mq.removeEventListener('change', close);
+  }, [moreOpen]);
   // Strona oferty ma własny pasek z ceną i przyciskiem do biura.
   if (pathname.startsWith('/oferta') || pathname.startsWith('/login')) return null;
   const moreActive = isMoreActive(pathname);
