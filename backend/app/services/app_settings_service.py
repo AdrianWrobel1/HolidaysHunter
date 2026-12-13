@@ -22,6 +22,32 @@ ALERT_KEY = "alert_settings"
 PREFERENCES_KEY = "user_preferences"
 
 
+class WeatherPrefs(BaseModel):
+    """What weather the person likes. Comparisons rate weather against this instead of
+    assuming that hotter is always better."""
+
+    air_min: float = Field(24, ge=0, le=45, description="Idealna temp. powietrza od (°C, maks. dzienna)")
+    air_max: float = Field(30, ge=0, le=50, description="Idealna temp. powietrza do (°C)")
+    sea_min: float | None = Field(22, ge=0, le=35, description="Najzimniejsze morze, jakie akceptujesz")
+    heat_tolerance: str = Field("medium", pattern="^(low|medium|high)$", description="Jak znosisz upał")
+    rain_matters: bool = True
+
+    @model_validator(mode="after")
+    def _order(self) -> "WeatherPrefs":
+        if self.air_min > self.air_max:
+            self.air_min, self.air_max = self.air_max, self.air_min
+        return self
+
+
+class FlightPrefs(BaseModel):
+    """Flight times that eat a day of the holiday (used by the rest-time calculator)."""
+
+    latest_good_outbound: str = Field("14:00", pattern=r"^\d{2}:\d{2}$", description="Wylot później = pierwszy dzień stracony")
+    earliest_good_return: str = Field("10:00", pattern=r"^\d{2}:\d{2}$", description="Powrót wcześniej = ostatni dzień stracony")
+    avoid_night_flights: bool = False
+    transfer_hours: float = Field(1.5, ge=0, le=8, description="Ile średnio trwa transfer lotnisko-hotel")
+
+
 def _clean_list(values: list[str]) -> list[str]:
     seen: list[str] = []
     for v in values:
@@ -75,6 +101,19 @@ class UserPreferences(BaseModel):
     stars_min: float | None = Field(None, ge=0, le=5)
     min_value_pct: float = Field(15.0, ge=0, le=90, description="Próg okazji: o ile % taniej niż zwykle")
     max_price_age_hours: int = Field(6, ge=1, le=24 * 7, description="Starsze ceny są zablokowane")
+    # Profile (added with the profile page). All optional, so older saved answers still load.
+    display_name: str | None = Field(None, max_length=60)
+    child_ages: list[int] = Field(default_factory=list, description="Wiek dzieci w dniu wyjazdu")
+    budget_total_max: int | None = Field(None, ge=0, description="Budżet na cały wyjazd dla wszystkich (zł)")
+    airports_strict: bool = Field(False, description="Także w Szukaj pokazuj tylko wyloty z moich lotnisk")
+    weather: WeatherPrefs = Field(default_factory=WeatherPrefs)
+    flights: FlightPrefs = Field(default_factory=FlightPrefs)
+    tutorial_done: bool = False
+
+    @field_validator("child_ages")
+    @classmethod
+    def _ages(cls, v: list[int]) -> list[int]:
+        return [max(0, min(17, int(a))) for a in v][:9]
 
     @field_validator("home_airports", "countries", "meals")
     @classmethod
@@ -87,6 +126,8 @@ class UserPreferences(BaseModel):
             self.nights_min, self.nights_max = self.nights_max, self.nights_min
         if self.date_from and self.date_to and self.date_from > self.date_to:
             self.date_from, self.date_to = self.date_to, self.date_from
+        # "children" is the source of truth; ages beyond it are dropped
+        self.child_ages = self.child_ages[: self.children]
         return self
 
 
