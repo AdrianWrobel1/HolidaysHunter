@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.airports import canonical_airport, expand_airports
+from app.deals.validation import validate_offer
 from app.enrichment.locations import fold
 from app.flights.places import place
 from app.models.offer import Offer
@@ -168,7 +169,10 @@ async def package_candidates(
     if extra_conditions:
         q = q.where(*extra_conditions)
     q = q.order_by(Offer.deal_score.desc().nulls_last(), Offer.price_per_person).limit(CANDIDATE_LIMIT)
-    return list((await session.execute(q)).scalars().all())
+    rows = (await session.execute(q)).scalars().all()
+    # same sanity gate as /api/deals/for-me: no suspicious drops, stale or inconsistent prices
+    now = datetime.now(UTC)
+    return [o for o in rows if validate_offer(o, now=now).ok]
 
 
 def _package_option(o: Offer, *, persons: int, budget_total: float, prefs: UserPreferences, risk_notes, party_differs: bool) -> Option:

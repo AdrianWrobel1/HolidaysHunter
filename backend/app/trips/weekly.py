@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deals import _party_conditions
 from app.core.airports import canonical_airport
 from app.core.party import party_from_preferences
+from app.deals.validation import validate_offer
 from app.deals.variant import current_segment
 from app.models.offer import Offer
 from app.models.price_history import PriceHistory
@@ -158,6 +159,8 @@ async def build_report(session: AsyncSession, now: datetime | None = None, max_i
     worth, seen = [], set()
     for o in cands:
         if o.deal_score is None or o.deal_score < alerts.good_deal_score:
+            continue
+        if not validate_offer(o, now=now).ok:
             continue
         k = (hotel_norm(o.hotel_name), o.country)
         if k in seen:
