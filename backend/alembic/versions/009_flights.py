@@ -1,7 +1,7 @@
 """Flights module: observed fares (price history) and flight alert rules.
 
-Revision ID: 008_flights
-Revises: 007_flight_times
+Revision ID: 009_flights
+Revises: 008_deal_model_v2
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from sqlalchemy.dialects.postgresql import ARRAY, UUID
 
 from alembic import op
 
-revision = "008_flights"
-down_revision = "007_flight_times"
+revision = "009_flights"
+down_revision = "008_deal_model_v2"
 branch_labels = None
 depends_on = None
 
