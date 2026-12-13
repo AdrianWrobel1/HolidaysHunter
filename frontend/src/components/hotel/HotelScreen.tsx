@@ -94,7 +94,7 @@ export function HotelScreen({ name, country }: { name: string; country: string }
   return (
     <div className="flex flex-col gap-6">
       <header className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:gap-8">
-        <OfferImage src={h.image_url} alt={h.name} className="aspect-video w-full rounded-2xl" />
+        <OfferImage src={h.image_url} alt={h.name} className="h-40 w-full rounded-2xl lg:aspect-video lg:h-auto" />
         <div className="flex flex-col gap-3">
           <div>
             <p className="text-[13px] text-muted-foreground">

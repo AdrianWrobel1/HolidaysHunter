@@ -142,8 +142,9 @@ export function restTime(
   const days = Math.round((new Date(offer.return_date).getTime() - new Date(offer.departure_date).getTime()) / 86_400_000);
   const hours = Math.max(0, (days * 1440 + leave - arrive) / 60);
   const lost: string[] = [];
-  if (arrive >= 18 * 60) lost.push(`Do hotelu dotrzesz ok. ${hhmm(arrive)}${arrive >= 1440 ? ' następnego dnia' : ''}: pierwszy dzień w podróży.`);
-  if (leave <= 10 * 60) lost.push(`Z hotelu wyjeżdżasz ok. ${leave < 0 ? hhmm(leave) + ' (dzień wcześniej w nocy)' : hhmm(leave)}: ostatni dzień stracony.`);
+  // bez prawdziwych godzin lotów nie straszymy "straconym dniem"
+  if (!estimated && arrive >= 18 * 60) lost.push(`Do hotelu dotrzesz ok. ${hhmm(arrive)}${arrive >= 1440 ? ' następnego dnia' : ''}: pierwszy dzień w podróży.`);
+  if (!estimated && leave <= 10 * 60) lost.push(`Z hotelu wyjeżdżasz ok. ${leave < 0 ? hhmm(leave) + ' (dzień wcześniej w nocy)' : hhmm(leave)}: ostatni dzień stracony.`);
   return {
     hours: Math.round(hours),
     days: Math.round((hours / 24) * 10) / 10,
