@@ -233,6 +233,8 @@ def _create_offer(session: AsyncSession, normalized: NormalizedOffer) -> Offer:
         review_count=normalized.review_count,
         review_source=normalized.review_source,
         review_details=normalized.review_details,
+        outbound_time=normalized.outbound_time,
+        return_time=normalized.return_time,
         is_available=True,
         first_seen_at=now,
         last_seen_at=now,
@@ -277,6 +279,8 @@ def _update_offer(existing: Offer, normalized: NormalizedOffer) -> bool:
     existing.review_count = normalized.review_count
     existing.review_source = normalized.review_source
     existing.review_details = normalized.review_details
+    existing.outbound_time = normalized.outbound_time
+    existing.return_time = normalized.return_time
     existing.is_available = True
     existing.last_seen_at = now
 

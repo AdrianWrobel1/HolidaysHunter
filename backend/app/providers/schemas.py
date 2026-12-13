@@ -54,6 +54,10 @@ class NormalizedOffer(BaseModel):
     # {"positive_pct": 94, "categories": {"room": 8.2, ...}} (scores on a 0-10 scale).
     review_details: dict | None = None
 
+    # Local flight times "HH:MM" when the provider shows them (TUI does); None = unknown.
+    outbound_time: str | None = None
+    return_time: str | None = None
+
 
 PROVIDER_DOMAINS: dict[str, str] = {
     "itaka": "https://www.itaka.pl",

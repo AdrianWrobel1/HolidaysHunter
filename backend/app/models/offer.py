@@ -74,6 +74,10 @@ class Offer(Base):
     review_source: Mapped[str | None] = mapped_column(String(50), nullable=True)
     review_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
+    # Flight times "HH:MM" (local) when the provider shows them; None = unknown
+    outbound_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    return_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+
     # Scoring. deal_score is the single score (app.deals.engine); travel_score
     # mirrors it for older clients.
     travel_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -115,6 +119,7 @@ class Offer(Base):
         Index("ix_offer_travel_score", "travel_score"),
         Index("ix_offer_deal_score", "deal_score"),
         Index("ix_offer_is_available", "is_available"),
+        Index("ix_offer_last_seen_at", "last_seen_at"),
     )
 
     def __repr__(self) -> str:

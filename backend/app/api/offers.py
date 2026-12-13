@@ -37,6 +37,7 @@ ALLOWED_SORT_FIELDS = {
     "hotel_stars",
     "hotel_rating",
     "duration_nights",
+    "value_pct",
 }
 
 
@@ -54,6 +55,8 @@ async def list_offers_endpoint(
     hotel_stars_min: float | None = Query(None, ge=1, le=5),
     hotel_rating_min: float | None = Query(None, ge=0, le=10),
     deal_score_min: int | None = Query(None, ge=0, le=100),
+    value_min: float | None = Query(None, ge=-100, le=100, description="Min. % taniej niż zwykle"),
+    fresh_hours: int | None = Query(None, ge=1, le=24 * 30, description="Tylko ceny sprawdzone w ciągu N godzin"),
     price_min: Decimal | None = Query(None, ge=0),
     price_max: Decimal | None = Query(None, ge=0),
     date_from: date | None = Query(None),
@@ -95,6 +98,8 @@ async def list_offers_endpoint(
         hotel_stars_min=hotel_stars_min,
         hotel_rating_min=hotel_rating_min,
         deal_score_min=deal_score_min,
+        value_min=value_min,
+        fresh_hours=fresh_hours,
         price_min=price_min,
         price_max=price_max,
         date_from=date_from,

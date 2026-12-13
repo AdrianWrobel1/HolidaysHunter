@@ -5,7 +5,7 @@ API endpoints delegate to these functions and never build queries directly.
 """
 
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -14,6 +14,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.airports import expand_airports, group_airports
 from app.core.countries import (
     normalize_country_name,
     normalize_provider_name,
@@ -23,6 +24,9 @@ from app.models.offer import Offer
 from app.models.price_history import PriceHistory
 
 logger = logging.getLogger(__name__)
+
+# deal_details["discount_pct"]: + = cheaper than the median of similar offers
+DISCOUNT_PCT = Offer.deal_details["discount_pct"].as_float()
 
 
 async def list_offers(
@@ -38,6 +42,8 @@ async def list_offers(
     hotel_stars_min: float | None = None,
     hotel_rating_min: float | None = None,
     deal_score_min: int | None = None,
+    value_min: float | None = None,
+    fresh_hours: int | None = None,
     price_min: Decimal | None = None,
     price_max: Decimal | None = None,
     date_from: date | None = None,
@@ -127,18 +133,15 @@ async def list_offers(
                 filter_conditions.append(("provider", Offer.id.in_([])))
 
     if departure_city is not None:
-        if isinstance(departure_city, list):
-            dep_conds = [Offer.departure_city.ilike(f"%{c.strip()}%") for c in departure_city if c and str(c).strip()]
-            if dep_conds:
-                filter_conditions.append(("departure_city", or_(*dep_conds)))
-            else:
-                filter_conditions.append(("departure_city", Offer.id.in_([])))
-        elif isinstance(departure_city, str):
-            d_str = departure_city.strip()
-            if d_str:
-                filter_conditions.append(("departure_city", Offer.departure_city.ilike(f"%{d_str}%")))
-            else:
-                filter_conditions.append(("departure_city", Offer.id.in_([])))
+        # "Warszawa" covers every spelling of the same airport ("Warszawa - Chopin", "Warszawa-Okęcie").
+        wanted = [departure_city] if isinstance(departure_city, str) else list(departure_city)
+        wanted = [c.strip() for c in wanted if c and str(c).strip()]
+        if wanted:
+            raw_names = (await session.execute(select(Offer.departure_city).distinct())).scalars().all()
+            matched = expand_airports(wanted, raw_names)
+            filter_conditions.append(("departure_city", Offer.departure_city.in_(matched or wanted)))
+        else:
+            filter_conditions.append(("departure_city", Offer.id.in_([])))
 
     if meal_type is not None:
         def _norm_meal(m: Any) -> str:
@@ -193,6 +196,14 @@ async def list_offers(
 
     if deal_score_min is not None:
         filter_conditions.append(("deal_score_min", Offer.deal_score >= deal_score_min))
+
+    if value_min is not None:
+        # % below the usual price of similar offers (deal engine), only offers that have one
+        filter_conditions.append(("value_min", DISCOUNT_PCT >= float(value_min)))
+
+    if fresh_hours is not None:
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=fresh_hours)
+        filter_conditions.append(("fresh_hours", Offer.last_seen_at >= cutoff))
 
     if price_min is not None:
         filter_conditions.append(("price_min", Offer.price_per_person >= price_min))
@@ -298,6 +309,7 @@ def _get_sort_column(sort_by: str):
         "hotel_stars": Offer.hotel_stars,
         "hotel_rating": Offer.hotel_rating,
         "duration_nights": Offer.duration_nights,
+        "value_pct": DISCOUNT_PCT,
     }
     return columns.get(sort_by, Offer.price_per_person)
 
@@ -399,7 +411,12 @@ async def get_filter_options(session: AsyncSession) -> dict[str, Any]:
             countries_set.add(pc)
 
     regions = await _distinct_values(Offer.region)
-    departure_cities = await _distinct_values(Offer.departure_city)
+    count_rows = await session.execute(
+        select(Offer.country, func.count(Offer.id)).where(available_filter).group_by(Offer.country)
+    )
+    country_counts = {str(c): int(n) for c, n in count_rows.all() if c}
+    airport_groups = group_airports(await _distinct_values(Offer.departure_city))
+    departure_cities = list(airport_groups)
     db_providers = await _distinct_values(Offer.provider)
 
     default_providers = ["itaka", "tui", "wakacje_pl", "rainbow"]
@@ -439,6 +456,8 @@ async def get_filter_options(session: AsyncSession) -> dict[str, Any]:
         "regions": regions,
         "country_regions": country_regions,
         "departure_cities": departure_cities,
+        "departure_airports": airport_groups,
+        "country_counts": country_counts,
         "providers": sorted(all_providers),
         "meal_types": meal_types,
         "transport_types": transport_types,
