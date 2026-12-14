@@ -78,3 +78,14 @@ async def why_no_alert(profile_id: UUID, session: AsyncSession = Depends(get_ses
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found")
     return await explain_profile(session, profile)
+
+
+@router.get("/api/offers/{offer_id}/savings")
+async def offer_savings(offer_id: UUID, session: AsyncSession = Depends(get_session)):
+    """„Ile zaoszczędzę, jeśli zmienię warunki?”: cheaper real variants of the same hotel."""
+    from app.deals.savings import find_savings
+
+    offer = await session.get(Offer, offer_id)
+    if offer is None:
+        raise HTTPException(status_code=404, detail="Offer not found")
+    return await find_savings(session, offer)

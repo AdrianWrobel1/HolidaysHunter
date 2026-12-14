@@ -13,12 +13,15 @@ import type {
   ImportOptions,
   ImportSettings,
   ReviewsResponse,
+  RetentionRun,
   SettingsStatus,
+  StorageReport,
   TripCostResponse,
   TripCostSettings,
   WatchlistItem,
   WeatherResponse,
   OfferConditionEvent,
+  OfferSavings,
   PlanB,
   VerifyOfferResponse,
   WhyNoAlert,
@@ -602,6 +605,7 @@ export const unwatchOffer = (id: string) => sendJson<void>('DELETE', `/watchlist
 export const verifyOffer = (id: string) => sendJson<VerifyOfferResponse>('POST', `/offers/${id}/verify`);
 export const fetchOfferChanges = (id: string) => getJson<OfferConditionEvent[]>(`/offers/${id}/changes`);
 export const fetchPlanB = (id: string) => getJson<PlanB>(`/offers/${id}/plan-b`);
+export const fetchOfferSavings = (id: string) => getJson<OfferSavings>(`/offers/${id}/savings`);
 export const fetchWhyNoAlert = (profileId: string) => getJson<WhyNoAlert>(`/profiles/${profileId}/why-no-alert`);
 
 export const fetchImportSettings = () => getJson<ImportSettings>('/settings/import');
@@ -611,6 +615,9 @@ export const runImportNow = () => sendJson<{ started: boolean; message: string }
 export const fetchAlertSettings = () => getJson<AlertSettings>('/settings/alerts');
 export const saveAlertSettings = (s: AlertSettings) => sendJson<AlertSettings>('PUT', '/settings/alerts', s);
 export const fetchSettingsStatus = () => getJson<SettingsStatus>('/settings/status');
+export const fetchStorage = () => getJson<StorageReport>('/settings/storage');
+export const runStorageCleanup = (dryRun: boolean) =>
+  sendJson<RetentionRun>('POST', `/settings/storage/cleanup?dry_run=${dryRun}`);
 export const fetchPreferences = () => getJson<UserPreferences>('/settings/preferences');
 export const savePreferences = (p: UserPreferences) => sendJson<UserPreferences>('PUT', '/settings/preferences', p);
 export const fetchDealsForMe = (limit = 60) => getJson<ForMeResponse>(`/deals/for-me${toSearch({ limit })}`);

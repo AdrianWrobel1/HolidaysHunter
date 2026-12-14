@@ -6,6 +6,7 @@ from app.models.flight import FlightFare, FlightWatch, FlightWatchNotification
 from app.models.link_watch import LinkWatch, LinkWatchPrice
 from app.models.enums import AlertType, MealType, Provider, TransportType
 from app.models.offer import Offer
+from app.models.offer_archive import OfferPriceArchive
 from app.models.offer_event import OfferEvent
 from app.models.price_history import PriceHistory
 from app.models.saved_search_notification import SavedSearchNotification
@@ -37,6 +38,7 @@ __all__ = [
     "MealType",
     "Offer",
     "OfferEvent",
+    "OfferPriceArchive",
     "OfferIgnore",
     "OfferSwipe",
     "OfferWatchlist",

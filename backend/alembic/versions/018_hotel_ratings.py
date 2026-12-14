@@ -1,10 +1,10 @@
 """Hotel guest-rating history (Hotele tab: ranking + "rating is dropping" warnings).
 
-Numbered 017 because 016 is reserved for the accounts work that is still uncommitted;
-that migration must be chained after this one (down_revision = "017_hotel_ratings").
+016 is reserved for the accounts work that was rolled back on Dec 14 2026; when it comes
+back it should chain after the newest revision.
 
-Revision ID: 017_hotel_ratings
-Revises: 015_together_swipes
+Revision ID: 018_hotel_ratings
+Revises: 017_data_retention
 """
 
 import sqlalchemy as sa
@@ -12,8 +12,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision = "017_hotel_ratings"
-down_revision = "015_together_swipes"
+revision = "018_hotel_ratings"
+down_revision = "017_data_retention"
 branch_labels = None
 depends_on = None
 

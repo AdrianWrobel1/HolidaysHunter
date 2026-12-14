@@ -113,6 +113,54 @@ export interface PlanB {
   similar: PlanBItem[];
 }
 
+export type SavingKind = 'date' | 'airport' | 'agency' | 'board' | 'upgrade' | 'nights' | 'combo';
+
+export interface SavingOption {
+  kind: SavingKind;
+  title: string;
+  explain: string;
+  changes: string[];
+  change_words: string[];
+  /** Dodatnie = taniej, ujemne = dopłata. */
+  saving_per_person: number;
+  saving_total: number;
+  saving_per_night: number;
+  offer: {
+    id: string;
+    provider: string;
+    departure_date: string;
+    return_date: string;
+    departure_city: string;
+    duration_nights: number;
+    meal_type: string;
+    price_per_person: number;
+    price_total: number;
+    outbound_time: string | null;
+    return_time: string | null;
+    offer_url: string | null;
+    last_seen_at: string | null;
+  };
+}
+
+export interface SavingsDay {
+  date: string;
+  offer_id: string;
+  provider: string;
+  price_per_person: number;
+  diff_per_person: number;
+  is_current: boolean;
+}
+
+export interface OfferSavings {
+  summary: string;
+  options: SavingOption[];
+  date_strip: SavingsDay[];
+  compared: number;
+  people: number;
+  window_days: number;
+  fresh_hours: number;
+}
+
 export interface VerifyOfferResponse {
   check: PriceCheck;
   offer: OfferResponse;
@@ -1084,6 +1132,28 @@ export interface AlertSettings {
   price_error_alerts: boolean;
   price_error_min_discount_pct: number;
   price_error_my_airports_only: boolean;
+}
+
+export interface RetentionRun {
+  dry_run: boolean;
+  started_at: string;
+  finished_at: string | null;
+  counts: Record<string, number>;
+  total: number;
+  vacuumed: string[];
+  error: string | null;
+}
+
+export interface StorageReport {
+  database_bytes: number;
+  tables: { name: string; bytes: number; approx_rows: number }[];
+  offers_by_status: Record<string, number>;
+  legacy_offers: number;
+  price_history_rows: number;
+  archive_rows: number;
+  archived_offers: number;
+  last_run: RetentionRun | null;
+  policy: Record<string, number | boolean>;
 }
 
 export interface SettingsStatus {
