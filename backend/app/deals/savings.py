@@ -28,7 +28,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.airports import canonical_airport
@@ -241,7 +241,12 @@ async def _same_hotel_rows(session: AsyncSession, offer: Any) -> list[Any]:
 
     now = datetime.now(UTC)
     hotel_match = (
-        or_(Offer.hotel_code == offer.hotel_code, func.lower(Offer.hotel_name) == offer.hotel_name.lower())
+        # hotel_code is each agency's own id (ITAKA supplierObjectId, Anex hotelInc...), so it
+        # only identifies the hotel within one provider; across agencies the name decides.
+        or_(
+            and_(Offer.provider == offer.provider, Offer.hotel_code == offer.hotel_code),
+            func.lower(Offer.hotel_name) == offer.hotel_name.lower(),
+        )
         if offer.hotel_code
         else func.lower(Offer.hotel_name) == offer.hotel_name.lower()
     )
@@ -286,10 +291,10 @@ def build_savings(offer: Any, rows: list[Any]) -> dict:
             only[core[0]].append(o)
         elif not core:
             only["agency"].append(o)
+        # Combinations only trade day, airport and agency: a lower board or another length
+        # is a different holiday and keeps its own row with its own warning.
         if core and set(core) <= {"date", "airport"} and (len(core) > 1 or ch["agency"]):
             combos.append(o)
-        if len(core) == 1 and ch["agency"]:
-            combos.append(o)  # e.g. "2 days later at TUI" also competes as a combination
 
     options: list[dict] = []
 

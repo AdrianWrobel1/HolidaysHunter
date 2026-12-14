@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -101,7 +101,12 @@ async def find_plan_b(session: AsyncSession, offer: Any, limit: int = 5) -> dict
         Offer.transport_type == offer.transport_type,
     ]
     hotel_match = (
-        or_(Offer.hotel_code == offer.hotel_code, func.lower(Offer.hotel_name) == offer.hotel_name.lower())
+        # hotel_code is each agency's own id (ITAKA supplierObjectId, Anex hotelInc...), so it
+        # only identifies the hotel within one provider; across agencies the name decides.
+        or_(
+            and_(Offer.provider == offer.provider, Offer.hotel_code == offer.hotel_code),
+            func.lower(Offer.hotel_name) == offer.hotel_name.lower(),
+        )
         if offer.hotel_code
         else func.lower(Offer.hotel_name) == offer.hotel_name.lower()
     )
