@@ -152,7 +152,11 @@ async def flights(
     session: AsyncSession = Depends(get_session),
 ):
     """Cheapest stored return fare per destination city, with coordinates (1 adult)."""
-    wanted = _split(origins) or (await load_preferences(session)).home_airports
+    # "all" = every Polish airport (the map's "Wszystkie"), empty = the profile's airports
+    if (origins or "").strip().lower() == "all":
+        wanted = list(dict.fromkeys(DEPARTURE_IATA.values()))
+    else:
+        wanted = _split(origins) or (await load_preferences(session)).home_airports
     codes = []
     for name in wanted:
         code = (

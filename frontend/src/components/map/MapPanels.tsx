@@ -369,6 +369,8 @@ export function RegionDetail({
   const params = regionApiParams(filters, region);
   const q = useQuery({ queryKey: ['map-region', params.toString()], queryFn: () => fetchMapRegion(params) });
   const d = q.data;
+  // po zmianie filtrów miejsce może nie mieć już żadnej oferty – nie pokazuj starych cen
+  const empty = !!d && !d.summary;
   const s = d?.summary ?? region;
   const discount = s.best?.discount_pct ?? s.best_discount_pct;
 
@@ -393,6 +395,13 @@ export function RegionDetail({
         </div>
       </div>
 
+      {empty && (
+        <div className="rounded-xl bg-secondary p-4 text-sm">
+          <p className="font-semibold">Brak ofert w tym miejscu dla obecnych filtrów.</p>
+          <p className="mt-1 text-muted-foreground">Zmień termin, budżet albo skład, albo wróć do listy.</p>
+        </div>
+      )}
+      {!empty && (
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-secondary p-3">
           <p className="text-xs text-muted-foreground">Najtaniej</p>
@@ -409,7 +418,8 @@ export function RegionDetail({
           </p>
         </div>
       </div>
-      <StatsLine s={s} />
+      )}
+      {!empty && <StatsLine s={s} />}
 
       {d && (
         <MonthBars months={d.months} current={filters.when} onPick={(m) => set({ when: m })} />

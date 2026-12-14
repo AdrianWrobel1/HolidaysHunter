@@ -384,11 +384,9 @@ export function DealMap(props: Props) {
     const sel = propsRef.current.selectedId;
     const hov = propsRef.current.hoverId;
     const entries = [...pins.current.values()];
-    entries.sort((a, b) => {
-      const pa = a.item.id === sel ? -2 : a.item.id === hov ? -1 : a.item.priority;
-      const pb = b.item.id === sel ? -2 : b.item.id === hov ? -1 : b.item.priority;
-      return pa - pb;
-    });
+    // wybrana, potem wskazana pinezka zawsze przed zwykłym priorytetem
+    const rank = (e: PinEntry) => (e.item.id === sel ? 0 : e.item.id === hov ? 1 : 2);
+    entries.sort((a, b) => rank(a) - rank(b) || a.item.priority - b.item.priority);
     const placed: [number, number, number, number][] = [];
     const transform = map.transform as unknown as { isLocationOccluded?: (l: maplibregl.LngLat) => boolean };
     const canvas = map.getCanvas();
@@ -399,8 +397,12 @@ export function DealMap(props: Props) {
       const pt = map.project(ll);
       const occluded = transform.isLocationOccluded?.(ll) ?? false;
       if (!e.w) {
+        // mierz pełną etykietę, nawet gdy pinezka jest teraz kropką
+        const wasDot = e.el.classList.contains('is-dot');
+        if (wasDot) e.el.classList.remove('is-dot');
         e.w = e.el.offsetWidth || 90;
         e.h = e.el.offsetHeight || 30;
+        if (wasDot) e.el.classList.add('is-dot');
       }
       // pinezka stoi nad punktem: prostokąt nad nim, z marginesem
       // lekko węższy prostokąt: zaokrąglone końce pigułek mogą na siebie zachodzić

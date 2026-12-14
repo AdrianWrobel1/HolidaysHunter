@@ -136,3 +136,37 @@ async def test_flight_layer_cheapest_per_destination(ctx, monkeypatch):
     assert data["origins"] == ["SZY"]
     assert [(i["destination"], i["price"]) for i in data["items"]] == [("HRG", 1200.0)]
     assert data["items"][0]["lat"] == 27.2 and data["unplaced"] == 1
+    async with _client() as c:
+        r = await c.get("/api/map/flights", params={"origins": "all", "nights_min": 5, "nights_max": 10})
+    assert "SZY" in r.json()["origins"] and "WAW" in r.json()["origins"]
+
+
+async def test_custom_party_includes_family_priced_offers(ctx):
+    session, tag = ctx
+    default = _offer(tag, hotel="Fam Default", price=3000)
+    default.adults, default.children = 2, 1
+    family = _offer(tag, hotel="Fam Exact", price=3200)
+    family.adults, family.children, family.party_key = 2, 1, "2+1:7"
+    other = _offer(tag, hotel="Fam Other", price=2000)
+    other.adults, other.children, other.party_key = 2, 2, "2+2:4,9"
+    session.add_all([default, family, other])
+    await session.commit()
+    async with _client() as c:
+        r = await c.get("/api/map/destinations", params={
+            "providers": tag, "party": "custom", "adults": 2, "children": 1,
+        })
+    data = r.json()
+    assert data["total_offers"] == 2 and data["countries"][0]["min_pp"] == 3000
+
+
+async def test_single_adult_profile_sees_its_own_prices(ctx):
+    from app.core.party import Party
+    from app.map.service import MapFilters, load_rows
+
+    session, tag = ctx
+    solo = _offer(tag, hotel="Solo", price=4000)
+    solo.adults, solo.party_key = 1, "1+0"
+    session.add_all([solo, _offer(tag, hotel="Pair", price=2500)])
+    await session.commit()
+    rows = await load_rows(session, MapFilters(adults=1, children=0, providers=[tag]), Party(adults=1))
+    assert [r.hotel_name for r in rows] == ["Solo"]
