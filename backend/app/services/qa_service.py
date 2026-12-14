@@ -6,6 +6,7 @@ and full 4-stage single offer pipeline lineage debugging.
 """
 
 import logging
+from collections import OrderedDict, deque
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
@@ -22,10 +23,14 @@ from app.providers.schemas import NormalizedOffer
 
 logger = logging.getLogger(__name__)
 
-# Lightweight in-memory raw payload cache: (provider, external_id) -> raw_dict
-_RAW_PAYLOAD_CACHE: dict[tuple[str, str], dict[str, Any]] = {}
+# Lightweight in-memory raw payload cache: (provider, external_id) -> raw_dict.
+# Both caches are bounded: they only serve debugging of recent imports and used to grow
+# with every import until the backend restarted.
+RAW_PAYLOAD_CACHE_MAX = 5000
+IMPORT_AUDIT_MAX = 5000
+_RAW_PAYLOAD_CACHE: OrderedDict[tuple[str, str], dict[str, Any]] = OrderedDict()
 _LAST_QA_REPORT: dict[str, Any] | None = None
-_IMPORT_AUDIT_RECORDS: list[dict[str, Any]] = []
+_IMPORT_AUDIT_RECORDS: deque[dict[str, Any]] = deque(maxlen=IMPORT_AUDIT_MAX)
 
 
 def store_import_audit_record(record: dict[str, Any]) -> None:
@@ -90,7 +95,11 @@ RECOGNIZED_DEPARTURE_CITIES: set[str] = {
 def store_raw_payload(provider: str, external_id: str, raw_data: dict[str, Any]) -> None:
     """Store raw payload in lightweight in-memory cache for lineage debugging."""
     prov_key = provider.lower().strip()
-    _RAW_PAYLOAD_CACHE[(prov_key, str(external_id))] = raw_data
+    key = (prov_key, str(external_id))
+    _RAW_PAYLOAD_CACHE[key] = raw_data
+    _RAW_PAYLOAD_CACHE.move_to_end(key)
+    while len(_RAW_PAYLOAD_CACHE) > RAW_PAYLOAD_CACHE_MAX:
+        _RAW_PAYLOAD_CACHE.popitem(last=False)
 
 
 def get_raw_payload(provider: str | None, external_id: str) -> dict[str, Any] | None:

@@ -350,6 +350,22 @@ async def run_hotel_places() -> None:
         logger.exception("Scheduler: hotel places failed")
 
 
+async def run_data_retention() -> None:
+    """Daily: tidy the database (app/maintenance/retention.py). Waits for a running import."""
+    from app.maintenance.retention import run_retention, vacuum_after
+
+    try:
+        for _ in range(30):  # up to 30 min, imports write the same rows
+            if not import_running():
+                break
+            await asyncio.sleep(60)
+        async with async_session_factory() as session:
+            report = await run_retention(session)
+        await vacuum_after(report)
+    except Exception:
+        logger.exception("Scheduler: data retention failed")
+
+
 def configure_scheduler() -> None:
     """Register one interval job per provider, staggered after startup."""
     now = datetime.now(UTC)
@@ -400,6 +416,18 @@ def configure_scheduler() -> None:
         max_instances=1,
         coalesce=True,
     )
+    if settings.retention_enabled:
+        scheduler.add_job(
+            run_data_retention,
+            trigger="interval",
+            hours=24,
+            id="data_retention",
+            name="Data retention (clean-up)",
+            replace_existing=True,
+            next_run_time=now + timedelta(minutes=45),
+            max_instances=1,
+            coalesce=True,
+        )
     if settings.hotel_places_batch > 0:
         scheduler.add_job(
             run_hotel_places,

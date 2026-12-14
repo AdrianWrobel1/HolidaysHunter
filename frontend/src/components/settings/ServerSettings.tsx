@@ -12,9 +12,11 @@ import {
   fetchImportOptions,
   fetchImportSettings,
   fetchSettingsStatus,
+  fetchStorage,
   fetchTripCostSettings,
   rescoreDeals,
   runImportNow,
+  runStorageCleanup,
   saveAlertSettings,
   saveImportSettings,
   saveTripCostSettings,
@@ -403,3 +405,120 @@ export function TripCostSettingsForm() {
   );
 }
 
+
+const CLEANUP_LABELS: Record<string, string> = {
+  departed: 'oferty po terminie wylotu oznaczone jako minione',
+  legacy_ids: 'stare, błędne oferty Rainbow i Wakacje.pl (sprzed poprawki cen)',
+  legacy_glitches: 'błędne stare ceny w historii (sprzed poprawki)',
+  history_dupes: 'powtórzone wpisy w historii cen',
+  slimmed: 'nieaktualne oferty bez zbędnych szczegółów',
+  archived: 'oferty sprzed ponad 2 lat zamienione w podsumowanie',
+  alert_timeline: 'stary dziennik powiadomień',
+  alert_events: 'stare powiadomienia',
+  offer_events: 'stare zdarzenia ofert',
+  flight_notifications: 'stare powiadomienia o lotach',
+  saved_search_notifications: 'znaczniki „już wysłane” dla minionych ofert',
+  link_prices: 'historia cen wyłączonych linków',
+};
+
+const TABLE_LABELS: Record<string, string> = {
+  offers: 'Oferty',
+  price_history: 'Historia cen',
+  flight_fares: 'Ceny lotów',
+  offer_events: 'Zdarzenia ofert',
+  alert_timeline: 'Dziennik powiadomień',
+  alert_events: 'Powiadomienia',
+  hotel_places: 'Hotele (plaża, transfer)',
+  offer_swipes: 'Odkrywaj (Twój gust)',
+  link_watch_prices: 'Ceny wklejonych linków',
+  app_settings: 'Ustawienia i notatki',
+  link_watches: 'Wklejone linki',
+  travel_profiles: 'Zapisane wyszukiwania',
+  shared_plans: 'Wspólne plany',
+  offer_price_archive: 'Podsumowania starych ofert',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  available: 'dostępne',
+  gone_variant: 'termin wyprzedany',
+  gone_hotel: 'hotel zniknął z oferty',
+  departed: 'po wylocie',
+};
+
+const formatBytes = (b: number) =>
+  b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b >= 1024 ** 2 ? `${Math.round(b / 1024 ** 2)} MB` : `${Math.max(1, Math.round(b / 1024))} kB`;
+
+/** Ile miejsca zajmuje baza i automatyczne sprzątanie. */
+export function StorageStatus() {
+  const qc = useQueryClient();
+  const storage = useQuery({ queryKey: ['settings-storage'], queryFn: fetchStorage });
+  const cleanup = useMutation({
+    mutationFn: runStorageCleanup,
+    onSuccess: (r) => {
+      if (!r.dry_run) qc.invalidateQueries({ queryKey: ['settings-storage'] });
+    },
+  });
+  if (storage.isPending) return <Loading />;
+  if (!storage.data) return <LoadError what="miejsce na dane" />;
+  const d = storage.data;
+  const last = d.last_run;
+  const result = cleanup.data;
+  const resultLines = result ? Object.entries(result.counts).filter(([, n]) => n > 0) : [];
+
+  return (
+    <div className="flex flex-col gap-2">
+      <SettingsCard>
+        <Row label="Rozmiar bazy" hint={`historia cen: ${d.price_history_rows.toLocaleString('pl-PL')} wpisów`}>
+          <span className="tabular text-sm font-semibold">{formatBytes(d.database_bytes)}</span>
+        </Row>
+        {d.tables.slice(0, 5).map((t) => (
+          <Row key={t.name} label={TABLE_LABELS[t.name] ?? t.name} hint={`ok. ${t.approx_rows.toLocaleString('pl-PL')} wierszy`}>
+            <span className="tabular text-sm text-muted-foreground">{formatBytes(t.bytes)}</span>
+          </Row>
+        ))}
+        <div className="px-3.5 py-2.5 text-xs text-muted-foreground">
+          Oferty:{' '}
+          {Object.entries(d.offers_by_status)
+            .map(([s, n]) => `${STATUS_LABELS[s] ?? s} ${n.toLocaleString('pl-PL')}`)
+            .join(' · ')}
+          {d.legacy_offers > 0 && ` · stare błędne ${d.legacy_offers.toLocaleString('pl-PL')}`}
+        </div>
+        <Row
+          label="Sprzątanie automatyczne"
+          hint={
+            last?.finished_at
+              ? `raz na dobę · ostatnio ${formatAgo(last.finished_at)}, uporządkowano ${last.total.toLocaleString('pl-PL')} wpisów`
+              : d.policy.enabled
+                ? 'raz na dobę · jeszcze nie było'
+                : 'wyłączone w konfiguracji (RETENTION_ENABLED=false)'
+          }
+        >
+          <div className="flex gap-1.5">
+            <Button variant="outline" size="sm" onClick={() => cleanup.mutate(true)} disabled={cleanup.isPending}>
+              Sprawdź
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => cleanup.mutate(false)} disabled={cleanup.isPending}>
+              <Trash2 aria-hidden="true" />
+              Posprzątaj
+            </Button>
+          </div>
+        </Row>
+      </SettingsCard>
+      {result && (
+        <div className="px-1 text-xs text-muted-foreground">
+          {resultLines.length === 0
+            ? 'Nie ma nic do sprzątania.'
+            : `${result.dry_run ? 'Do uporządkowania' : 'Uporządkowano'}: ${resultLines
+                .map(([k, n]) => `${CLEANUP_LABELS[k] ?? k} (${n.toLocaleString('pl-PL')})`)
+                .join(', ')}.`}
+        </div>
+      )}
+      {cleanup.isError && <p className="px-1 text-xs text-destructive">Nie udało się posprzątać. Spróbuj ponownie później.</p>}
+      <p className="px-1 text-xs text-muted-foreground">
+        Historii cen nie kasujemy, bo z niej wiemy, czy cena jest dobra i kiedy kupić. Oferty obserwowane, kupione, wklejone jako
+        link lub dodane do wspólnego planu zostają zawsze. Oferty sprzed ponad {Math.round(Number(d.policy.offer_keep_days) / 365)} lat
+        zamieniamy w krótkie podsumowanie cen.
+      </p>
+    </div>
+  );
+}

@@ -158,3 +158,21 @@ async def status(session: AsyncSession = Depends(get_session)) -> dict:
         "telegram_configured": bool(settings.telegram_bot_token and settings.telegram_chat_id),
         "auth_disabled": settings.auth_disabled,
     }
+
+
+@router.get("/storage")
+async def storage(session: AsyncSession = Depends(get_session)) -> dict:
+    """How big the database is, what fills it and when it was last tidied."""
+    from app.maintenance.retention import storage_report
+
+    return await storage_report(session)
+
+
+@router.post("/storage/cleanup")
+async def storage_cleanup(dry_run: bool = True, session: AsyncSession = Depends(get_session)) -> dict:
+    """Run the daily clean-up now. ``dry_run=true`` (default) only counts what would go."""
+    from app.maintenance.retention import run_retention, vacuum_after
+
+    report = await run_retention(session, dry_run=dry_run)
+    await vacuum_after(report)
+    return report.to_json()

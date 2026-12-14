@@ -39,6 +39,7 @@ import { OfferTripSections } from '@/components/trips/OfferTripSections';
 import { HotelActions, RestTimeCard } from './PersonalSections';
 import { PriceComparisonBar } from './PriceComparisonBar';
 import { PriceTimelineCard } from './PriceTimelineCard';
+import { SavingsCard } from './SavingsCard';
 import { ConditionChangesCard, PlanBCard, PriceCheckBox } from './TrustSections';
 import { useSameHotel, useSimilarOffers } from './useOfferContext';
 
@@ -233,6 +234,8 @@ export function OfferDetailScreen({ id }: { id: string }) {
           </Card>
 
           <PlanBCard offerId={offer.id} enabled={!offer.is_available} />
+
+          <SavingsCard offerId={offer.id} enabled={offer.is_available} />
 
           <ConditionChangesCard offerId={offer.id} />
 
