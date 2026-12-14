@@ -24,6 +24,7 @@ import type {
   WhyNoAlert,
   SearchProfilesResponse,
 } from '@/types/api';
+import type { MapFlightsResponse, MapRegionDetail, MapResponse } from '@/lib/dealMap';
 import {
   AlertsListResponse,
   DuplicateCheckResponse,
@@ -653,3 +654,14 @@ export const deleteSearchProfile = (id: string) =>
   sendJson<SearchProfilesResponse>('DELETE', `/search-profiles/${encodeURIComponent(id)}`);
 export const activateSearchProfile = (id: string) =>
   sendJson<SearchProfilesResponse>('POST', `/search-profiles/${encodeURIComponent(id)}/activate`);
+
+// --- Mapa okazji ---------------------------------------------------------------------------
+
+export const fetchMapDestinations = (params: URLSearchParams) =>
+  getJson<MapResponse>(`/map/destinations?${params.toString()}`);
+
+export const fetchMapRegion = (params: URLSearchParams) =>
+  getJson<MapRegionDetail>(`/map/region?${params.toString()}`);
+
+export const fetchMapFlights = (params: URLSearchParams) =>
+  getJson<MapFlightsResponse>(`/map/flights?${params.toString()}`);

@@ -23,6 +23,9 @@ class Place:
     name: str
     country_code: str | None = None
     country: str | None = None
+    # City centre from the Travelpayouts data (None for built-in fallback names).
+    lat: float | None = None
+    lon: float | None = None
 
 
 # IATA city codes Aviasales accepts as origin. WAW covers Chopin + Modlin.
@@ -229,7 +232,14 @@ def _parse_cities(cities: list[dict], countries: list[dict]) -> dict[str, Place]
         if len(code) != 3 or not name:
             continue
         cc = c.get("country_code")
-        out[code] = Place(code, name, cc, COUNTRY_NAMES_PL.get(cc or "") or country_names.get(cc))
+        coords = c.get("coordinates") or {}
+        try:
+            lat, lon = float(coords["lat"]), float(coords["lon"])
+        except (KeyError, TypeError, ValueError):
+            lat = lon = None
+        out[code] = Place(
+            code, name, cc, COUNTRY_NAMES_PL.get(cc or "") or country_names.get(cc), lat, lon
+        )
     return out
 
 

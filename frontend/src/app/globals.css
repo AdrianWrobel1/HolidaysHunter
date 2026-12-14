@@ -104,3 +104,143 @@
   }
 }
 
+
+/* --- Mapa okazji: pinezki z ceną/okazją (components/map/DealMap.tsx) --- */
+.hh-map .maplibregl-canvas:focus {
+  outline: none;
+}
+.hh-pin {
+  --pin-bg: #059669;
+  --pin-fg: #fff;
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  outline: none;
+}
+.hh-pin-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 4px 9px 4px 7px;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid color-mix(in oklab, var(--pin-bg) 55%, var(--border));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 4px 14px -4px rgb(0 0 0 / 0.25);
+  font-size: 12px;
+  line-height: 1.15;
+  transform-origin: 50% 100%;
+  transition: transform 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+  margin-bottom: 7px;
+}
+.hh-pin-body::after {
+  /* ogonek wskazujący punkt */
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 8px;
+  height: 8px;
+  background: var(--pin-bg);
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 1px;
+  z-index: -1;
+}
+.hh-pin-name {
+  font-weight: 500;
+  color: var(--muted-foreground);
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hh-pin-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--pin-bg);
+  color: var(--pin-fg);
+  border-radius: 999px;
+  padding: 2px 7px;
+  margin-right: -5px;
+}
+.hh-pin svg {
+  color: #f97316;
+  flex-shrink: 0;
+}
+.hh-pin--flight svg {
+  color: #0284c7;
+}
+.hh-pin--flight .hh-pin-body {
+  border-style: dashed;
+}
+.hh-pin-dot {
+  display: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--pin-bg);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+.hh-pin.is-dot .hh-pin-body {
+  display: none;
+}
+.hh-pin.is-dot .hh-pin-dot {
+  display: block;
+  margin-bottom: -5px;
+}
+.hh-pin:hover .hh-pin-body,
+.hh-pin.is-hover .hh-pin-body,
+.hh-pin:focus-visible .hh-pin-body {
+  transform: scale(1.08);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.15), 0 10px 24px -6px rgb(0 0 0 / 0.35);
+}
+.hh-pin:focus-visible .hh-pin-body {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.hh-pin.is-selected .hh-pin-body {
+  transform: scale(1.14);
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+.hh-pin.is-selected .hh-pin-name {
+  color: var(--background);
+  opacity: 0.8;
+}
+.hh-pin.is-selected .hh-pin-body::after {
+  background: var(--foreground);
+}
+.hh-pin.is-dot:hover .hh-pin-dot,
+.hh-pin.is-dot.is-hover .hh-pin-dot {
+  transform: scale(1.4);
+}
+.hh-map.is-compact .hh-pin-name {
+  max-width: 90px;
+}
+.hh-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  font-size: 10px;
+  background: color-mix(in oklab, var(--card) 80%, transparent);
+  color: var(--muted-foreground);
+}
+.hh-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.dark .hh-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hh-pin-body {
+    transition: none;
+  }
+}
+.hh-pin--hotel .hh-pin-body {
+  font-size: 11px;
+  padding: 3px 8px 3px 6px;
+}
+.hh-pin--hotel .hh-pin-name {
+  max-width: 110px;
+}

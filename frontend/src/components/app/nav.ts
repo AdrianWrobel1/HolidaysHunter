@@ -7,6 +7,7 @@ import {
   Heart,
   LayoutGrid,
   Luggage,
+  Map as MapIcon,
   Plane,
   Search,
   SlidersHorizontal,
@@ -64,6 +65,14 @@ export const ANYWHERE = item({
   hint: 'Budżet i termin → 3 najlepsze wyjazdy',
   icon: Compass,
   match: (p) => p.startsWith('/gdziekolwiek'),
+});
+export const MAP = item({
+  href: '/mapa',
+  label: 'Mapa okazji',
+  short: 'Mapa',
+  hint: 'Kierunki na mapie świata: cena i okazja',
+  icon: MapIcon,
+  match: (p) => p.startsWith('/mapa'),
 });
 export const FLIGHTS = item({
   href: '/loty',
@@ -130,7 +139,7 @@ export const SETTINGS = item({
  * potem planowanie terminu, potem to, co zapisane. Profil i Ustawienia są na dole.
  */
 export const NAV_GROUPS: NavGroup[] = [
-  { id: 'find', items: [TODAY, SEARCH, DEALS, ANYWHERE] },
+  { id: 'find', items: [TODAY, SEARCH, DEALS, MAP, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
   { id: 'mine', title: 'Zapisane', items: [WATCHED, MY_TRIPS, COMPARE] },
 ];
@@ -141,7 +150,7 @@ export const MOBILE_TABS: NavItem[] = [TODAY, SEARCH, DEALS, WATCHED];
 
 /** Zawartość „Więcej” na telefonie, w tych samych grupach co na komputerze. */
 export const MORE_GROUPS: NavGroup[] = [
-  { id: 'find', title: 'Szukaj', items: [ANYWHERE] },
+  { id: 'find', title: 'Szukaj', items: [MAP, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
   { id: 'mine', title: 'Zapisane', items: [MY_TRIPS, COMPARE] },
   { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS] },
