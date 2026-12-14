@@ -72,6 +72,9 @@ const PROVIDERS: Record<string, string> = {
   tui: 'TUI',
   rainbow: 'Rainbow',
   wakacje_pl: 'Wakacje.pl',
+  exim: 'Exim Tours',
+  grecos: 'Grecos',
+  anex: 'Anex Tour',
 };
 
 export function providerLabel(provider: string): string {
@@ -80,7 +83,7 @@ export function providerLabel(provider: string): string {
 
 /** "w Itace", "w TUI" – do przycisku "Otwórz w ...". */
 export function providerLocative(provider: string): string {
-  const map: Record<string, string> = { itaka: 'Itace', tui: 'TUI', rainbow: 'Rainbow', wakacje_pl: 'Wakacje.pl' };
+  const map: Record<string, string> = { itaka: 'Itace', tui: 'TUI', rainbow: 'Rainbow', wakacje_pl: 'Wakacje.pl', exim: 'Exim Tours', grecos: 'Grecosie', anex: 'Anex Tour' };
   return map[provider] ?? providerLabel(provider);
 }
 

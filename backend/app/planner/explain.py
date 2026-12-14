@@ -21,7 +21,7 @@ from app.planner.selector import Ranked, Selection
 
 logger = logging.getLogger(__name__)
 
-PROVIDER_LABELS = {"itaka": "Itaka", "tui": "TUI", "rainbow": "Rainbow", "wakacje_pl": "Wakacje.pl"}
+PROVIDER_LABELS = {"itaka": "Itaka", "tui": "TUI", "rainbow": "Rainbow", "wakacje_pl": "Wakacje.pl", "exim": "Exim Tours", "grecos": "Grecos", "anex": "Anex Tour"}
 
 
 def fmt_pln(value: Decimal | float | int) -> str:

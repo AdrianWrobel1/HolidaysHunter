@@ -1,5 +1,11 @@
 from app.models.enums import Provider
+from app.providers.anex.normalizer import AnexNormalizer
+from app.providers.anex.provider import AnexProvider
 from app.providers.base import BaseNormalizer, BaseProvider
+from app.providers.exim.normalizer import EximNormalizer
+from app.providers.exim.provider import EximProvider
+from app.providers.grecos.normalizer import GrecosNormalizer
+from app.providers.grecos.provider import GrecosProvider
 from app.providers.itaka.normalizer import ItakaNormalizer
 from app.providers.itaka.provider import ItakaProvider
 from app.providers.rainbow.normalizer import RainbowNormalizer
@@ -45,6 +51,9 @@ PROVIDER_REGISTRY: dict[Provider, ProviderEntry] = {
         provider_cls=WakacjePlProvider,
         normalizer_cls=WakacjePlNormalizer,
     ),
+    Provider.EXIM: ProviderEntry(provider_cls=EximProvider, normalizer_cls=EximNormalizer),
+    Provider.GRECOS: ProviderEntry(provider_cls=GrecosProvider, normalizer_cls=GrecosNormalizer),
+    Provider.ANEX: ProviderEntry(provider_cls=AnexProvider, normalizer_cls=AnexNormalizer),
 }
 
 

@@ -20,7 +20,7 @@ import { useSearchProfiles } from '@/lib/searchProfiles';
 import { FlightEditor, PartyEditor, WeatherEditor } from './PrefEditors';
 
 const FALLBACK_AIRPORTS = ['Warszawa', 'Katowice', 'Kraków', 'Gdańsk', 'Wrocław', 'Poznań', 'Łódź', 'Rzeszów', 'Lublin', 'Bydgoszcz', 'Szczecin', 'Warszawa-Modlin'];
-const PROVIDERS = ['itaka', 'tui', 'rainbow', 'wakacje_pl'];
+const PROVIDERS = ['itaka', 'tui', 'rainbow', 'wakacje_pl', 'exim', 'grecos', 'anex'];
 
 
 function Card({ children }: { children: React.ReactNode }) {
@@ -98,7 +98,7 @@ export function ProfileScreen() {
           </label>
           <PartyEditor p={p} set={set} />
           <p className="text-xs text-muted-foreground">
-            „Okazje” i alerty pokazują ceny dokładnie dla tego składu ({p.adults} dor.{p.children ? ` + ${p.children} dzieci` : ''}). ITAKA, Rainbow i TUI
+            „Okazje” i alerty pokazują ceny dokładnie dla tego składu ({p.adults} dor.{p.children ? ` + ${p.children} dzieci` : ''}). ITAKA, Rainbow, TUI, Exim, Grecos i Anex
             liczą cenę pod wiek każdego dziecka; Wakacje.pl blokuje automatyczne pobieranie, więc stamtąd cen rodzinnych nie ma.
           </p>
         </Card>

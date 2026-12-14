@@ -20,7 +20,7 @@ from app.providers.itaka.normalizer import ItakaNormalizer
 from app.providers.rainbow.normalizer import RainbowNormalizer
 from app.providers.tui.normalizer import TuiNormalizer
 from app.providers.wakacje_pl.normalizer import WakacjePlNormalizer
-from tests.test_golden_pages import _raw
+from tests.test_golden_pages import SOURCES, _raw
 
 
 def _record(provider: Provider, predicate) -> dict[str, Any]:
@@ -332,5 +332,5 @@ class TestTui:
 
 def test_records_are_json_serialisable() -> None:
     """Raw records are stored by the import audit; they must stay plain JSON."""
-    for provider in Provider:
+    for provider in SOURCES:  # providers with a saved search page
         json.dumps(list(_raw(provider)), ensure_ascii=False)

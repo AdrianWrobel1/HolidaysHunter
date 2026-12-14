@@ -49,7 +49,7 @@ STATUS_LABELS = {
     "unverifiable": "Nie udało się sprawdzić",
 }
 
-PROVIDER_NAMES = {"itaka": "ITAKA", "tui": "TUI", "rainbow": "Rainbow", "wakacje_pl": "Wakacje.pl"}
+PROVIDER_NAMES = {"itaka": "ITAKA", "tui": "TUI", "rainbow": "Rainbow", "wakacje_pl": "Wakacje.pl", "exim": "Exim Tours", "grecos": "Grecos", "anex": "Anex Tour"}
 
 # (provider, country) -> normalized offers from a fresh read, or None when the read failed
 Fetcher = Callable[[str, str], Awaitable[list[Any] | None]]
