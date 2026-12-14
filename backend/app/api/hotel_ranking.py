@@ -116,22 +116,27 @@ async def hotel_score(
     hotels = await ranked_hotels(session, await load_blacklist(session))
     key = hotel_norm(name)
     h = next((x for x in hotels if x.key == key and x.country == country), None)
+    ranked_in = hotels
     if h is None:
-        # a hidden hotel still gets its own score when opened directly, ranked without the blacklist
-        h = next((x for x in await ranked_hotels(session) if x.key == key and x.country == country), None)
+        # A hidden hotel still gets its own score when opened directly: ranked (and counted)
+        # without the blacklist, while alternatives below still come from the filtered list.
+        ranked_in = await ranked_hotels(session)
+        h = next((x for x in ranked_in if x.key == key and x.country == country), None)
     if h is None:
         raise HTTPException(404, "Ten hotel nie ma teraz ofert do kupienia, więc nie ma go w rankingu")
     same_country = [x for x in hotels if x.country == country]  # blacklist already applied
     same_region = [x for x in same_country if h.region and x.region == h.region]
     neighbours = [x for x in (same_region or same_country) if x.key != h.key][:6]
+    rank_country_size = sum(1 for x in ranked_in if x.country == country)
+    rank_region_size = sum(1 for x in ranked_in if x.country == country and x.region == h.region)
     cheaper_better = sorted(
         (x for x in same_country if x.key != h.key and x.score > h.score and x.min_pp <= h.min_pp),
         key=lambda x: (-x.score, x.min_pp),
     )[:3]
     return {
         "hotel": h.as_dict(full=True),
-        "country_size": len(same_country),
-        "region_size": len(same_region) if h.region else None,
+        "country_size": rank_country_size,
+        "region_size": rank_region_size if h.region else None,
         "neighbours": [x.as_dict() for x in neighbours],
         "cheaper_better": [x.as_dict() for x in cheaper_better],
     }

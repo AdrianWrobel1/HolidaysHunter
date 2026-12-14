@@ -201,5 +201,7 @@ async def test_meal_filter_uses_that_boards_price_and_blacklist_applies_first(ct
             assert [i["name"] for i in r.json()["items"]] == ["Mixed Board"]
             d = (await c.get("/api/hotel-ranking/hotel", params={"name": "Mixed Board", "country": "Hotelandia"})).json()
             assert all(n["name"] != "Hidden Agency Only" for n in d["neighbours"] + d["cheaper_better"])
+            hidden = (await c.get("/api/hotel-ranking/hotel", params={"name": "Hidden Agency Only", "country": "Hotelandia"})).json()
+            assert hidden["hotel"]["rank_country"] <= hidden["country_size"] == 2
         finally:
             await c.put("/api/settings/blacklist", json=old)
