@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 
-import { BottomNav } from '@/components/app/BottomNav';
-import { Sidebar } from '@/components/app/Sidebar';
-import { FirstRunGate } from '@/components/onboarding/Tutorial';
+import { AppFrame } from '@/components/app/AppFrame';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -34,10 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pl" suppressHydrationWarning className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <Providers>
-          <FirstRunGate />
-          <Sidebar />
-          <div className="lg:pl-60">{children}</div>
-          <BottomNav />
+          <AppFrame>{children}</AppFrame>
         </Providers>
       </body>
     </html>

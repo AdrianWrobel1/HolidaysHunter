@@ -11,6 +11,8 @@ import {
   Search,
   SlidersHorizontal,
   Sun,
+  Layers,
+  Users,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -64,6 +66,21 @@ export const ANYWHERE = item({
   hint: 'Budżet i termin → 3 najlepsze wyjazdy',
   icon: Compass,
   match: (p) => p.startsWith('/gdziekolwiek'),
+});
+export const DISCOVER = item({
+  href: '/odkrywaj',
+  label: 'Odkrywaj',
+  hint: 'Przesuwaj karty, aplikacja uczy się gustu',
+  icon: Layers,
+  match: (p) => p.startsWith('/odkrywaj'),
+});
+export const TOGETHER = item({
+  href: '/wspolnie',
+  label: 'Wybierzmy razem',
+  short: 'Razem',
+  hint: 'Link dla bliskich, głosy i wspólny faworyt',
+  icon: Users,
+  match: (p) => p.startsWith('/wspolnie'),
 });
 export const FLIGHTS = item({
   href: '/loty',
@@ -130,9 +147,9 @@ export const SETTINGS = item({
  * potem planowanie terminu, potem to, co zapisane. Profil i Ustawienia są na dole.
  */
 export const NAV_GROUPS: NavGroup[] = [
-  { id: 'find', items: [TODAY, SEARCH, DEALS, ANYWHERE] },
+  { id: 'find', items: [TODAY, SEARCH, DEALS, DISCOVER, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
-  { id: 'mine', title: 'Zapisane', items: [WATCHED, MY_TRIPS, COMPARE] },
+  { id: 'mine', title: 'Zapisane', items: [WATCHED, TOGETHER, MY_TRIPS, COMPARE] },
 ];
 export const NAV_FOOTER: NavItem[] = [PROFILE, SETTINGS];
 
@@ -141,9 +158,9 @@ export const MOBILE_TABS: NavItem[] = [TODAY, SEARCH, DEALS, WATCHED];
 
 /** Zawartość „Więcej” na telefonie, w tych samych grupach co na komputerze. */
 export const MORE_GROUPS: NavGroup[] = [
-  { id: 'find', title: 'Szukaj', items: [ANYWHERE] },
+  { id: 'find', title: 'Szukaj', items: [DISCOVER, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
-  { id: 'mine', title: 'Zapisane', items: [MY_TRIPS, COMPARE] },
+  { id: 'mine', title: 'Zapisane', items: [TOGETHER, MY_TRIPS, COMPARE] },
   { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS] },
 ];
 

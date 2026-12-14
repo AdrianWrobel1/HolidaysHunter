@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { fetchOfferDetail, fetchWatchlist, unwatchOffer, watchOffer } from '@/lib/api';
 import { useCompare } from '@/lib/compare';
+import { AddToPlanButton } from '@/components/together/AddToPlanButton';
 import { compareToSimilar, explainDeal, priceTrend } from '@/lib/dealAnalysis';
 import {
   formatAgo,
@@ -95,6 +96,7 @@ function OfferActions({ offer, className }: { offer: OfferDetailResponse; classN
         {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
         {copied ? 'Skopiowano' : 'Kopiuj link'}
       </Button>
+      <AddToPlanButton offerId={offer.id} hotelName={offer.hotel_name} className="col-span-3" />
       {inCompare && compare.ids.length >= 2 && (
         <Link href="/porownaj" className="col-span-3 text-center text-xs font-semibold text-primary hover:underline">
           Porównaj {compare.ids.length} oferty →
