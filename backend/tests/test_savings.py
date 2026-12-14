@@ -166,3 +166,24 @@ def test_lower_board_never_leads_and_agency_grammar():
     assert res["summary"].startswith("Najwięcej zaoszczędzisz: wylot 1 dzień później")
     assert "w TUI" in res["options"][0]["explain"]
     assert "kupione w Grecosie zamiast w Itace" in res["options"][1]["explain"]
+
+
+def test_board_change_at_other_agency_is_not_a_combo():
+    base = _o("X", 3000)
+    res = build_savings(base, [_o("X", 2000, meal="half_board", provider="tui")])
+    assert [o["kind"] for o in res["options"]] == ["board"]
+
+
+async def test_hotel_code_matches_only_within_one_agency(ctx):
+    session, country = ctx
+    base = _o(country, 3000)
+    base.hotel_code = "123"
+    same_agency = _o(country, 2800, shift=1, hotel="Hotel Sol (nowa nazwa)")
+    same_agency.hotel_code = "123"
+    other_agency_same_code = _o(country, 1500, shift=1, provider="anex", hotel="Zupelnie Inny")
+    other_agency_same_code.hotel_code = "123"
+    session.add_all([base, same_agency, other_agency_same_code])
+    await session.commit()
+    res = await find_savings(session, base)
+    assert res["compared"] == 1
+    assert res["options"][0]["offer"]["id"] == str(same_agency.id)
