@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     # --- AI Trip Planner (Gemini) -------------------------------------------
     # Key from https://aistudio.google.com/apikey. Without it the planner still
     # works, using the rule-based parser and template explanations.
+    # Hotels looked up in OpenStreetMap per 20-min run (beach, airport transfer); 0 = off
+    hotel_places_batch: int = 15
+
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"

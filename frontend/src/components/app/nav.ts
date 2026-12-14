@@ -6,9 +6,11 @@ import {
   GitCompareArrows,
   Heart,
   LayoutGrid,
+  Luggage,
   Plane,
   Search,
   SlidersHorizontal,
+  Sun,
   Layers,
   Users,
   UserRound,
@@ -35,6 +37,13 @@ export interface NavGroup {
 
 const item = (i: NavItem) => i;
 
+export const TODAY = item({
+  href: '/dzis',
+  label: 'Dziś',
+  hint: 'Co się zmieniło od ostatniej wizyty',
+  icon: Sun,
+  match: (p) => p.startsWith('/dzis'),
+});
 export const SEARCH = item({
   href: '/',
   label: 'Szukaj wycieczek',
@@ -103,6 +112,14 @@ export const WATCHED = item({
   icon: Heart,
   match: (p) => p.startsWith('/obserwowane'),
 });
+export const MY_TRIPS = item({
+  href: '/wyjazdy',
+  label: 'Moje wyjazdy',
+  short: 'Wyjazdy',
+  hint: 'Odliczanie i lista przed wyjazdem',
+  icon: Luggage,
+  match: (p) => p.startsWith('/wyjazdy'),
+});
 export const COMPARE = item({
   href: '/porownaj',
   label: 'Porównaj',
@@ -126,24 +143,24 @@ export const SETTINGS = item({
 });
 
 /**
- * Menu boczne na komputerze. Kolejność = ważność: najpierw szukanie ofert,
+ * Menu boczne na komputerze. Kolejność = ważność: najpierw „Dziś” i szukanie ofert,
  * potem planowanie terminu, potem to, co zapisane. Profil i Ustawienia są na dole.
  */
 export const NAV_GROUPS: NavGroup[] = [
-  { id: 'find', items: [SEARCH, DEALS, DISCOVER, ANYWHERE] },
+  { id: 'find', items: [TODAY, SEARCH, DEALS, DISCOVER, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
-  { id: 'mine', title: 'Zapisane', items: [WATCHED, TOGETHER, COMPARE] },
+  { id: 'mine', title: 'Zapisane', items: [WATCHED, TOGETHER, MY_TRIPS, COMPARE] },
 ];
 export const NAV_FOOTER: NavItem[] = [PROFILE, SETTINGS];
 
-/** Dolny pasek na telefonie: 4 zakładki + „Więcej”. */
-export const MOBILE_TABS: NavItem[] = [SEARCH, DEALS, FLIGHTS, WATCHED];
+/** Dolny pasek na telefonie: 4 zakładki + „Więcej”. „Dziś” jest pierwsza. */
+export const MOBILE_TABS: NavItem[] = [TODAY, SEARCH, DEALS, WATCHED];
 
 /** Zawartość „Więcej” na telefonie, w tych samych grupach co na komputerze. */
 export const MORE_GROUPS: NavGroup[] = [
   { id: 'find', title: 'Szukaj', items: [DISCOVER, ANYWHERE] },
-  { id: 'plan', title: 'Planuj', items: [CALENDAR, VACATION] },
-  { id: 'mine', title: 'Zapisane', items: [TOGETHER, COMPARE] },
+  { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
+  { id: 'mine', title: 'Zapisane', items: [TOGETHER, MY_TRIPS, COMPARE] },
   { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS] },
 ];
 

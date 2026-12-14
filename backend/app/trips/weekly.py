@@ -306,6 +306,14 @@ async def hourly_job(session_factory) -> dict:
             await session.rollback()
     async with session_factory() as session:
         try:
+            from app.trips.checklist import run_checklist_reminders
+
+            out["checklist"] = await run_checklist_reminders(session, telegram_sender)
+        except Exception:
+            logger.exception("Checklist reminders failed")
+            await session.rollback()
+    async with session_factory() as session:
+        try:
             out["weekly"] = await send_report(session, telegram_sender)
         except Exception:
             logger.exception("Weekly report failed")

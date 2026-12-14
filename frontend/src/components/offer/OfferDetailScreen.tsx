@@ -33,6 +33,7 @@ import { PriceAgeLabel, ProofLine, ValueHero, WarningList } from '@/components/v
 import { cn } from '@/lib/utils';
 import type { OfferDetailResponse } from '@/types/api';
 import { BackToSearch } from './BackToSearch';
+import { HotelPlaceCard } from './HotelPlaceCard';
 import { BestTimeCard, DealScoreCard, ReviewsCard, TripCostCard, WeatherCard } from './OfferSections';
 import { OfferTripSections } from '@/components/trips/OfferTripSections';
 import { HotelActions, RestTimeCard } from './PersonalSections';
@@ -248,6 +249,8 @@ export function OfferDetailScreen({ id }: { id: string }) {
             )}
             {cmp && <PriceComparisonBar price={price} cmp={cmp} />}
           </Card>
+
+          <HotelPlaceCard offer={offer} />
 
           <div className="grid gap-4 lg:gap-5 xl:grid-cols-2">
             <WeatherCard offer={offer} />

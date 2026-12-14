@@ -186,4 +186,8 @@ def new_purchase(offer: Offer, paid_pp: float | Decimal | None, **extra) -> Purc
 
 
 def upsert_purchase(purchases: Purchases, p: Purchase) -> Purchases:
+    old = purchases.find(p.offer_id)
+    if old is not None:
+        # editing the price or booking number keeps the ticked checklist
+        p.checklist_done, p.reminded_on, p.reminded_items = old.checklist_done, old.reminded_on, old.reminded_items
     return Purchases(items=[*(x for x in purchases.items if x.offer_id != p.offer_id), p])

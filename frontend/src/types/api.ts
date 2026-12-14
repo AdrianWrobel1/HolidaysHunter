@@ -57,6 +57,12 @@ export interface OfferResponse {
   price_check_status?: PriceCheckStatus | null;
   price_checked_at?: string | null;
   price_check_details?: PriceCheck | null;
+  /** Udogodnienia hotelu wg biur (aquapark, brodzik, animacje_dzieci, ...). */
+  hotel_tags?: string[] | null;
+  /** Metry do najbliższej plaży z OpenStreetMap; null = jeszcze nie zmierzone / brak plaży w 3 km. */
+  beach_m?: number | null;
+  /** Minuty jazdy z lotniska (OSRM); null = nieznane. */
+  transfer_min?: number | null;
 }
 
 export type PriceCheckStatus = 'confirmed' | 'changed' | 'gone' | 'unverifiable';
@@ -486,6 +492,14 @@ export interface OfferQueryParams {
   children?: number;
   search?: string;
   available_only?: boolean;
+  /** budżet na cały wyjazd */
+  price_total_max?: number;
+  /** plaża najwyżej N m od hotelu (OpenStreetMap; bez pomiaru liczy się "przy plaży" od biura) */
+  beach_max_m?: number;
+  /** dojazd z lotniska najwyżej N min */
+  transfer_max_min?: number;
+  /** udogodnienia hotelu, wszystkie wymagane */
+  hotel_tag?: string[];
   sort_by?: string;
   sort_order?: 'asc' | 'desc';
 }
@@ -1067,6 +1081,9 @@ export interface AlertSettings {
   max_per_search: number;
   good_deal_score: number;
   great_deal_score: number;
+  price_error_alerts: boolean;
+  price_error_min_discount_pct: number;
+  price_error_my_airports_only: boolean;
 }
 
 export interface SettingsStatus {

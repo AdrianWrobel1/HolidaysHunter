@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { FiltersPanel } from './FiltersPanel';
 import { FiltersSheet } from './FiltersSheet';
 import { LAST_SEARCH_KEY } from './lastSearch';
+import { SentenceSearch } from './SentenceSearch';
+import { BEACH_OPTIONS, TAG_BY_CODE, TRANSFER_OPTIONS } from '@/lib/hotelInfo';
 
 const DEFAULTS_APPLIED_KEY = 'hh-defaults-applied';
 const offerWord = (n: number) =>
@@ -34,6 +36,8 @@ const SUGGESTIONS: { label: string; apply: Partial<SearchFilters> }[] = [
   { label: 'All Inclusive', apply: { meals: ['all_inclusive'] } },
   { label: '4★ i więcej', apply: { starsMin: 4 } },
   { label: 'Ocena 8+', apply: { ratingMin: 8 } },
+  { label: 'Blisko plaży', apply: { beachMax: 500 } },
+  { label: 'Aquapark', apply: { hotelTags: ['aquapark'] } },
 ];
 
 /** Aktywne filtry jako "pigułki" z krzyżykiem: jeden rząd nad wynikami. */
@@ -45,6 +49,10 @@ function activeTags(f: SearchFilters): { label: string; clear: Partial<SearchFil
   f.departureCities.forEach((c) => tags.push({ label: `z ${c}`, clear: { departureCities: f.departureCities.filter((x) => x !== c) } }));
   if (f.dateFrom || f.dateTo) tags.push({ label: `${shortDate(f.dateFrom)} – ${shortDate(f.dateTo)}`, clear: { dateFrom: undefined, dateTo: undefined } });
   if (f.nightsMin || f.nightsMax) tags.push({ label: `${f.nightsMin ?? '…'}–${f.nightsMax ?? '…'} nocy`, clear: { nightsMin: undefined, nightsMax: undefined } });
+  if (f.priceTotalMax) tags.push({ label: `do ${f.priceTotalMax.toLocaleString('pl-PL')} zł za wszystkich`, clear: { priceTotalMax: undefined } });
+  if (f.beachMax) tags.push({ label: `plaża ${BEACH_OPTIONS.find((o) => o.value === f.beachMax)?.label ?? `do ${f.beachMax} m`}`, clear: { beachMax: undefined } });
+  if (f.transferMax) tags.push({ label: `transfer ${TRANSFER_OPTIONS.find((o) => o.value === f.transferMax)?.label ?? `do ${f.transferMax} min`}`, clear: { transferMax: undefined } });
+  (f.hotelTags ?? []).forEach((t) => tags.push({ label: TAG_BY_CODE[t]?.short ?? t, clear: { hotelTags: (f.hotelTags ?? []).filter((x) => x !== t) } }));
   if (f.priceMin || f.priceMax) tags.push({ label: `${f.priceMin ?? 0}–${f.priceMax ?? '∞'} zł/os.`, clear: { priceMin: undefined, priceMax: undefined } });
   if (f.valueMin) tags.push({ label: `${f.valueMin}%+ taniej niż zwykle`, clear: { valueMin: undefined } });
   if (f.dealMin) tags.push({ label: `okazja ${f.dealMin}+`, clear: { dealMin: undefined } });
@@ -225,6 +233,7 @@ export function SearchScreen() {
 
         <section aria-label="Wyniki" className="min-w-0">
           {/* Telefon: pasek wyszukiwania i szybkie filtry */}
+          <SentenceSearch sort={filters.sort} className="mb-3" />
           <div className="lg:hidden">
             <button
               type="button"

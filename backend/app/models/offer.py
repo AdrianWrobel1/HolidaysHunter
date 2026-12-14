@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     Index,
     Integer,
     Numeric,
@@ -82,6 +83,18 @@ class Offer(Base):
     # Flight times "HH:MM" (local) when the provider shows them; None = unknown
     outbound_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
     return_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
+
+    # Hotel facts (app.hotels): agency coordinates + facility tags, then distance to the
+    # nearest OSM beach and driving time from the airport, copied from hotel_places so
+    # they can be filtered. None = unknown.
+    hotel_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hotel_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hotel_features: Mapped[list | None] = mapped_column(JSONB, nullable=True)  # this agency's
+    # union over every agency selling the hotel (hotel_places.features); filters use this
+    hotel_tags: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    arrival_airport: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    beach_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    transfer_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Variant identity (app.deals.variant): hotel + date + nights + airport + room + board
     # + party. Prices are compared only within one variant_key; product_fp changes when

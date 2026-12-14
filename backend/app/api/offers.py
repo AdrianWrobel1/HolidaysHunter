@@ -17,6 +17,7 @@ from app.api.schemas import (
     SeasonalAnalyticsResponse,
 )
 from app.database.session import get_session
+from app.hotels.filters import hotel_conditions
 from app.services.personal_service import load_blacklist
 from app.services.offer_service import (
     compute_days_available,
@@ -39,6 +40,8 @@ ALLOWED_SORT_FIELDS = {
     "hotel_rating",
     "duration_nights",
     "value_pct",
+    "beach_m",
+    "transfer_min",
 }
 
 
@@ -69,6 +72,9 @@ async def list_offers_endpoint(
     search: str | None = Query(None, min_length=2, max_length=100),
     available_only: bool = Query(True),
     price_total_max: Decimal | None = Query(None, ge=0, description="Budżet na cały wyjazd (cena oferty za cały skład)"),
+    beach_max_m: int | None = Query(None, ge=0, le=20000, description="Plaża (OpenStreetMap) najwyżej N m od hotelu"),
+    transfer_max_min: int | None = Query(None, ge=1, le=600, description="Dojazd z lotniska najwyżej N min"),
+    hotel_tag: list[str] | str | None = Query(None, description="Udogodnienia hotelu (wszystkie): aquapark, brodzik, ..."),
     hide_blacklisted: bool = Query(True, description="Ukryj kraje/regiony/hotele/biura z czarnej listy"),
     sort_by: str = Query("price_per_person"),
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
@@ -114,7 +120,10 @@ async def list_offers_endpoint(
         search=search,
         available_only=available_only,
         price_total_max=price_total_max,
-        extra_conditions=(await load_blacklist(session)).conditions() if hide_blacklisted else None,
+        extra_conditions=[
+            *((await load_blacklist(session)).conditions() if hide_blacklisted else []),
+            *hotel_conditions(beach_max_m, transfer_max_min, hotel_tag),
+        ] or None,
         sort_by=sort_by,
         sort_order=sort_order,
         page=page,

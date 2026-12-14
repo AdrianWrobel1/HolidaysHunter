@@ -25,6 +25,7 @@ from app.core.countries import normalize_country_name
 from app.core.party import age_on
 from app.models.enums import Provider, TransportType
 from app.providers.base import BaseNormalizer
+from app.hotels.features import itaka_features
 from app.providers.common import money, rating_to_10, resolve_meal_type, slugify, stars_or_none
 from app.providers.schemas import NormalizedOffer, build_direct_offer_url
 
@@ -47,6 +48,12 @@ def _iso_date(value: Any) -> date | None:
         return date.fromisoformat(str(value)[:10]) if value else None
     except ValueError:
         return None
+
+
+def _coord(value: Any, limit: float) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if -limit <= value <= limit and value != 0 else None
 
 
 def _grosze_to_pln(value: Any) -> Decimal | None:
@@ -169,7 +176,13 @@ class ItakaNormalizer(BaseNormalizer):
         photos = content.get("photos") if isinstance(content.get("photos"), dict) else {}
         gallery = photos.get("gallery") or []
 
+        geoloc = content.get("geolocation") if isinstance(content.get("geolocation"), dict) else {}
+        hotel_lat, hotel_lon = _coord(geoloc.get("lat"), 90), _coord(geoloc.get("lng"), 180)
+
         return NormalizedOffer(
+            hotel_lat=hotel_lat if hotel_lon is not None else None,
+            hotel_lon=hotel_lon if hotel_lat is not None else None,
+            hotel_features=itaka_features(content),
             external_id=str(offer_id),
             hotel_code=str(raw_offer["supplierObjectId"]) if raw_offer.get("supplierObjectId") else None,
             room_code=str(room_code) if room_code else None,
