@@ -99,7 +99,7 @@ def _rules_extras(query: str) -> dict[str, Any]:
     if m:
         raw["budget"] = Decimal(m.group(1).replace(",", ".")) * 1000
 
-    m = re.search(r"(?:plaz\w*[^,.;\d]{0,20}(\d{2,4})\s*m\b)|(?:(\d{2,4})\s*m\w*\s*(?:od|do)\s*plaz)", text)
+    m = re.search(r"(?:plaz\w*[^,.;\d]{0,20}(\d{2,4})\s*m\b)|(?:(\d{2,4})\s*m\w*\s*(?:od|do)\s+(?:[a-z]+\s+){0,2}?plaz)", text)
     if m:
         raw["beach_max_m"] = int(m.group(1) or m.group(2))
     elif re.search(r"(tuz |bezposrednio )?przy plaz|pierwsz\w* lini|nad sam\w* (morz|plaz)", text):
@@ -140,7 +140,10 @@ _NOT_MONEY = [
         r"(plaz\w*|morz\w*|transfer\w*|dojazd\w*|lotnisk\w*)([^,.;\d]{0,25})"
         r"\d+(?:[.,]\d+)?\s*(?:km|m|metr\w*|min|minut\w*|h|godz\w*)\b"
     ),
-    re.compile(r"\d+(?:[.,]\d+)?\s*(?:km|m|metr\w*|min|minut\w*|h|godz\w*)\s+(?:od|do)\s+(plaz\w*|morz\w*|lotnisk\w*)"),
+    re.compile(
+        r"\d+(?:[.,]\d+)?\s*(?:km|m|metr\w*|min|minut\w*|h|godz\w*)\s+(?:od|do)\s+(?:[a-z]+\s+){0,2}?"
+        r"(plaz\w*|morz\w*|lotnisk\w*)"
+    ),
 ]
 
 
