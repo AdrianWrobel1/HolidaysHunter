@@ -16,6 +16,7 @@ from app.api.app_settings import router as app_settings_router
 from app.api.health import router as health_router
 from app.api.hotel_info import router as hotel_info_router
 from app.api.links import router as links_router
+from app.api.map import router as map_router
 from app.api.vacation import router as vacation_router
 from app.api.offers import router as offers_router
 from app.api.personal import router as personal_router
@@ -112,6 +113,7 @@ app.include_router(together_router)
 app.include_router(together_public_router)
 app.include_router(discover_router)
 app.include_router(today_router)
+app.include_router(map_router)
 app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)
