@@ -182,3 +182,9 @@ def test_distances_are_not_budgets(q):
 def test_budget_still_read_next_to_distance():
     f, *_ = _parse("Turcja do 4000 zł, plaża do 300 m, transfer do 1 h")
     assert f["cena_do"] == 4000 and f["plaza_do"] == 300 and f["transfer_do"] == 60
+
+
+@pytest.mark.parametrize("q", ["Grecja do 4000 minimum 4 gwiazdki", "Grecja do 4000 min. 4*"])
+def test_minimum_stars_keep_budget(q):
+    f, *_ = _parse(q)
+    assert f["cena_do"] == 4000 and f["gwiazdki"] == 4

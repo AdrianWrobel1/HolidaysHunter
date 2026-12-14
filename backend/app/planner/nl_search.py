@@ -134,14 +134,23 @@ def _rules_extras(query: str) -> dict[str, Any]:
 
 
 # Distances and times the planner's budget rule would read as money ("plaża do 500 m").
-_NOT_MONEY = re.compile(
-    r"\b(?:do|max|maks\w*|za)?\s*\d+(?:[.,]\d+)?\s*(?:m|km|metr\w*|min\w*|h|godz\w*)\b(?!\s*(?:zl|pln))",
-    re.I,
-)
+# Only spans tied to a beach/transfer word: "do 4000 minimum 4*" keeps its budget.
+_NOT_MONEY = [
+    re.compile(
+        r"(plaz\w*|morz\w*|transfer\w*|dojazd\w*|lotnisk\w*)([^,.;\d]{0,25})"
+        r"\d+(?:[.,]\d+)?\s*(?:km|m|metr\w*|min|minut\w*|h|godz\w*)\b"
+    ),
+    re.compile(r"\d+(?:[.,]\d+)?\s*(?:km|m|metr\w*|min|minut\w*|h|godz\w*)\s+(?:od|do)\s+(plaz\w*|morz\w*|lotnisk\w*)"),
+]
+
+
+def _strip_distances(text: str) -> str:
+    text = _NOT_MONEY[0].sub(lambda m: f"{m.group(1)}{m.group(2)}", text)
+    return _NOT_MONEY[1].sub(lambda m: m.group(1), text)
 
 
 def parse_rules(query: str, *, today: date, countries: list[str], departure_cities: list[str]) -> dict:
-    money_text = _NOT_MONEY.sub(" ", _fold(query))
+    money_text = _strip_distances(_fold(query))
     raw = parse_with_rules(money_text, today=today, countries=countries, departure_cities=departure_cities)
     extras = _rules_extras(query)
     if "budget" in extras and "budget" in raw and raw["budget"] < 1000 <= extras["budget"]:
