@@ -6,6 +6,9 @@ class Provider(StrEnum):
     TUI = "tui"
     RAINBOW = "rainbow"
     WAKACJE_PL = "wakacje_pl"
+    EXIM = "exim"
+    GRECOS = "grecos"
+    ANEX = "anex"
 
 
 class MealType(StrEnum):

@@ -22,8 +22,9 @@ ADULT_AGE = 18
 # default is ~30 years old.
 ADULT_BIRTH_DATE = date(1990, 1, 1)
 # Providers whose search takes the children's birth dates (checked live Dec 2026; TUI via
-# its JSON search API). Wakacje.pl blocks automated requests, so it has no family prices.
-FAMILY_PRICING_PROVIDERS = frozenset({"itaka", "rainbow", "tui"})
+# its JSON search API; Exim, Grecos and Anex via their JSON endpoints). Wakacje.pl blocks
+# automated requests, so it has no family prices.
+FAMILY_PRICING_PROVIDERS = frozenset({"itaka", "rainbow", "tui", "exim", "grecos", "anex"})
 
 
 def age_on(birth: date, day: date) -> int:

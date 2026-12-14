@@ -1,0 +1,3423 @@
+{
+ "exim_default": {
+  "toursCount": 182,
+  "tours": [
+   {
+    "detailUrl": "/kierunki/egipt/hurghada/safaga/sentido-naga-bay?KEY=MjU4NjY3M3wzOTUzMDM5OTAwfDEyODcwMzg%3D&DS=1024&GIATA=1423030&D=64419%7C64420%7C64425&HID=424694&MT=5&DI=GT06-AI&NN=7&MNN=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&NNM=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&DF=2027-01-07%7C2027-02-04&RD=2027-01-21&DD=2027-01-14&ERM=0&AC1=2&KC1=0&IC1=0&TO=2854&TT=1&PID=424694&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2027-01-14&IFC=MFN8NzEwMHwyMDI3LTAxLTIxVDA0OjAw&OFC=MFN8NzEwMXwyMDI3LTAxLTE0VDA4OjQw",
+    "termsHash": "hotelDetailFilterStart",
+    "priceIsCurrent": false,
+    "hotel": {
+     "id": 424694,
+     "giata": "1423030",
+     "name": "SENTIDO NAGA BAY",
+     "images": [
+      {
+       "smallImagePath": "https://img.exim.pl/hotels/300/egypt/oblast-hurghada/safaga/sentido-naga-bay/4879/7444a9d45e88985d1dc0a2633a2556e1_drone-08-244.jpg",
+       "previewImagePath": "https://img.exim.pl/hotels/720/egypt/oblast-hurghada/safaga/sentido-naga-bay/4879/7444a9d45e88985d1dc0a2633a2556e1_drone-08-244.jpg",
+       "previewLargeImagePath": null,
+       "maxSizeImagePath": "https://img.exim.pl/hotels/egypt/oblast-hurghada/safaga/sentido-naga-bay/4879/7444a9d45e88985d1dc0a2633a2556e1_drone-08-244.jpg",
+       "alternativeText": "Hotel SENTIDO NAGA BAY wakacje",
+       "description": null,
+       "alignment": null,
+       "position": 0,
+       "isAi": false
+      }
+     ],
+     "breadcrumbs": {
+      "country": "Egipt",
+      "countryDetail": null,
+      "destination": "Hurghada",
+      "destinationDetail": null,
+      "area": "Safaga",
+      "areaDetail": null
+     },
+     "review": null,
+     "starsCount": 5.0,
+     "mapMarkerId": "1024_1423030_424694",
+     "tags": [
+      "Piaszczysta plaża",
+      "Zjeżdżalnie wodne",
+      "Przy plaży",
+      "Leżaki i parasole na plaży",
+      "200 m od plaży"
+     ],
+     "badgeId": 0,
+     "rating": {
+      "starCount": 5.0,
+      "isStar": true
+     },
+     "iconTags": [],
+     "imageTags": [],
+     "minPrice": {
+      "amount": 0,
+      "unitType": null,
+      "lengthOfStay": 0,
+      "departureDate": null,
+      "returnDate": null
+     },
+     "gps": {
+      "latitude": 26.895840962613,
+      "longitude": 33.962346846637
+     },
+     "countryId": "",
+     "trustYou": {
+      "score": 4.9,
+      "reviewsCount": 3020,
+      "scoreDescription": "Doskonale"
+     },
+     "isPlatinum": false
+    },
+    "dataSource": 1024,
+    "tour": {
+     "anotherTermsCount": 0,
+     "daysCount": 8,
+     "nightsCount": 7,
+     "transportType": 1,
+     "rooms": [
+      {
+       "meal": "All inclusive",
+       "name": "DBL Standard",
+       "adults": [
+        {
+         "refId": 1,
+         "price": 4089.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        },
+        {
+         "refId": 2,
+         "price": 4089.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        }
+       ],
+       "children": [],
+       "discount": {
+        "amount": 0.0,
+        "name": "CKFischer.Tour.Sale"
+       },
+       "priceDetail": {
+        "price": 8178.0,
+        "pricePerPerson": 4089.0,
+        "items": [],
+        "loyaltyDiscountDescription": null,
+        "loyaltyDiscountItems": []
+       },
+       "price": 8178.0,
+       "mealId": 5
+      }
+     ],
+     "price": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 4089.0,
+      "total": 8178.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": ""
+     },
+     "priceAlternative": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 0.0,
+      "total": 0.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": null
+     },
+     "date": {
+      "from": "2027-01-14",
+      "to": "2027-01-21"
+     },
+     "flight": {
+      "departure": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Poznań",
+          "fromId": 2854,
+          "fromIATA": "POZ",
+          "to": "Hurghada",
+          "toIATA": "HRG",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-14T08:40",
+          "to": "2027-01-14T14:20"
+         },
+         "airlineName": null,
+         "flightNumber": "7101",
+         "airlineCode": "0S",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ],
+       "duration": 280,
+       "bookingClass": null
+      },
+      "arrival": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Hurghada",
+          "fromId": 1378,
+          "fromIATA": "HRG",
+          "to": "Poznań",
+          "toIATA": "POZ",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-21T04:00",
+          "to": "2027-01-21T07:40"
+         },
+         "airlineName": null,
+         "flightNumber": "7100",
+         "airlineCode": "0S",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ],
+       "duration": 280,
+       "bookingClass": null
+      },
+      "note": {
+       "text": "",
+       "transferNote": "",
+       "luggageNotes": []
+      }
+     },
+     "online": true,
+     "tags": [],
+     "detailInfo": {
+      "title": null,
+      "linkWithText": null,
+      "texts": [
+       "Transfer lotnisko-hotel-lotnisko jest zawarty w cenie wycieczki (nie dotyczy ofert z dojazdem własnym oraz ofert z przelotem do USA, gdzie transfer należy zorganizować we własnym zakresie)"
+      ],
+      "excludeTexts": []
+     },
+     "tourNumber": "",
+     "tourOperator": "EXIM tours (DER Touristik CZ a.s.)",
+     "tourNote": "",
+     "hotelInfoDataKey": {
+      "hotelDataKey": {
+       "hotelId": 424694,
+       "giata": 1423030,
+       "dataSource": 1024,
+       "bedBank": "EXIM TOURS POLAND",
+       "bedBankID": "424694"
+      },
+      "providerCode": "",
+      "date": "2027-01-14T00:00:00"
+     },
+     "customRow": null,
+     "isOnline": true,
+     "isFirstMinute": false,
+     "isLastMinute": false,
+     "isTopTerm": false,
+     "isRelease": false,
+     "nevdamaTourDetail": "",
+     "skipassIncluded": 0
+    },
+    "brandLogo": 1024
+   },
+   {
+    "detailUrl": "/kierunki/egipt/marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark?KEY=MjU4NDYzNXwzOTQ1MjQ1MDcwfDEzNDkwNjI%3D&DS=1024&GIATA=1369237&D=64419%7C64420%7C64425&HID=422382&MT=5&DI=GT06-AI&NN=7&MNN=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&NNM=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&DF=2027-01-07%7C2027-02-04&RD=2027-01-21&DD=2027-01-14&ERM=0&AC1=2&KC1=0&IC1=0&TO=1149&TT=1&PID=422382&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2027-01-14&IFC=VzZ8MTY1NHwyMDI3LTAxLTIxVDE0OjMw&OFC=VzZ8MTY1M3wyMDI3LTAxLTE0VDA3OjM1",
+    "termsHash": "hotelDetailFilterStart",
+    "priceIsCurrent": false,
+    "hotel": {
+     "id": 422382,
+     "giata": "1369237",
+     "name": "AMARINA JANNAH RESORT & AQUAPARK",
+     "images": [
+      {
+       "smallImagePath": "https://img.exim.pl/hotels/300/egypt/oblast-marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark/df7150c6504f21b8135b1edb55d42c3d_insta-4.jpg",
+       "previewImagePath": "https://img.exim.pl/hotels/720/egypt/oblast-marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark/df7150c6504f21b8135b1edb55d42c3d_insta-4.jpg",
+       "previewLargeImagePath": null,
+       "maxSizeImagePath": "https://img.exim.pl/hotels/egypt/oblast-marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark/df7150c6504f21b8135b1edb55d42c3d_insta-4.jpg",
+       "alternativeText": "Hotel AMARINA JANNAH RESORT & AQUAPARK wakacje",
+       "description": null,
+       "alignment": null,
+       "position": 0,
+       "isAi": false
+      }
+     ],
+     "breadcrumbs": {
+      "country": "Egipt",
+      "countryDetail": null,
+      "destination": "Marsa Alam",
+      "destinationDetail": null,
+      "area": "Marsa Alam",
+      "areaDetail": null
+     },
+     "review": null,
+     "starsCount": 5.0,
+     "mapMarkerId": "1024_1369237_422382",
+     "tags": [
+      "Piaszczysta plaża",
+      "Zjeżdżalnie wodne",
+      "Przy plaży",
+      "Leżaki i parasole na plaży",
+      "Plac zabaw"
+     ],
+     "badgeId": 0,
+     "rating": {
+      "starCount": 5.0,
+      "isStar": true
+     },
+     "iconTags": [],
+     "imageTags": [],
+     "minPrice": {
+      "amount": 0,
+      "unitType": null,
+      "lengthOfStay": 0,
+      "departureDate": null,
+      "returnDate": null
+     },
+     "gps": {
+      "latitude": 25.583134561079,
+      "longitude": 34.627346307895
+     },
+     "countryId": "",
+     "trustYou": {
+      "score": 4.5,
+      "reviewsCount": 2478,
+      "scoreDescription": "Doskonale"
+     },
+     "isPlatinum": false
+    },
+    "dataSource": 1024,
+    "tour": {
+     "anotherTermsCount": 0,
+     "daysCount": 8,
+     "nightsCount": 7,
+     "transportType": 1,
+     "rooms": [
+      {
+       "meal": "All inclusive",
+       "name": "FR02 Family 2 Bedrooms Pool View",
+       "adults": [
+        {
+         "refId": 1,
+         "price": 3579.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        },
+        {
+         "refId": 2,
+         "price": 3579.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        }
+       ],
+       "children": [],
+       "discount": {
+        "amount": 0.0,
+        "name": "CKFischer.Tour.Sale"
+       },
+       "priceDetail": {
+        "price": 7158.0,
+        "pricePerPerson": 3579.0,
+        "items": [],
+        "loyaltyDiscountDescription": null,
+        "loyaltyDiscountItems": []
+       },
+       "price": 7158.0,
+       "mealId": 5
+      }
+     ],
+     "price": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 3579.0,
+      "total": 7158.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": ""
+     },
+     "priceAlternative": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 0.0,
+      "total": 0.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": null
+     },
+     "date": {
+      "from": "2027-01-14",
+      "to": "2027-01-21"
+     },
+     "flight": {
+      "departure": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Gdańsk",
+          "fromId": 1149,
+          "fromIATA": "GDN",
+          "to": "Marsa Alam",
+          "toIATA": "RMF",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-14T07:35",
+          "to": "2027-01-14T13:40"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "1653",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ],
+       "duration": 305,
+       "bookingClass": null
+      },
+      "arrival": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Marsa Alam",
+          "fromId": 4320,
+          "fromIATA": "RMF",
+          "to": "Gdańsk",
+          "toIATA": "GDN",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-21T14:30",
+          "to": "2027-01-21T18:45"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "1654",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ],
+       "duration": 315,
+       "bookingClass": null
+      },
+      "note": {
+       "text": "",
+       "transferNote": "",
+       "luggageNotes": []
+      }
+     },
+     "online": true,
+     "tags": [],
+     "detailInfo": {
+      "title": null,
+      "linkWithText": null,
+      "texts": [
+       "Transfer lotnisko-hotel-lotnisko jest zawarty w cenie wycieczki (nie dotyczy ofert z dojazdem własnym oraz ofert z przelotem do USA, gdzie transfer należy zorganizować we własnym zakresie)"
+      ],
+      "excludeTexts": []
+     },
+     "tourNumber": "",
+     "tourOperator": "EXIM tours (DER Touristik CZ a.s.)",
+     "tourNote": "",
+     "hotelInfoDataKey": {
+      "hotelDataKey": {
+       "hotelId": 422382,
+       "giata": 1369237,
+       "dataSource": 1024,
+       "bedBank": "EXIM TOURS POLAND",
+       "bedBankID": "422382"
+      },
+      "providerCode": "",
+      "date": "2027-01-14T00:00:00"
+     },
+     "customRow": null,
+     "isOnline": true,
+     "isFirstMinute": false,
+     "isLastMinute": false,
+     "isTopTerm": false,
+     "isRelease": false,
+     "nevdamaTourDetail": "",
+     "skipassIncluded": 0
+    },
+    "brandLogo": 1024
+   },
+   {
+    "detailUrl": "/kierunki/egipt/sharm-el-sheikh/sharm-el-sheikh/jaz-mirabel-beach?KEY=MjIyOTYyMnwzMjIxNDg1NDIwfDEzNDk2MTU%3D&DS=1024&GIATA=260492&D=64419%7C64420%7C64425&HID=422394&MT=5&DI=GT06-AI&NN=7&MNN=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&NNM=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&DF=2027-01-05%7C2027-02-02&RD=2027-01-19&DD=2027-01-12&ERM=0&AC1=2&KC1=0&IC1=0&TO=4380&TT=1&PID=422394&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2027-01-12&IFC=VzZ8MTMyMHwyMDI3LTAxLTE5VDExOjQw&OFC=VzZ8MTMxOXwyMDI3LTAxLTEyVDA1OjQ1",
+    "termsHash": "hotelDetailFilterStart",
+    "priceIsCurrent": false,
+    "hotel": {
+     "id": 422394,
+     "giata": "260492",
+     "name": "JAZ MIRABEL BEACH",
+     "images": [
+      {
+       "smallImagePath": "https://img.exim.pl/hotels/300/egypt/sharm-el-sheikh/sharm-el-sheikh/jaz-mirabel-beach/39e3_jazmirabelbeach1.jpg",
+       "previewImagePath": "https://img.exim.pl/hotels/720/egypt/sharm-el-sheikh/sharm-el-sheikh/jaz-mirabel-beach/39e3_jazmirabelbeach1.jpg",
+       "previewLargeImagePath": null,
+       "maxSizeImagePath": "https://img.exim.pl/hotels/egypt/sharm-el-sheikh/sharm-el-sheikh/jaz-mirabel-beach/39e3_jazmirabelbeach1.jpg",
+       "alternativeText": "Jaz Mirabel Beach 5* (5*)",
+       "description": null,
+       "alignment": null,
+       "position": 0,
+       "isAi": false
+      }
+     ],
+     "breadcrumbs": {
+      "country": "Egipt",
+      "countryDetail": null,
+      "destination": "Sharm El Sheikh",
+      "destinationDetail": null,
+      "area": "Sharm El Sheikh",
+      "areaDetail": null
+     },
+     "review": null,
+     "starsCount": 5.0,
+     "mapMarkerId": "1024_260492_422394",
+     "tags": [
+      "Piaszczysta plaża",
+      "Blisko centrum",
+      "Zjeżdżalnie wodne",
+      "Przy plaży",
+      "Leżaki i parasole na plaży"
+     ],
+     "badgeId": 0,
+     "rating": {
+      "starCount": 5.0,
+      "isStar": true
+     },
+     "iconTags": [],
+     "imageTags": [],
+     "minPrice": {
+      "amount": 0,
+      "unitType": null,
+      "lengthOfStay": 0,
+      "departureDate": null,
+      "returnDate": null
+     },
+     "gps": {
+      "latitude": 28.057238588892,
+      "longitude": 34.439030576217
+     },
+     "countryId": "",
+     "trustYou": {
+      "score": 5.0,
+      "reviewsCount": 5319,
+      "scoreDescription": "Doskonale"
+     },
+     "isPlatinum": false
+    },
+    "dataSource": 1024,
+    "tour": {
+     "anotherTermsCount": 0,
+     "daysCount": 8,
+     "nightsCount": 7,
+     "transportType": 1,
+     "rooms": [
+      {
+       "meal": "All inclusive",
+       "name": "STANDARD DOUBLE ROOM Standard",
+       "adults": [
+        {
+         "refId": 1,
+         "price": 3049.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        },
+        {
+         "refId": 2,
+         "price": 3049.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        }
+       ],
+       "children": [],
+       "discount": {
+        "amount": 0.0,
+        "name": "CKFischer.Tour.Sale"
+       },
+       "priceDetail": {
+        "price": 6098.0,
+        "pricePerPerson": 3049.0,
+        "items": [],
+        "loyaltyDiscountDescription": null,
+        "loyaltyDiscountItems": []
+       },
+       "price": 6098.0,
+       "mealId": 5
+      }
+     ],
+     "price": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 3049.0,
+      "total": 6098.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": ""
+     },
+     "priceAlternative": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 0.0,
+      "total": 0.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": null
+     },
+     "date": {
+      "from": "2027-01-12",
+      "to": "2027-01-19"
+     },
+     "flight": {
+      "departure": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Warszawa - Modlin",
+          "fromId": 4380,
+          "fromIATA": "WMI",
+          "to": "Sharm El Sheikh",
+          "toIATA": "SSH",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-12T05:45",
+          "to": "2027-01-12T11:05"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "1319",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ],
+       "duration": 260,
+       "bookingClass": null
+      },
+      "arrival": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Sharm El Sheikh",
+          "fromId": 3334,
+          "fromIATA": "SSH",
+          "to": "Warszawa - Modlin",
+          "toIATA": "WMI",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-19T11:40",
+          "to": "2027-01-19T15:05"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "1320",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ],
+       "duration": 265,
+       "bookingClass": null
+      },
+      "note": {
+       "text": "",
+       "transferNote": "",
+       "luggageNotes": []
+      }
+     },
+     "online": true,
+     "tags": [],
+     "detailInfo": {
+      "title": null,
+      "linkWithText": null,
+      "texts": [
+       "Transfer lotnisko-hotel-lotnisko jest zawarty w cenie wycieczki (nie dotyczy ofert z dojazdem własnym oraz ofert z przelotem do USA, gdzie transfer należy zorganizować we własnym zakresie)"
+      ],
+      "excludeTexts": []
+     },
+     "tourNumber": "",
+     "tourOperator": "EXIM tours (DER Touristik CZ a.s.)",
+     "tourNote": "",
+     "hotelInfoDataKey": {
+      "hotelDataKey": {
+       "hotelId": 422394,
+       "giata": 260492,
+       "dataSource": 1024,
+       "bedBank": "EXIM TOURS POLAND",
+       "bedBankID": "422394"
+      },
+      "providerCode": "",
+      "date": "2027-01-12T00:00:00"
+     },
+     "customRow": null,
+     "isOnline": true,
+     "isFirstMinute": false,
+     "isLastMinute": false,
+     "isTopTerm": false,
+     "isRelease": false,
+     "nevdamaTourDetail": "",
+     "skipassIncluded": 0
+    },
+    "brandLogo": 1024
+   },
+   {
+    "detailUrl": "/kierunki/egipt/hurghada/safaga/amarina-abu-soma-resort?KEY=MjE0MTY5MnwzMjM2MTAyODA4fDEyODcwNDY%3D&DS=1024&GIATA=85&D=64419%7C64420%7C64425&HID=421903&MT=5&DI=GT06-AI&NN=7&MNN=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&NNM=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&DF=2027-03-04%7C2027-04-01&RD=2027-03-18&DD=2027-03-11&ERM=0&AC1=2&KC1=0&IC1=0&TO=2854&TT=1&PID=421903&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2027-03-11&IFC=MFN8NzEwMHwyMDI3LTAzLTE4VDA0OjAw&OFC=MFN8NzEwMXwyMDI3LTAzLTExVDA4OjQw",
+    "termsHash": "hotelDetailFilterStart",
+    "priceIsCurrent": false,
+    "hotel": {
+     "id": 421903,
+     "giata": "85",
+     "name": "AMARINA ABU SOMA RESORT",
+     "images": [
+      {
+       "smallImagePath": "https://img.exim.pl/hotels/300/egypt/oblast-hurghada/safaga/amarina-abu-soma-resort/7683/5c989ce15a8c6f7389195b9ebf28a5d6__mg_2066-259.JPG",
+       "previewImagePath": "https://img.exim.pl/hotels/720/egypt/oblast-hurghada/safaga/amarina-abu-soma-resort/7683/5c989ce15a8c6f7389195b9ebf28a5d6__mg_2066-259.JPG",
+       "previewLargeImagePath": null,
+       "maxSizeImagePath": "https://img.exim.pl/hotels/egypt/oblast-hurghada/safaga/amarina-abu-soma-resort/7683/5c989ce15a8c6f7389195b9ebf28a5d6__mg_2066-259.JPG",
+       "alternativeText": "Hotel AMARINA ABU SOMA RESORT wakacje",
+       "description": null,
+       "alignment": null,
+       "position": 0,
+       "isAi": false
+      }
+     ],
+     "breadcrumbs": {
+      "country": "Egipt",
+      "countryDetail": null,
+      "destination": "Hurghada",
+      "destinationDetail": null,
+      "area": "Safaga",
+      "areaDetail": null
+     },
+     "review": null,
+     "starsCount": 5.0,
+     "mapMarkerId": "1024_85_421903",
+     "tags": [
+      "Piaszczysta plaża",
+      "Blisko centrum",
+      "Zjeżdżalnie wodne",
+      "Przy plaży",
+      "Leżaki i parasole na plaży"
+     ],
+     "badgeId": 0,
+     "rating": {
+      "starCount": 5.0,
+      "isStar": true
+     },
+     "iconTags": [],
+     "imageTags": [],
+     "minPrice": {
+      "amount": 0,
+      "unitType": null,
+      "lengthOfStay": 0,
+      "departureDate": null,
+      "returnDate": null
+     },
+     "gps": {
+      "latitude": 26.79725,
+      "longitude": 33.94182
+     },
+     "countryId": "",
+     "trustYou": {
+      "score": 4.7,
+      "reviewsCount": 1348,
+      "scoreDescription": "Doskonale"
+     },
+     "isPlatinum": false
+    },
+    "dataSource": 1024,
+    "tour": {
+     "anotherTermsCount": 0,
+     "daysCount": 8,
+     "nightsCount": 7,
+     "transportType": 1,
+     "rooms": [
+      {
+       "meal": "All inclusive",
+       "name": "DBL Superior [Garden View]",
+       "adults": [
+        {
+         "refId": 1,
+         "price": 3829.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        },
+        {
+         "refId": 2,
+         "price": 3829.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        }
+       ],
+       "children": [],
+       "discount": {
+        "amount": 0.0,
+        "name": "CKFischer.Tour.Sale"
+       },
+       "priceDetail": {
+        "price": 7658.0,
+        "pricePerPerson": 3829.0,
+        "items": [],
+        "loyaltyDiscountDescription": null,
+        "loyaltyDiscountItems": []
+       },
+       "price": 7658.0,
+       "mealId": 5
+      }
+     ],
+     "price": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 3829.0,
+      "total": 7658.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": ""
+     },
+     "priceAlternative": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 0.0,
+      "total": 0.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": null
+     },
+     "date": {
+      "from": "2027-03-11",
+      "to": "2027-03-18"
+     },
+     "flight": {
+      "departure": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Poznań",
+          "fromId": 2854,
+          "fromIATA": "POZ",
+          "to": "Hurghada",
+          "toIATA": "HRG",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-03-11T08:40",
+          "to": "2027-03-11T14:20"
+         },
+         "airlineName": null,
+         "flightNumber": "7101",
+         "airlineCode": "0S",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ],
+       "duration": 280,
+       "bookingClass": null
+      },
+      "arrival": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Hurghada",
+          "fromId": 1378,
+          "fromIATA": "HRG",
+          "to": "Poznań",
+          "toIATA": "POZ",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-03-18T04:00",
+          "to": "2027-03-18T07:40"
+         },
+         "airlineName": null,
+         "flightNumber": "7100",
+         "airlineCode": "0S",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ],
+       "duration": 280,
+       "bookingClass": null
+      },
+      "note": {
+       "text": "",
+       "transferNote": "",
+       "luggageNotes": []
+      }
+     },
+     "online": true,
+     "tags": [],
+     "detailInfo": {
+      "title": null,
+      "linkWithText": null,
+      "texts": [
+       "Transfer lotnisko-hotel-lotnisko jest zawarty w cenie wycieczki (nie dotyczy ofert z dojazdem własnym oraz ofert z przelotem do USA, gdzie transfer należy zorganizować we własnym zakresie)"
+      ],
+      "excludeTexts": []
+     },
+     "tourNumber": "",
+     "tourOperator": "EXIM tours (DER Touristik CZ a.s.)",
+     "tourNote": "",
+     "hotelInfoDataKey": {
+      "hotelDataKey": {
+       "hotelId": 421903,
+       "giata": 85,
+       "dataSource": 1024,
+       "bedBank": "EXIM TOURS POLAND",
+       "bedBankID": "421903"
+      },
+      "providerCode": "",
+      "date": "2027-03-11T00:00:00"
+     },
+     "customRow": null,
+     "isOnline": true,
+     "isFirstMinute": false,
+     "isLastMinute": false,
+     "isTopTerm": false,
+     "isRelease": false,
+     "nevdamaTourDetail": "",
+     "skipassIncluded": 0
+    },
+    "brandLogo": 1024
+   }
+  ]
+ },
+ "exim_family": {
+  "toursCount": 135,
+  "tours": [
+   {
+    "detailUrl": "/kierunki/egipt/hurghada/safaga/sentido-naga-bay?KEY=MjU4Njg0MXwzOTUzMDQwMzk5fDEyODc0NjU%3D&DS=1024&GIATA=1423030&D=64419%7C64420%7C64425&HID=424694&MT=5&DI=GT06-AI&NN=7&MNN=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&NNM=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&DF=2027-01-03%7C2027-01-31&RD=2027-01-17&DD=2027-01-10&ERM=0&AC1=2&KC1=2&KA1=7%7C12&IC1=0&TO=3850&TT=1&PID=424694&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2027-01-10&IFC=RU5UfDIyMDh8MjAyNy0wMS0xN1QwOToxNQ--&OFC=RU5UfDIyMDd8MjAyNy0wMS0xMFQxNjo0NQ--",
+    "termsHash": "hotelDetailFilterStart",
+    "priceIsCurrent": false,
+    "hotel": {
+     "id": 424694,
+     "giata": "1423030",
+     "name": "SENTIDO NAGA BAY",
+     "images": [
+      {
+       "smallImagePath": "https://img.exim.pl/hotels/300/egypt/oblast-hurghada/safaga/sentido-naga-bay/4879/7444a9d45e88985d1dc0a2633a2556e1_drone-08-244.jpg",
+       "previewImagePath": "https://img.exim.pl/hotels/720/egypt/oblast-hurghada/safaga/sentido-naga-bay/4879/7444a9d45e88985d1dc0a2633a2556e1_drone-08-244.jpg",
+       "previewLargeImagePath": null,
+       "maxSizeImagePath": "https://img.exim.pl/hotels/egypt/oblast-hurghada/safaga/sentido-naga-bay/4879/7444a9d45e88985d1dc0a2633a2556e1_drone-08-244.jpg",
+       "alternativeText": "Hotel SENTIDO NAGA BAY wakacje",
+       "description": null,
+       "alignment": null,
+       "position": 0,
+       "isAi": false
+      }
+     ],
+     "breadcrumbs": {
+      "country": "Egipt",
+      "countryDetail": null,
+      "destination": "Hurghada",
+      "destinationDetail": null,
+      "area": "Safaga",
+      "areaDetail": null
+     },
+     "review": null,
+     "starsCount": 5.0,
+     "mapMarkerId": "1024_1423030_424694",
+     "tags": [
+      "Piaszczysta plaża",
+      "Zjeżdżalnie wodne",
+      "Przy plaży",
+      "Leżaki i parasole na plaży",
+      "200 m od plaży"
+     ],
+     "badgeId": 0,
+     "rating": {
+      "starCount": 5.0,
+      "isStar": true
+     },
+     "iconTags": [],
+     "imageTags": [],
+     "minPrice": {
+      "amount": 0,
+      "unitType": null,
+      "lengthOfStay": 0,
+      "departureDate": null,
+      "returnDate": null
+     },
+     "gps": {
+      "latitude": 26.895840962613,
+      "longitude": 33.962346846637
+     },
+     "countryId": "",
+     "trustYou": {
+      "score": 4.9,
+      "reviewsCount": 3020,
+      "scoreDescription": "Doskonale"
+     },
+     "isPlatinum": false
+    },
+    "dataSource": 1024,
+    "tour": {
+     "anotherTermsCount": 0,
+     "daysCount": 8,
+     "nightsCount": 7,
+     "transportType": 1,
+     "rooms": [
+      {
+       "meal": "All inclusive",
+       "name": "FAM Junior Suite [Side sea view]",
+       "adults": [
+        {
+         "refId": 1,
+         "price": 6929.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        },
+        {
+         "refId": 2,
+         "price": 6929.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        }
+       ],
+       "children": [
+        {
+         "refId": 3,
+         "price": 2139.0,
+         "priceAlternative": 0.0,
+         "age": 7
+        },
+        {
+         "refId": 4,
+         "price": 6929.0,
+         "priceAlternative": 0.0,
+         "age": 12
+        }
+       ],
+       "discount": {
+        "amount": 0.0,
+        "name": "CKFischer.Tour.Sale"
+       },
+       "priceDetail": {
+        "price": 22926.0,
+        "pricePerPerson": 6929.0,
+        "items": [],
+        "loyaltyDiscountDescription": null,
+        "loyaltyDiscountItems": []
+       },
+       "price": 22926.0,
+       "mealId": 5
+      }
+     ],
+     "price": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 6929.0,
+      "total": 22926.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": ""
+     },
+     "priceAlternative": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 0.0,
+      "total": 0.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": null
+     },
+     "date": {
+      "from": "2027-01-10",
+      "to": "2027-01-17"
+     },
+     "flight": {
+      "departure": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Warszawa",
+          "fromId": 3850,
+          "fromIATA": "WAW",
+          "to": "Hurghada",
+          "toIATA": "HRG",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-10T16:45",
+          "to": "2027-01-10T22:30"
+         },
+         "airlineName": "Enter Air",
+         "flightNumber": "2207",
+         "airlineCode": "ENT",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ],
+       "duration": 285,
+       "bookingClass": null
+      },
+      "arrival": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Hurghada",
+          "fromId": 1378,
+          "fromIATA": "HRG",
+          "to": "Warszawa",
+          "toIATA": "WAW",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-17T09:15",
+          "to": "2027-01-17T13:05"
+         },
+         "airlineName": "Enter Air",
+         "flightNumber": "2208",
+         "airlineCode": "ENT",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot czarterowy"
+        }
+       ],
+       "duration": 290,
+       "bookingClass": null
+      },
+      "note": {
+       "text": "",
+       "transferNote": "",
+       "luggageNotes": []
+      }
+     },
+     "online": true,
+     "tags": [
+      "LM"
+     ],
+     "detailInfo": {
+      "title": null,
+      "linkWithText": null,
+      "texts": [
+       "Transfer lotnisko-hotel-lotnisko jest zawarty w cenie wycieczki (nie dotyczy ofert z dojazdem własnym oraz ofert z przelotem do USA, gdzie transfer należy zorganizować we własnym zakresie)"
+      ],
+      "excludeTexts": []
+     },
+     "tourNumber": "",
+     "tourOperator": "EXIM tours (DER Touristik CZ a.s.)",
+     "tourNote": "",
+     "hotelInfoDataKey": {
+      "hotelDataKey": {
+       "hotelId": 424694,
+       "giata": 1423030,
+       "dataSource": 1024,
+       "bedBank": "EXIM TOURS POLAND",
+       "bedBankID": "424694"
+      },
+      "providerCode": "",
+      "date": "2027-01-10T00:00:00"
+     },
+     "customRow": null,
+     "isOnline": true,
+     "isFirstMinute": false,
+     "isLastMinute": true,
+     "isTopTerm": false,
+     "isRelease": false,
+     "nevdamaTourDetail": "",
+     "skipassIncluded": 0
+    },
+    "brandLogo": 1024
+   },
+   {
+    "detailUrl": "/kierunki/egipt/marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark?KEY=MjU4NDYzNXwzOTQ1MjQ1MDcwfDEzNDkwNjI%3D&DS=1024&GIATA=1369237&D=64419%7C64420%7C64425&HID=422382&MT=5&DI=GT06-AI&NN=7&MNN=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&NNM=7%7C8%7C9%7C10%7C11%7C12%7C13%7C14&DF=2027-01-07%7C2027-02-04&RD=2027-01-21&DD=2027-01-14&ERM=0&AC1=2&KC1=2&KA1=7%7C12&IC1=0&TO=1149&TT=1&PID=422382&DPR=EXIM+TOURS+POLAND&ILM=0&IFM=0&PC=7-2027-01-14&IFC=VzZ8MTY1NHwyMDI3LTAxLTIxVDE0OjMw&OFC=VzZ8MTY1M3wyMDI3LTAxLTE0VDA3OjM1",
+    "termsHash": "hotelDetailFilterStart",
+    "priceIsCurrent": false,
+    "hotel": {
+     "id": 422382,
+     "giata": "1369237",
+     "name": "AMARINA JANNAH RESORT & AQUAPARK",
+     "images": [
+      {
+       "smallImagePath": "https://img.exim.pl/hotels/300/egypt/oblast-marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark/df7150c6504f21b8135b1edb55d42c3d_insta-4.jpg",
+       "previewImagePath": "https://img.exim.pl/hotels/720/egypt/oblast-marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark/df7150c6504f21b8135b1edb55d42c3d_insta-4.jpg",
+       "previewLargeImagePath": null,
+       "maxSizeImagePath": "https://img.exim.pl/hotels/egypt/oblast-marsa-alam/marsa-alam/amarina-jannah-resort-a-aquapark/df7150c6504f21b8135b1edb55d42c3d_insta-4.jpg",
+       "alternativeText": "Hotel AMARINA JANNAH RESORT & AQUAPARK wakacje",
+       "description": null,
+       "alignment": null,
+       "position": 0,
+       "isAi": false
+      }
+     ],
+     "breadcrumbs": {
+      "country": "Egipt",
+      "countryDetail": null,
+      "destination": "Marsa Alam",
+      "destinationDetail": null,
+      "area": "Marsa Alam",
+      "areaDetail": null
+     },
+     "review": null,
+     "starsCount": 5.0,
+     "mapMarkerId": "1024_1369237_422382",
+     "tags": [
+      "Piaszczysta plaża",
+      "Zjeżdżalnie wodne",
+      "Przy plaży",
+      "Leżaki i parasole na plaży",
+      "Plac zabaw"
+     ],
+     "badgeId": 0,
+     "rating": {
+      "starCount": 5.0,
+      "isStar": true
+     },
+     "iconTags": [],
+     "imageTags": [],
+     "minPrice": {
+      "amount": 0,
+      "unitType": null,
+      "lengthOfStay": 0,
+      "departureDate": null,
+      "returnDate": null
+     },
+     "gps": {
+      "latitude": 25.583134561079,
+      "longitude": 34.627346307895
+     },
+     "countryId": "",
+     "trustYou": {
+      "score": 4.5,
+      "reviewsCount": 2478,
+      "scoreDescription": "Doskonale"
+     },
+     "isPlatinum": false
+    },
+    "dataSource": 1024,
+    "tour": {
+     "anotherTermsCount": 0,
+     "daysCount": 8,
+     "nightsCount": 7,
+     "transportType": 1,
+     "rooms": [
+      {
+       "meal": "All inclusive",
+       "name": "FR02 Family 2 Bedrooms Pool View",
+       "adults": [
+        {
+         "refId": 1,
+         "price": 3579.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        },
+        {
+         "refId": 2,
+         "price": 3579.0,
+         "priceAlternative": 0.0,
+         "age": 30
+        }
+       ],
+       "children": [
+        {
+         "refId": 3,
+         "price": 1229.0,
+         "priceAlternative": 0.0,
+         "age": 7
+        },
+        {
+         "refId": 4,
+         "price": 1229.0,
+         "priceAlternative": 0.0,
+         "age": 12
+        }
+       ],
+       "discount": {
+        "amount": 0.0,
+        "name": "CKFischer.Tour.Sale"
+       },
+       "priceDetail": {
+        "price": 9616.0,
+        "pricePerPerson": 3579.0,
+        "items": [],
+        "loyaltyDiscountDescription": null,
+        "loyaltyDiscountItems": []
+       },
+       "price": 9616.0,
+       "mealId": 5
+      }
+     ],
+     "price": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 3579.0,
+      "total": 9616.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": ""
+     },
+     "priceAlternative": {
+      "deposit": 0.0,
+      "discount": 0.0,
+      "adultPrice": 0.0,
+      "total": 0.0,
+      "currencyCode": "PLN",
+      "lowestPrice": null,
+      "discountPill": null
+     },
+     "date": {
+      "from": "2027-01-14",
+      "to": "2027-01-21"
+     },
+     "flight": {
+      "departure": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Gdańsk",
+          "fromId": 1149,
+          "fromIATA": "GDN",
+          "to": "Marsa Alam",
+          "toIATA": "RMF",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-14T07:35",
+          "to": "2027-01-14T13:40"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "1653",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ],
+       "duration": 305,
+       "bookingClass": null
+      },
+      "arrival": {
+       "segments": [
+        {
+         "airport": {
+          "from": "Marsa Alam",
+          "fromId": 4320,
+          "fromIATA": "RMF",
+          "to": "Gdańsk",
+          "toIATA": "GDN",
+          "toId": 0
+         },
+         "date": {
+          "from": "2027-01-21T14:30",
+          "to": "2027-01-21T18:45"
+         },
+         "airlineName": "Wizz Air Hungary",
+         "flightNumber": "1654",
+         "airlineCode": "W6",
+         "note": null,
+         "flightCode": "",
+         "flightName": null,
+         "flightType": "samolot rejsowy"
+        }
+       ],
+       "duration": 315,
+       "bookingClass": null
+      },
+      "note": {
+       "text": "",
+       "transferNote": "",
+       "luggageNotes": []
+      }
+     },
+     "online": true,
+     "tags": [],
+     "detailInfo": {
+      "title": null,
+      "linkWithText": null,
+      "texts": [
+       "Transfer lotnisko-hotel-lotnisko jest zawarty w cenie wycieczki (nie dotyczy ofert z dojazdem własnym oraz ofert z przelotem do USA, gdzie transfer należy zorganizować we własnym zakresie)"
+      ],
+      "excludeTexts": []
+     },
+     "tourNumber": "",
+     "tourOperator": "EXIM tours (DER Touristik CZ a.s.)",
+     "tourNote": "",
+     "hotelInfoDataKey": {
+      "hotelDataKey": {
+       "hotelId": 422382,
+       "giata": 1369237,
+       "dataSource": 1024,
+       "bedBank": "EXIM TOURS POLAND",
+       "bedBankID": "422382"
+      },
+      "providerCode": "",
+      "date": "2027-01-14T00:00:00"
+     },
+     "customRow": null,
+     "isOnline": true,
+     "isFirstMinute": false,
+     "isLastMinute": false,
+     "isTopTerm": false,
+     "isRelease": false,
+     "nevdamaTourDetail": "",
+     "skipassIncluded": 0
+    },
+    "brandLogo": 1024
+   }
+  ]
+ },
+ "grecos_default": [
+  {
+   "Hotel_Features": [],
+   "Hotel_Tags": [
+    {
+     "Name": "GRECKI VIBE",
+     "ColorCSS": "#F18700"
+    },
+    {
+     "Name": "PLAŻOWY HIT",
+     "ColorCSS": "#ffc000"
+    }
+   ],
+   "Hotel_SubBrands": [],
+   "Hotel_AverageRating": "0",
+   "Hotel_Id": "3827055a-3be5-40ee-82b9-55f29650215b",
+   "Hotel_ListingImageUrl": "/-/media/grecos/hotel-photos/aacypr/cavo-maris-beacj/01_cavomariss.ashx",
+   "Hotel_Name": "Hotel Cavo Maris Beach",
+   "Hotel_GPS_Latitude": "35.00081065728189",
+   "Hotel_GPS_Longitude": "34.06415209766402",
+   "Hotel_Location_Name": "Cypr - Larnaka",
+   "Hotel_OfferUrlWithOfferCode": "/wakacje/cypr/hotel-cavo-maris-beach?offercode=",
+   "Hotel_Standard_Stars_Css": "four-stars",
+   "Hotel_Local_Standard_Stars_Css": "four-stars",
+   "Hotel_Keys_Value": "",
+   "Hotel_LocalStandard": "local-standard",
+   "Hotel_Type_Name": "Hotel",
+   "Hotel_TextCategory": "",
+   "Hotel_Teaser_Highlights_1": "4 restauracje a'la carte (grecka, śródziemnomorska, grill, japońska)",
+   "Hotel_Teaser_Highlights_2": "Bar z panoramicznym widokiem na morze",
+   "Hotel_Teaser_Highlights_3": "Całkowicie odnowione pokoje na sezon 2024",
+   "Hotel_Is_New": false,
+   "Query_AdultsChildenQueryString": "&Adults=2&Children=0",
+   "Query_AdditionalFiltersQueryString": "&DateOfDeparture=20270101&DateOfReturn=20271231",
+   "Merlin_Id": "p9-WWrIqj98BWW6y_Svyd6AAogzzSPmVbc20TJGcafwYUBsq4fWlVV5NRuEAWxN5Sp14gqBEdSQ1Mw2_n72AZIyi1QQVirPWACcjwXBxUAXAhYAFYCHdICDyFA1wNhmcwBSwBSlgVTAF6RK1urHwHKxZ0BDfK3tQggAFHA9f79rAEBEmMBAmN9pCTd",
+   "Merlin_AdultPrice": "2 917",
+   "Merlin_BoardStandardDesc": "Śniadanie",
+   "Merlin_City": "Protaras",
+   "Merlin_Duration": "7",
+   "Merlin_FlightFrom": "Katowice",
+   "Merlin_FullPriceParsed": "5 834",
+   "Merlin_HotelCode": "LCACAMA",
+   "Merlin_OfferTypeSitecore": {
+    "Name": "Rabat Dziecko",
+    "ShortName": "D",
+    "Color": "#0d8ccd"
+   },
+   "Merlin_ParsedDepartureTime": "17:50",
+   "Merlin_ParsedStartDate": "So 6.11",
+   "Merlin_ParsedStartFullDate": "So 6.11.2027"
+  },
+  {
+   "Hotel_Features": [],
+   "Hotel_Tags": [
+    {
+     "Name": "PRAWDZIWE SIGA-SIGA",
+     "ColorCSS": "#009FE3"
+    },
+    {
+     "Name": "PLAŻOWY HIT",
+     "ColorCSS": "#ffc000"
+    },
+    {
+     "Name": "PIĘKNE WIDOKI",
+     "ColorCSS": "#7EC07B"
+    }
+   ],
+   "Hotel_SubBrands": [],
+   "Hotel_AverageRating": "0",
+   "Hotel_Id": "a836fce5-57ec-4a99-8ba5-7368fad98807",
+   "Hotel_ListingImageUrl": "/-/media/grecos/hotel-photos/aarodos/coralli-beach/coralli_beach_02.ashx",
+   "Hotel_Name": "Coralli Beach",
+   "Hotel_GPS_Latitude": "36.07755",
+   "Hotel_GPS_Longitude": "28.04304",
+   "Hotel_Location_Name": "Rodos",
+   "Hotel_OfferUrlWithOfferCode": "/wakacje/grecja/coralli-beach?offercode=",
+   "Hotel_Standard_Stars_Css": "three-stars",
+   "Hotel_Local_Standard_Stars_Css": "three-stars",
+   "Hotel_Keys_Value": "",
+   "Hotel_LocalStandard": "local-standard",
+   "Hotel_Type_Name": "Inny",
+   "Hotel_TextCategory": "",
+   "Hotel_Teaser_Highlights_1": "Odnowione studia superior",
+   "Hotel_Teaser_Highlights_2": "Przy plaży",
+   "Hotel_Teaser_Highlights_3": "Bajeczne widoki na zatokę Pefkos",
+   "Hotel_Is_New": false,
+   "Query_AdultsChildenQueryString": "&Adults=2&Children=0",
+   "Query_AdditionalFiltersQueryString": "&DateOfDeparture=20270101&DateOfReturn=20271231",
+   "Merlin_Id": "pm13pCCahtk-5aIwI01hSeAAog-BrwmhuQX-Ug8fbLdgg_VI7rI3PecIJ0Og9048t_1jgqBEdSQ1Mw2_n72AZIih5QQVibOWACcjwVBxcAWAhWAlwNHYgCDx1AmARewPwBUpETUwBbmgxhwiRLAAHShZYBDc3SvAggAFGvyZnt3gEBEmMBAmOI8XRv",
+   "Merlin_AdultPrice": "1 925",
+   "Merlin_BoardStandardDesc": "Bez wyżywienia",
+   "Merlin_City": "Pefki",
+   "Merlin_Duration": "7",
+   "Merlin_FlightFrom": "Warszawa",
+   "Merlin_FullPriceParsed": "3 850",
+   "Merlin_HotelCode": "RHOCORA",
+   "Merlin_OfferTypeSitecore": {
+    "Name": "Rabat Dziecko",
+    "ShortName": "D",
+    "Color": "#0d8ccd"
+   },
+   "Merlin_ParsedDepartureTime": "06:35",
+   "Merlin_ParsedStartDate": "Pt 15.10",
+   "Merlin_ParsedStartFullDate": "Pt 15.10.2027"
+  },
+  {
+   "Hotel_Features": [],
+   "Hotel_Tags": [
+    {
+     "Name": "RAJ DLA RODZIN",
+     "ColorCSS": "#007580"
+    },
+    {
+     "Name": "AQUAPARK",
+     "ColorCSS": "#4393D0"
+    }
+   ],
+   "Hotel_SubBrands": [],
+   "Hotel_AverageRating": "0",
+   "Hotel_Id": "6a4c5b5e-c2fa-461e-a4c8-92dbb281951b",
+   "Hotel_ListingImageUrl": "/-/media/grecos/hotel-photos/aakreta/saint-nikolas-kastalia-village/saint_nikolas_kastalia_village_06.ashx",
+   "Hotel_Name": "Hotel Saint Nikolas Resort",
+   "Hotel_GPS_Latitude": "35.52003",
+   "Hotel_GPS_Longitude": "23.93288",
+   "Hotel_Location_Name": "Kreta Zachodnia",
+   "Hotel_OfferUrlWithOfferCode": "/wakacje/grecja/hotel-saint-nikolas-resort?offercode=",
+   "Hotel_Standard_Stars_Css": "three-stars",
+   "Hotel_Local_Standard_Stars_Css": "three-stars",
+   "Hotel_Keys_Value": "",
+   "Hotel_LocalStandard": "local-standard",
+   "Hotel_Type_Name": "Hotel",
+   "Hotel_TextCategory": "",
+   "Hotel_Teaser_Highlights_1": "Aquapark dla starszych i młodszych dzieci",
+   "Hotel_Teaser_Highlights_2": "Spokojna okolica",
+   "Hotel_Teaser_Highlights_3": "Przestronne pokoje do 4 osób",
+   "Hotel_Is_New": false,
+   "Query_AdultsChildenQueryString": "&Adults=2&Children=0",
+   "Query_AdditionalFiltersQueryString": "&DateOfDeparture=20270101&DateOfReturn=20271231",
+   "Merlin_Id": "phtrTFAYVEqUhISpQnxRekAAogCWQet31KXY-JrQZ5yIISgcewPJ3YdZvD_-wXvmTD754qBEdSQ1Mw2_n72AZIsCJQQVjTIGACcjoVBxcAWAhWAlwNHZMGDxVAFVLjd1MAXt2EAWGPGEsAW6wIAbC3nwENiMGzCCAAUbrbvZ1lARJjAQJjNNTAqw",
+   "Merlin_AdultPrice": "2 200",
+   "Merlin_BoardStandardDesc": "Bez wyżywienia",
+   "Merlin_City": "Kamissiana",
+   "Merlin_Duration": "7",
+   "Merlin_FlightFrom": "Rzeszów",
+   "Merlin_FullPriceParsed": "4 400",
+   "Merlin_HotelCode": "CHQNIKO",
+   "Merlin_OfferTypeSitecore": {
+    "Name": "Rabat Dziecko",
+    "ShortName": "D",
+    "Color": "#0d8ccd"
+   },
+   "Merlin_ParsedDepartureTime": "12:50",
+   "Merlin_ParsedStartDate": "Nd 6.06",
+   "Merlin_ParsedStartFullDate": "Nd 6.06.2027"
+  },
+  {
+   "Hotel_Features": [],
+   "Hotel_Tags": [
+    {
+     "Name": "GRECKI VIBE",
+     "ColorCSS": "#F18700"
+    },
+    {
+     "Name": "ŻYCIE NOCNE",
+     "ColorCSS": "#D15097"
+    }
+   ],
+   "Hotel_SubBrands": [],
+   "Hotel_AverageRating": "0",
+   "Hotel_Id": "de3af7e0-9941-425b-88e3-2238a5ecf08c",
+   "Hotel_ListingImageUrl": "/-/media/grecos/hotel-photos/aarodos/evi/evi_02.ashx",
+   "Hotel_Name": "Hotel Evi",
+   "Hotel_GPS_Latitude": "36,33413",
+   "Hotel_GPS_Longitude": "28,19804",
+   "Hotel_Location_Name": "Rodos",
+   "Hotel_OfferUrlWithOfferCode": "/wakacje/grecja/hotel-evi?offercode=",
+   "Hotel_Standard_Stars_Css": "three-stars",
+   "Hotel_Local_Standard_Stars_Css": "two-stars",
+   "Hotel_Keys_Value": "",
+   "Hotel_LocalStandard": "pending-plus",
+   "Hotel_Type_Name": "Hotel",
+   "Hotel_TextCategory": "All Inclusive",
+   "Hotel_Teaser_Highlights_1": "Duży, ładny basen  ",
+   "Hotel_Teaser_Highlights_2": "Fantastyczna piaszczysta plaża  ",
+   "Hotel_Teaser_Highlights_3": "Bliskość pełnego rozrywek Faliraki  ",
+   "Hotel_Is_New": false,
+   "Query_AdultsChildenQueryString": "&Adults=2&Children=0",
+   "Query_AdditionalFiltersQueryString": "&DateOfDeparture=20270101&DateOfReturn=20271231",
+   "Merlin_Id": "pbGV-KfHPYrEELibtffuZFAAogwa7FNrps-bWYCLT77r-u5LiF0hhYZrjPNETLLSamRmYqBEdSQ1Mw2_n72AZIqCNQQVjLNmACagMwMDNyOo8BFQcXAFwDWAVWAkDKBh16W5x_S69LYQBe-zBSkRNTAAHRv5IBDZzJwAggAFHs5p_t3gEBEmMBAmM0xLXi",
+   "Merlin_AdultPrice": "2 260",
+   "Merlin_BoardStandardDesc": "All inclusive",
+   "Merlin_City": "Faliraki",
+   "Merlin_Duration": "7",
+   "Merlin_FlightFrom": "Kraków",
+   "Merlin_FullPriceParsed": "4 520",
+   "Merlin_HotelCode": "RHOEVID",
+   "Merlin_OfferTypeSitecore": {
+    "Name": "Rabat Dziecko",
+    "ShortName": "D",
+    "Color": "#0d8ccd"
+   },
+   "Merlin_ParsedDepartureTime": "17:05",
+   "Merlin_ParsedStartDate": "Pt 1.10",
+   "Merlin_ParsedStartFullDate": "Pt 1.10.2027"
+  }
+ ],
+ "grecos_family": [
+  {
+   "Hotel_Features": [],
+   "Hotel_Tags": [
+    {
+     "Name": "GRECKI VIBE",
+     "ColorCSS": "#F18700"
+    },
+    {
+     "Name": "ŻYCIE NOCNE",
+     "ColorCSS": "#D15097"
+    }
+   ],
+   "Hotel_SubBrands": [],
+   "Hotel_AverageRating": "0",
+   "Hotel_Id": "de3af7e0-9941-425b-88e3-2238a5ecf08c",
+   "Hotel_ListingImageUrl": "/-/media/grecos/hotel-photos/aarodos/evi/evi_02.ashx",
+   "Hotel_Name": "Hotel Evi",
+   "Hotel_GPS_Latitude": "36,33413",
+   "Hotel_GPS_Longitude": "28,19804",
+   "Hotel_Location_Name": "Rodos",
+   "Hotel_OfferUrlWithOfferCode": "/wakacje/grecja/hotel-evi?offercode=",
+   "Hotel_Standard_Stars_Css": "three-stars",
+   "Hotel_Local_Standard_Stars_Css": "two-stars",
+   "Hotel_Keys_Value": "",
+   "Hotel_LocalStandard": "pending-plus",
+   "Hotel_Type_Name": "Hotel",
+   "Hotel_TextCategory": "All Inclusive",
+   "Hotel_Teaser_Highlights_1": "Duży, ładny basen  ",
+   "Hotel_Teaser_Highlights_2": "Fantastyczna piaszczysta plaża  ",
+   "Hotel_Teaser_Highlights_3": "Bliskość pełnego rozrywek Faliraki  ",
+   "Hotel_Is_New": false,
+   "Query_AdultsChildenQueryString": "&Adults=3&Children=1&Child1=20190510&Child2=20140301",
+   "Query_AdditionalFiltersQueryString": "&DateOfDeparture=20270101&DateOfReturn=20271231",
+   "Merlin_Id": "pXGzJWmW2eMc-jIYFLwUd4AAogJz43JRbsLJ65_pf3A6B6kbiF0hhYZrjPNETLLSamRmYqBEdSQ1Mw4vn72AZIxz5QQVjLNmADagMwMDNyPY8BFQcXAFwDWAVWAkDKBh16W9JkS_llYQBe-zBSkRNTAAHRv5IBDZzJwAggAFHs5p_t3gEBEmMCAmMBAgzJenF1",
+   "Merlin_AdultPrice": "2 302",
+   "Merlin_BoardStandardDesc": "All inclusive",
+   "Merlin_City": "Faliraki",
+   "Merlin_Duration": "7",
+   "Merlin_FlightFrom": "Kraków",
+   "Merlin_FullPriceParsed": "9 208",
+   "Merlin_HotelCode": "RHOEVID",
+   "Merlin_OfferTypeSitecore": {
+    "Name": "Rabat Dziecko",
+    "ShortName": "D",
+    "Color": "#0d8ccd"
+   },
+   "Merlin_ParsedDepartureTime": "17:05",
+   "Merlin_ParsedStartDate": "Pt 1.10",
+   "Merlin_ParsedStartFullDate": "Pt 1.10.2027"
+  },
+  {
+   "Hotel_Features": [],
+   "Hotel_Tags": [
+    {
+     "Name": "RAJ DLA RODZIN",
+     "ColorCSS": "#007580"
+    },
+    {
+     "Name": "AQUAPARK",
+     "ColorCSS": "#4393D0"
+    }
+   ],
+   "Hotel_SubBrands": [],
+   "Hotel_AverageRating": "0",
+   "Hotel_Id": "6a4c5b5e-c2fa-461e-a4c8-92dbb281951b",
+   "Hotel_ListingImageUrl": "/-/media/grecos/hotel-photos/aakreta/saint-nikolas-kastalia-village/saint_nikolas_kastalia_village_06.ashx",
+   "Hotel_Name": "Hotel Saint Nikolas Resort",
+   "Hotel_GPS_Latitude": "35.52003",
+   "Hotel_GPS_Longitude": "23.93288",
+   "Hotel_Location_Name": "Kreta Zachodnia",
+   "Hotel_OfferUrlWithOfferCode": "/wakacje/grecja/hotel-saint-nikolas-resort?offercode=",
+   "Hotel_Standard_Stars_Css": "three-stars",
+   "Hotel_Local_Standard_Stars_Css": "three-stars",
+   "Hotel_Keys_Value": "",
+   "Hotel_LocalStandard": "local-standard",
+   "Hotel_Type_Name": "Hotel",
+   "Hotel_TextCategory": "",
+   "Hotel_Teaser_Highlights_1": "Aquapark dla starszych i młodszych dzieci",
+   "Hotel_Teaser_Highlights_2": "Spokojna okolica",
+   "Hotel_Teaser_Highlights_3": "Przestronne pokoje do 4 osób",
+   "Hotel_Is_New": false,
+   "Query_AdultsChildenQueryString": "&Adults=3&Children=1&Child1=20190510&Child2=20140301",
+   "Query_AdditionalFiltersQueryString": "&DateOfDeparture=20270101&DateOfReturn=20271231",
+   "Merlin_Id": "pPXHx-jB_M-pzsD0OcaQA0AAogAgPuu4BYtiGqgrp9x_gWcMewPJ3YdZvD_-wXvmTD754qBEdSQ1Mw4vn72AZIlD1QQVjTIGADcj0VBxcAWAhWAlwNHZMGDxVAFVvLZVKYElMAXt2EAWGPGEsAAdy_nwENiMGzCCAAUbrbvZ1lARJjAgJjAQILHJw8ew",
+   "Merlin_AdultPrice": "2 308",
+   "Merlin_BoardStandardDesc": "Bez wyżywienia",
+   "Merlin_City": "Kamissiana",
+   "Merlin_Duration": "7",
+   "Merlin_FlightFrom": "Rzeszów",
+   "Merlin_FullPriceParsed": "9 232",
+   "Merlin_HotelCode": "CHQNIKO",
+   "Merlin_OfferTypeSitecore": {
+    "Name": "Rabat Dziecko",
+    "ShortName": "D",
+    "Color": "#0d8ccd"
+   },
+   "Merlin_ParsedDepartureTime": "12:50",
+   "Merlin_ParsedStartDate": "Nd 6.06",
+   "Merlin_ParsedStartFullDate": "Nd 6.06.2027"
+  }
+ ],
+ "anex_default": [
+  {
+   "state": {
+    "inc": 10,
+    "name": "Egypt",
+    "lname": "Egypt"
+   },
+   "result": {
+    "minPrice": 3574.2,
+    "maxPrice": 5405.0,
+    "countTotal": 280,
+    "pageCount": 7,
+    "currentPage": 1,
+    "count": 40
+   },
+   "prices": [
+    {
+     "cat_Claim": "0x430A00000033000000075D0000000A0000026F00000000040FDB14B53600000035F4F40700000B8000000004000000040000000600000000000000000000000100000000B53D0000070000000000768F900000000302020000636363B5360000B53D0000020000000004000000000000000000000000000000000000000000000000000001E3",
+     "result": 1,
+     "pages": 7,
+     "checkIn": "2027-01-05T00:00:00",
+     "checkOut": "2027-01-12T00:00:00",
+     "nights": 7,
+     "hNights": 7,
+     "hotelName": "Mazar Resort & Spa Sharm El Sheikh",
+     "hotelLName": "Mazar Resort & Spa Sharm El Sheikh",
+     "starName": "3***",
+     "starLName": "3***",
+     "mealName": "All Inclusive",
+     "mealLName": "All Inclusive",
+     "roomName": "Standard Room",
+     "roomLName": "Standard Room",
+     "htPlaceName": "DBL",
+     "htPlaceLName": "DBL",
+     "priceOld": 777.0,
+     "price": 777.0,
+     "fullNumber": "SSH-1559WAW+ GDS",
+     "www": "/hotels/egypt/mazar-resortspa-sharm-el-sheikh",
+     "cat_Claim_Inc": 68147988,
+     "spog": 3536116,
+     "stopSaleHotel": null,
+     "stopNote": null,
+     "stopSaleDateBeg": null,
+     "stopSaleDateEnd": null,
+     "stopSaleRoom": null,
+     "stopSaleHtPlace": null,
+     "stopSaleMeal": null,
+     "stopSaleSpog": null,
+     "stopSaleCheckIn": false,
+     "stopSaleNights": null,
+     "stopSaleRDateBeg": null,
+     "stopSaleRDateEnd": null,
+     "economIn": 1,
+     "businesIn": 0,
+     "comfortIn": 0,
+     "premiumIn": 0,
+     "economOut": 1,
+     "businesOut": 0,
+     "comfortOut": 0,
+     "premiumOut": 0,
+     "frWithoutEconomIn": 0,
+     "frWithoutBusinesIn": 0,
+     "frWithoutComfortIn": 0,
+     "frWithoutPremiumIn": 0,
+     "frWithoutEconomOut": 0,
+     "frWithoutBusinesOut": 0,
+     "frWithoutComfortOut": 0,
+     "frWithoutPremiumOut": 0,
+     "tourRequest": 0,
+     "hotelInc": 2944,
+     "htPlaceInc": 4,
+     "roomInc": 4,
+     "mealInc": 6,
+     "townInc": "2661",
+     "starInc": 3,
+     "spogNote": null,
+     "spogMaxCommission": null,
+     "spogFixCommission": 10.0,
+     "spogAddCommission": null,
+     "spogEarlyBooking": 0,
+     "daynoconfirm": 0,
+     "tourInc": 623,
+     "tourName": "WARSZAWA - SHARM (REGULAR)",
+     "tourLName": "WARSZAWA - SHARM (REGULAR)",
+     "hotelTownName": "Sharks Bay",
+     "hotelTownLName": "Sharks Bay",
+     "currencyAlias": null,
+     "currencyInc": 3,
+     "enable": true,
+     "tourUrl": "",
+     "packet_Type": 0,
+     "crc_Packet": 0,
+     "programTypeInc": 1,
+     "programTypeName": "Standard",
+     "programTypeLName": null,
+     "programTypeOldInc": null,
+     "programTypeOldName": null,
+     "programTypeOldLName": null,
+     "crossTour": false,
+     "adult": 2,
+     "child": 0,
+     "infant": 0,
+     "listTime": null,
+     "programTypeUrl": null,
+     "programTypeOldUrl": null,
+     "partnerIncomingInc": 9,
+     "partnerIncomingName": "Anex Tour Egypt",
+     "partnerIncomingLName": "Anex Tour Egypt",
+     "the_best": false,
+     "mealNote": null,
+     "mealUrl": null,
+     "validDate": "2027-01-05T00:00:00",
+     "spogDateEnd": "2027-05-29T23:59:00",
+     "paymentschedule": null,
+     "bsurcharge_arrival": null,
+     "bsurcharge_departure": null,
+     "csurcharge_arrival": null,
+     "csurcharge_departure": null,
+     "psurcharge_arrival": null,
+     "psurcharge_departure": null,
+     "eClass": null,
+     "bClass": null,
+     "cClass": null,
+     "pClass": null,
+     "cAlias_surcharge_arrival": null,
+     "cInc_surcharge_arrival": null,
+     "cAlias_surcharge_departure": null,
+     "cInc_surcharge_departure": null,
+     "revision": null,
+     "external": 0,
+     "from_the_best": false,
+     "peopleCount": 2,
+     "agE1": null,
+     "agE2": null,
+     "agE3": null,
+     "converted_priceold": 3574.2,
+     "converted_price": 3574.2,
+     "hotelAvailability": "FYYY",
+     "ufilter": null,
+     "hotelCheckIn": "2027-01-05T00:00:00",
+     "hotelCheckOut": "2027-01-12T00:00:00",
+     "grouped": true,
+     "nobedchild": 0,
+     "cat_hclaim": null,
+     "hspog": null,
+     "htour": null,
+     "hotelLatitude": null,
+     "hotelLongitude": null,
+     "gds_cache": 483,
+     "externalCancelDate": null,
+     "externalCancelPenalty": null,
+     "externalCancelPenaltyCurr": null,
+     "hotelRegistryCode": null,
+     "hotelRegistryUrl": null,
+     "hotelRegistryDate": null,
+     "flightData": null,
+     "groupStarInc": 4,
+     "groupStarName": "3*",
+     "groupMealInc": 3,
+     "groupMealName": "All Inclusive",
+     "programTypeIcon": "0",
+     "programTypeNote": null,
+     "freightExternal": 2,
+     "transportCodeKey": 1,
+     "hotelNameEx": "Mazar Resort & Spa Sharm El Sheikh",
+     "hotelLNameEx": "Mazar Resort & Spa Sharm El Sheikh",
+     "partner": "Anex Tour Egypt",
+     "partnerInc": "9",
+     "slug": "/hotels/egypt/mazar-resortspa-sharm-el-sheikh",
+     "latitude": null,
+     "longitude": null,
+     "stateInc": 10,
+     "townName": "Sharks Bay",
+     "townLName": "Sharks Bay",
+     "regionInc": "1875",
+     "regionName": "Sharm El-Sheikh",
+     "regionLName": "Sharm El-Sheikh",
+     "cashBack": "0",
+     "rating": "9",
+     "review": "489",
+     "hotelAttr": null,
+     "hotelCompAttr": null,
+     "tourType": "11",
+     "tourTypeName": "GDS Tour",
+     "tourTypeLName": "GDS Tour",
+     "ufilterObj": null,
+     "converted_bsurcharge_arrival": null,
+     "converted_bsurcharge_departure": null,
+     "converted_csurcharge_arrival": null,
+     "converted_csurcharge_departure": null,
+     "converted_psurcharge_arrival": null,
+     "converted_psurcharge_departure": null,
+     "remove": "0",
+     "priceChangePercentage": "0",
+     "townFrom": {
+      "inc": 1885,
+      "name": "Warszawa",
+      "lname": "Warszawa",
+      "invariantName": "z Warszawy"
+     }
+    },
+    {
+     "cat_Claim": "0x430A00000033000000075D0000000A0000026F00000000043E773DB53600000035F4F40700000B4D00000004000000040000000600000000000000000000000100000000B53D00000700000000007A87300000000302020000636363B5360000B53D0000020000000004000000000000000000000000000000000000000000000000000001E3",
+     "result": 1,
+     "pages": 7,
+     "checkIn": "2027-01-05T00:00:00",
+     "checkOut": "2027-01-12T00:00:00",
+     "nights": 7,
+     "hNights": 7,
+     "hotelName": "Swiss Heaven Sharming Inn Hotel",
+     "hotelLName": "Swiss Heaven Sharming Inn Hotel",
+     "starName": "4****",
+     "starLName": "4****",
+     "mealName": "All Inclusive",
+     "mealLName": "All Inclusive",
+     "roomName": "Standard Room",
+     "roomLName": "Standard Room",
+     "htPlaceName": "DBL",
+     "htPlaceLName": "DBL",
+     "priceOld": 803.0,
+     "price": 803.0,
+     "fullNumber": "SSH-1559WAW+ GDS",
+     "www": "/hotels/egypt/swiss-heaven-sharming-inn-hotel",
+     "cat_Claim_Inc": 71202621,
+     "spog": 3536116,
+     "stopSaleHotel": null,
+     "stopNote": null,
+     "stopSaleDateBeg": null,
+     "stopSaleDateEnd": null,
+     "stopSaleRoom": null,
+     "stopSaleHtPlace": null,
+     "stopSaleMeal": null,
+     "stopSaleSpog": null,
+     "stopSaleCheckIn": false,
+     "stopSaleNights": null,
+     "stopSaleRDateBeg": null,
+     "stopSaleRDateEnd": null,
+     "economIn": 1,
+     "businesIn": 0,
+     "comfortIn": 0,
+     "premiumIn": 0,
+     "economOut": 1,
+     "businesOut": 0,
+     "comfortOut": 0,
+     "premiumOut": 0,
+     "frWithoutEconomIn": 0,
+     "frWithoutBusinesIn": 0,
+     "frWithoutComfortIn": 0,
+     "frWithoutPremiumIn": 0,
+     "frWithoutEconomOut": 0,
+     "frWithoutBusinesOut": 0,
+     "frWithoutComfortOut": 0,
+     "frWithoutPremiumOut": 0,
+     "tourRequest": 0,
+     "hotelInc": 2893,
+     "htPlaceInc": 4,
+     "roomInc": 4,
+     "mealInc": 6,
+     "townInc": "2660",
+     "starInc": 4,
+     "spogNote": null,
+     "spogMaxCommission": null,
+     "spogFixCommission": 10.0,
+     "spogAddCommission": null,
+     "spogEarlyBooking": 0,
+     "daynoconfirm": 0,
+     "tourInc": 623,
+     "tourName": "WARSZAWA - SHARM (REGULAR)",
+     "tourLName": "WARSZAWA - SHARM (REGULAR)",
+     "hotelTownName": "Hadaba",
+     "hotelTownLName": "Hadaba",
+     "currencyAlias": null,
+     "currencyInc": 3,
+     "enable": true,
+     "tourUrl": "",
+     "packet_Type": 0,
+     "crc_Packet": 0,
+     "programTypeInc": 1,
+     "programTypeName": "Standard",
+     "programTypeLName": null,
+     "programTypeOldInc": null,
+     "programTypeOldName": null,
+     "programTypeOldLName": null,
+     "crossTour": false,
+     "adult": 2,
+     "child": 0,
+     "infant": 0,
+     "listTime": null,
+     "programTypeUrl": null,
+     "programTypeOldUrl": null,
+     "partnerIncomingInc": 9,
+     "partnerIncomingName": "Anex Tour Egypt",
+     "partnerIncomingLName": "Anex Tour Egypt",
+     "the_best": false,
+     "mealNote": null,
+     "mealUrl": null,
+     "validDate": "2027-01-05T00:00:00",
+     "spogDateEnd": "2027-05-29T23:59:00",
+     "paymentschedule": null,
+     "bsurcharge_arrival": null,
+     "bsurcharge_departure": null,
+     "csurcharge_arrival": null,
+     "csurcharge_departure": null,
+     "psurcharge_arrival": null,
+     "psurcharge_departure": null,
+     "eClass": null,
+     "bClass": null,
+     "cClass": null,
+     "pClass": null,
+     "cAlias_surcharge_arrival": null,
+     "cInc_surcharge_arrival": null,
+     "cAlias_surcharge_departure": null,
+     "cInc_surcharge_departure": null,
+     "revision": null,
+     "external": 0,
+     "from_the_best": false,
+     "peopleCount": 2,
+     "agE1": null,
+     "agE2": null,
+     "agE3": null,
+     "converted_priceold": 3693.7999999999997,
+     "converted_price": 3693.7999999999997,
+     "hotelAvailability": "FFFF",
+     "ufilter": null,
+     "hotelCheckIn": "2027-01-05T00:00:00",
+     "hotelCheckOut": "2027-01-12T00:00:00",
+     "grouped": true,
+     "nobedchild": 0,
+     "cat_hclaim": null,
+     "hspog": null,
+     "htour": null,
+     "hotelLatitude": null,
+     "hotelLongitude": null,
+     "gds_cache": 483,
+     "externalCancelDate": null,
+     "externalCancelPenalty": null,
+     "externalCancelPenaltyCurr": null,
+     "hotelRegistryCode": null,
+     "hotelRegistryUrl": null,
+     "hotelRegistryDate": null,
+     "flightData": null,
+     "groupStarInc": 3,
+     "groupStarName": "4*",
+     "groupMealInc": 3,
+     "groupMealName": "All Inclusive",
+     "programTypeIcon": "0",
+     "programTypeNote": null,
+     "freightExternal": 2,
+     "transportCodeKey": 1,
+     "hotelNameEx": "Swiss Heaven Sharming Inn Hotel",
+     "hotelLNameEx": "Swiss Heaven Sharming Inn Hotel",
+     "partner": "Anex Tour Egypt",
+     "partnerInc": "9",
+     "slug": "/hotels/egypt/swiss-heaven-sharming-inn-hotel",
+     "latitude": null,
+     "longitude": null,
+     "stateInc": 10,
+     "townName": "Hadaba",
+     "townLName": "Hadaba",
+     "regionInc": "1875",
+     "regionName": "Sharm El-Sheikh",
+     "regionLName": "Sharm El-Sheikh",
+     "cashBack": "0",
+     "rating": "9",
+     "review": "398",
+     "hotelAttr": [
+      {
+       "inc": 13,
+       "hotel": 2893,
+       "attribute": 13,
+       "name": "Żwirowa plaża",
+       "lname": "Fine pebble beach",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 29,
+       "hotel": 2893,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 30,
+       "hotel": 2893,
+       "attribute": 30,
+       "name": "Basen podgrzewany",
+       "lname": "Heating pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 2893,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "20",
+       "state": 10
+      },
+      {
+       "inc": 52,
+       "hotel": 2893,
+       "attribute": 52,
+       "name": "Odległość od miasta",
+       "lname": "center distance (km)",
+       "note": "",
+       "value": "8",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 2893,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "2,5",
+       "state": 10
+      },
+      {
+       "inc": 59,
+       "hotel": 2893,
+       "attribute": 59,
+       "name": "Dla rodzin",
+       "lname": "Family",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 61,
+       "hotel": 2893,
+       "attribute": 61,
+       "name": "Dla aktywnych",
+       "lname": "Active",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000027,
+       "hotel": 2893,
+       "attribute": 1000027,
+       "name": "Restauracje a la carte\r\n",
+       "lname": "Restaurants A la Carte",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000036,
+       "hotel": 2893,
+       "attribute": 1000036,
+       "name": "White Weeks",
+       "lname": "White Weeks",
+       "note": "",
+       "value": "1",
+       "state": 10
+      }
+     ],
+     "hotelCompAttr": [
+      {
+       "inc": 29,
+       "hotel": 2893,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 30,
+       "hotel": 2893,
+       "attribute": 30,
+       "name": "Basen podgrzewany",
+       "lname": "Heating pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 2893,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "20",
+       "state": 10
+      },
+      {
+       "inc": 52,
+       "hotel": 2893,
+       "attribute": 52,
+       "name": "Odległość od miasta",
+       "lname": "center distance (km)",
+       "note": "",
+       "value": "8",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 2893,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "2,5",
+       "state": 10
+      }
+     ],
+     "tourType": "11",
+     "tourTypeName": "GDS Tour",
+     "tourTypeLName": "GDS Tour",
+     "ufilterObj": null,
+     "converted_bsurcharge_arrival": null,
+     "converted_bsurcharge_departure": null,
+     "converted_csurcharge_arrival": null,
+     "converted_csurcharge_departure": null,
+     "converted_psurcharge_arrival": null,
+     "converted_psurcharge_departure": null,
+     "remove": "0",
+     "priceChangePercentage": "0",
+     "townFrom": {
+      "inc": 1885,
+      "name": "Warszawa",
+      "lname": "Warszawa",
+      "invariantName": "z Warszawy"
+     }
+    },
+    {
+     "cat_Claim": "0x430A00000033000000075D0000000A0000026F00000000043E775CB53600000035F4F40700000B5A00000004000000040000000600000000000000000000000100000000B53D00000700000000007CAA100000000302020000636363B5360000B53D0000020000000004000000000000000000000000000000000000000000000000000001E3",
+     "result": 1,
+     "pages": 7,
+     "checkIn": "2027-01-05T00:00:00",
+     "checkOut": "2027-01-12T00:00:00",
+     "nights": 7,
+     "hNights": 7,
+     "hotelName": "EL Khan Sharm Hotel",
+     "hotelLName": "EL Khan Sharm Hotel",
+     "starName": "3***",
+     "starLName": "3***",
+     "mealName": "All Inclusive",
+     "mealLName": "All Inclusive",
+     "roomName": "Standard Room",
+     "roomLName": "Standard Room",
+     "htPlaceName": "DBL",
+     "htPlaceLName": "DBL",
+     "priceOld": 817.0,
+     "price": 817.0,
+     "fullNumber": "SSH-1559WAW+ GDS",
+     "www": "/hotels/egypt/el-khan-sharm-hotel",
+     "cat_Claim_Inc": 71202652,
+     "spog": 3536116,
+     "stopSaleHotel": null,
+     "stopNote": null,
+     "stopSaleDateBeg": null,
+     "stopSaleDateEnd": null,
+     "stopSaleRoom": null,
+     "stopSaleHtPlace": null,
+     "stopSaleMeal": null,
+     "stopSaleSpog": null,
+     "stopSaleCheckIn": false,
+     "stopSaleNights": null,
+     "stopSaleRDateBeg": null,
+     "stopSaleRDateEnd": null,
+     "economIn": 1,
+     "businesIn": 0,
+     "comfortIn": 0,
+     "premiumIn": 0,
+     "economOut": 1,
+     "businesOut": 0,
+     "comfortOut": 0,
+     "premiumOut": 0,
+     "frWithoutEconomIn": 0,
+     "frWithoutBusinesIn": 0,
+     "frWithoutComfortIn": 0,
+     "frWithoutPremiumIn": 0,
+     "frWithoutEconomOut": 0,
+     "frWithoutBusinesOut": 0,
+     "frWithoutComfortOut": 0,
+     "frWithoutPremiumOut": 0,
+     "tourRequest": 0,
+     "hotelInc": 2906,
+     "htPlaceInc": 4,
+     "roomInc": 4,
+     "mealInc": 6,
+     "townInc": "1178",
+     "starInc": 3,
+     "spogNote": null,
+     "spogMaxCommission": null,
+     "spogFixCommission": 10.0,
+     "spogAddCommission": null,
+     "spogEarlyBooking": 0,
+     "daynoconfirm": 0,
+     "tourInc": 623,
+     "tourName": "WARSZAWA - SHARM (REGULAR)",
+     "tourLName": "WARSZAWA - SHARM (REGULAR)",
+     "hotelTownName": "Sharm El-Sheikh",
+     "hotelTownLName": "Sharm El-Sheikh",
+     "currencyAlias": null,
+     "currencyInc": 3,
+     "enable": true,
+     "tourUrl": "",
+     "packet_Type": 0,
+     "crc_Packet": 0,
+     "programTypeInc": 1,
+     "programTypeName": "Standard",
+     "programTypeLName": null,
+     "programTypeOldInc": null,
+     "programTypeOldName": null,
+     "programTypeOldLName": null,
+     "crossTour": false,
+     "adult": 2,
+     "child": 0,
+     "infant": 0,
+     "listTime": null,
+     "programTypeUrl": null,
+     "programTypeOldUrl": null,
+     "partnerIncomingInc": 9,
+     "partnerIncomingName": "Anex Tour Egypt",
+     "partnerIncomingLName": "Anex Tour Egypt",
+     "the_best": false,
+     "mealNote": null,
+     "mealUrl": null,
+     "validDate": "2027-01-05T00:00:00",
+     "spogDateEnd": "2027-05-29T23:59:00",
+     "paymentschedule": null,
+     "bsurcharge_arrival": null,
+     "bsurcharge_departure": null,
+     "csurcharge_arrival": null,
+     "csurcharge_departure": null,
+     "psurcharge_arrival": null,
+     "psurcharge_departure": null,
+     "eClass": null,
+     "bClass": null,
+     "cClass": null,
+     "pClass": null,
+     "cAlias_surcharge_arrival": null,
+     "cInc_surcharge_arrival": null,
+     "cAlias_surcharge_departure": null,
+     "cInc_surcharge_departure": null,
+     "revision": null,
+     "external": 0,
+     "from_the_best": false,
+     "peopleCount": 2,
+     "agE1": null,
+     "agE2": null,
+     "agE3": null,
+     "converted_priceold": 3758.2,
+     "converted_price": 3758.2,
+     "hotelAvailability": "FFFF",
+     "ufilter": null,
+     "hotelCheckIn": "2027-01-05T00:00:00",
+     "hotelCheckOut": "2027-01-12T00:00:00",
+     "grouped": true,
+     "nobedchild": 0,
+     "cat_hclaim": null,
+     "hspog": null,
+     "htour": null,
+     "hotelLatitude": null,
+     "hotelLongitude": null,
+     "gds_cache": 483,
+     "externalCancelDate": null,
+     "externalCancelPenalty": null,
+     "externalCancelPenaltyCurr": null,
+     "hotelRegistryCode": null,
+     "hotelRegistryUrl": null,
+     "hotelRegistryDate": null,
+     "flightData": null,
+     "groupStarInc": 4,
+     "groupStarName": "3*",
+     "groupMealInc": 3,
+     "groupMealName": "All Inclusive",
+     "programTypeIcon": "0",
+     "programTypeNote": null,
+     "freightExternal": 2,
+     "transportCodeKey": 1,
+     "hotelNameEx": "EL Khan Sharm Hotel",
+     "hotelLNameEx": "EL Khan Sharm Hotel",
+     "partner": "Anex Tour Egypt",
+     "partnerInc": "9",
+     "slug": "/hotels/egypt/el-khan-sharm-hotel",
+     "latitude": null,
+     "longitude": null,
+     "stateInc": 10,
+     "townName": "Sharm El-Sheikh",
+     "townLName": "Sharm El-Sheikh",
+     "regionInc": "1875",
+     "regionName": "Sharm El-Sheikh",
+     "regionLName": "Sharm El-Sheikh",
+     "cashBack": "0",
+     "rating": "7",
+     "review": "184",
+     "hotelAttr": [
+      {
+       "inc": 12,
+       "hotel": 2906,
+       "attribute": 12,
+       "name": "Piaszczysta plaża",
+       "lname": "Sand beach",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 29,
+       "hotel": 2906,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 2906,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "20",
+       "state": 10
+      },
+      {
+       "inc": 52,
+       "hotel": 2906,
+       "attribute": 52,
+       "name": "Odległość od miasta",
+       "lname": "center distance (km)",
+       "note": "",
+       "value": "5",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 2906,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "2",
+       "state": 10
+      },
+      {
+       "inc": 59,
+       "hotel": 2906,
+       "attribute": 59,
+       "name": "Dla rodzin",
+       "lname": "Family",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 61,
+       "hotel": 2906,
+       "attribute": 61,
+       "name": "Dla aktywnych",
+       "lname": "Active",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000020,
+       "hotel": 2906,
+       "attribute": 1000020,
+       "name": "Wi-Fi (bezpłatne)\r\n",
+       "lname": "Wi-Fi on site (free of charge)",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000036,
+       "hotel": 2906,
+       "attribute": 1000036,
+       "name": "White Weeks",
+       "lname": "White Weeks",
+       "note": "",
+       "value": "1",
+       "state": 10
+      }
+     ],
+     "hotelCompAttr": [
+      {
+       "inc": 12,
+       "hotel": 2906,
+       "attribute": 12,
+       "name": "Piaszczysta plaża",
+       "lname": "Sand beach",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 29,
+       "hotel": 2906,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 2906,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "20",
+       "state": 10
+      },
+      {
+       "inc": 52,
+       "hotel": 2906,
+       "attribute": 52,
+       "name": "Odległość od miasta",
+       "lname": "center distance (km)",
+       "note": "",
+       "value": "5",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 2906,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "2",
+       "state": 10
+      },
+      {
+       "inc": 1000020,
+       "hotel": 2906,
+       "attribute": 1000020,
+       "name": "Wi-Fi (bezpłatne)\r\n",
+       "lname": "Wi-Fi on site (free of charge)",
+       "note": "",
+       "value": "1",
+       "state": 10
+      }
+     ],
+     "tourType": "11",
+     "tourTypeName": "GDS Tour",
+     "tourTypeLName": "GDS Tour",
+     "ufilterObj": null,
+     "converted_bsurcharge_arrival": null,
+     "converted_bsurcharge_departure": null,
+     "converted_csurcharge_arrival": null,
+     "converted_csurcharge_departure": null,
+     "converted_psurcharge_arrival": null,
+     "converted_psurcharge_departure": null,
+     "remove": "0",
+     "priceChangePercentage": "0",
+     "townFrom": {
+      "inc": 1885,
+      "name": "Warszawa",
+      "lname": "Warszawa",
+      "invariantName": "z Warszawy"
+     }
+    },
+    {
+     "cat_Claim": "0x430A00000033000000075D0000000A0000026F00000000040FDC1FB53600000035F4F40700000EA400000004000000040000000500000000000000000000000100000000B53D000007000000000088B8000000000302020000636363B5360000B53D0000020000000004000000000000000000000000000000000000000000000000000001E3",
+     "result": 1,
+     "pages": 7,
+     "checkIn": "2027-01-05T00:00:00",
+     "checkOut": "2027-01-12T00:00:00",
+     "nights": 7,
+     "hNights": 7,
+     "hotelName": "Eden Rock Hotel",
+     "hotelLName": "Eden Rock Hotel",
+     "starName": "3***",
+     "starLName": "3***",
+     "mealName": "Half Board",
+     "mealLName": "Half Board",
+     "roomName": "Standard Room",
+     "roomLName": "Standard Room",
+     "htPlaceName": "DBL",
+     "htPlaceLName": "DBL",
+     "priceOld": 896.0,
+     "price": 896.0,
+     "fullNumber": "SSH-1559WAW+ GDS",
+     "www": "/hotels/egypt/eden-rock-hotel",
+     "cat_Claim_Inc": 68148255,
+     "spog": 3536116,
+     "stopSaleHotel": null,
+     "stopNote": null,
+     "stopSaleDateBeg": null,
+     "stopSaleDateEnd": null,
+     "stopSaleRoom": null,
+     "stopSaleHtPlace": null,
+     "stopSaleMeal": null,
+     "stopSaleSpog": null,
+     "stopSaleCheckIn": false,
+     "stopSaleNights": null,
+     "stopSaleRDateBeg": null,
+     "stopSaleRDateEnd": null,
+     "economIn": 1,
+     "businesIn": 0,
+     "comfortIn": 0,
+     "premiumIn": 0,
+     "economOut": 1,
+     "businesOut": 0,
+     "comfortOut": 0,
+     "premiumOut": 0,
+     "frWithoutEconomIn": 0,
+     "frWithoutBusinesIn": 0,
+     "frWithoutComfortIn": 0,
+     "frWithoutPremiumIn": 0,
+     "frWithoutEconomOut": 0,
+     "frWithoutBusinesOut": 0,
+     "frWithoutComfortOut": 0,
+     "frWithoutPremiumOut": 0,
+     "tourRequest": 0,
+     "hotelInc": 3748,
+     "htPlaceInc": 4,
+     "roomInc": 4,
+     "mealInc": 5,
+     "townInc": "2657",
+     "starInc": 3,
+     "spogNote": null,
+     "spogMaxCommission": null,
+     "spogFixCommission": 10.0,
+     "spogAddCommission": null,
+     "spogEarlyBooking": 0,
+     "daynoconfirm": 0,
+     "tourInc": 623,
+     "tourName": "WARSZAWA - SHARM (REGULAR)",
+     "tourLName": "WARSZAWA - SHARM (REGULAR)",
+     "hotelTownName": "Naama",
+     "hotelTownLName": "Naama",
+     "currencyAlias": null,
+     "currencyInc": 3,
+     "enable": true,
+     "tourUrl": "",
+     "packet_Type": 0,
+     "crc_Packet": 0,
+     "programTypeInc": 1,
+     "programTypeName": "Standard",
+     "programTypeLName": null,
+     "programTypeOldInc": null,
+     "programTypeOldName": null,
+     "programTypeOldLName": null,
+     "crossTour": false,
+     "adult": 2,
+     "child": 0,
+     "infant": 0,
+     "listTime": null,
+     "programTypeUrl": null,
+     "programTypeOldUrl": null,
+     "partnerIncomingInc": 9,
+     "partnerIncomingName": "Anex Tour Egypt",
+     "partnerIncomingLName": "Anex Tour Egypt",
+     "the_best": false,
+     "mealNote": null,
+     "mealUrl": null,
+     "validDate": "2027-01-05T00:00:00",
+     "spogDateEnd": "2027-05-29T23:59:00",
+     "paymentschedule": null,
+     "bsurcharge_arrival": null,
+     "bsurcharge_departure": null,
+     "csurcharge_arrival": null,
+     "csurcharge_departure": null,
+     "psurcharge_arrival": null,
+     "psurcharge_departure": null,
+     "eClass": null,
+     "bClass": null,
+     "cClass": null,
+     "pClass": null,
+     "cAlias_surcharge_arrival": null,
+     "cInc_surcharge_arrival": null,
+     "cAlias_surcharge_departure": null,
+     "cInc_surcharge_departure": null,
+     "revision": null,
+     "external": 0,
+     "from_the_best": false,
+     "peopleCount": 2,
+     "agE1": null,
+     "agE2": null,
+     "agE3": null,
+     "converted_priceold": 4121.599999999999,
+     "converted_price": 4121.599999999999,
+     "hotelAvailability": "FFFF",
+     "ufilter": null,
+     "hotelCheckIn": "2027-01-05T00:00:00",
+     "hotelCheckOut": "2027-01-12T00:00:00",
+     "grouped": true,
+     "nobedchild": 0,
+     "cat_hclaim": null,
+     "hspog": null,
+     "htour": null,
+     "hotelLatitude": null,
+     "hotelLongitude": null,
+     "gds_cache": 483,
+     "externalCancelDate": null,
+     "externalCancelPenalty": null,
+     "externalCancelPenaltyCurr": null,
+     "hotelRegistryCode": null,
+     "hotelRegistryUrl": null,
+     "hotelRegistryDate": null,
+     "flightData": null,
+     "groupStarInc": 4,
+     "groupStarName": "3*",
+     "groupMealInc": 6,
+     "groupMealName": "Half Board",
+     "programTypeIcon": "0",
+     "programTypeNote": null,
+     "freightExternal": 2,
+     "transportCodeKey": 1,
+     "hotelNameEx": "Eden Rock Hotel",
+     "hotelLNameEx": "Eden Rock Hotel",
+     "partner": "Anex Tour Egypt",
+     "partnerInc": "9",
+     "slug": "/hotels/egypt/eden-rock-hotel",
+     "latitude": null,
+     "longitude": null,
+     "stateInc": 10,
+     "townName": "Naama",
+     "townLName": "Naama",
+     "regionInc": "1875",
+     "regionName": "Sharm El-Sheikh",
+     "regionLName": "Sharm El-Sheikh",
+     "cashBack": "0",
+     "rating": "7",
+     "review": "411",
+     "hotelAttr": [
+      {
+       "inc": 12,
+       "hotel": 3748,
+       "attribute": 12,
+       "name": "Piaszczysta plaża",
+       "lname": "Sand beach",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 29,
+       "hotel": 3748,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 30,
+       "hotel": 3748,
+       "attribute": 30,
+       "name": "Basen podgrzewany",
+       "lname": "Heating pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 3748,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "13",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 3748,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "0,15",
+       "state": 10
+      },
+      {
+       "inc": 59,
+       "hotel": 3748,
+       "attribute": 59,
+       "name": "Dla rodzin",
+       "lname": "Family",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000020,
+       "hotel": 3748,
+       "attribute": 1000020,
+       "name": "Wi-Fi (bezpłatne)\r\n",
+       "lname": "Wi-Fi on site (free of charge)",
+       "note": "",
+       "value": "1",
+       "state": 10
+      }
+     ],
+     "hotelCompAttr": [
+      {
+       "inc": 12,
+       "hotel": 3748,
+       "attribute": 12,
+       "name": "Piaszczysta plaża",
+       "lname": "Sand beach",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 29,
+       "hotel": 3748,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 30,
+       "hotel": 3748,
+       "attribute": 30,
+       "name": "Basen podgrzewany",
+       "lname": "Heating pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 3748,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "13",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 3748,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "0,15",
+       "state": 10
+      },
+      {
+       "inc": 1000020,
+       "hotel": 3748,
+       "attribute": 1000020,
+       "name": "Wi-Fi (bezpłatne)\r\n",
+       "lname": "Wi-Fi on site (free of charge)",
+       "note": "",
+       "value": "1",
+       "state": 10
+      }
+     ],
+     "tourType": "11",
+     "tourTypeName": "GDS Tour",
+     "tourTypeLName": "GDS Tour",
+     "ufilterObj": null,
+     "converted_bsurcharge_arrival": null,
+     "converted_bsurcharge_departure": null,
+     "converted_csurcharge_arrival": null,
+     "converted_csurcharge_departure": null,
+     "converted_psurcharge_arrival": null,
+     "converted_psurcharge_departure": null,
+     "remove": "0",
+     "priceChangePercentage": "0",
+     "townFrom": {
+      "inc": 1885,
+      "name": "Warszawa",
+      "lname": "Warszawa",
+      "invariantName": "z Warszawy"
+     }
+    }
+   ]
+  }
+ ],
+ "anex_family": [
+  {
+   "state": {
+    "inc": 10,
+    "name": "Egypt",
+    "lname": "Egypt"
+   },
+   "result": {
+    "minPrice": 6315.799999999999,
+    "maxPrice": 10419.0,
+    "countTotal": 120,
+    "pageCount": 3,
+    "currentPage": 1,
+    "count": 40
+   },
+   "prices": [
+    {
+     "cat_Claim": "0x430A00000033000000075D0000000A0000026F00000000040FDB19B53600000035F4F40700000B8000000004000000790000000600000000000000000000000100000000B53D0000070000000000D180D00000000304020200070C63B5360000B53D0000040000000004000000000000000000000000000000000000000000000000000003C5",
+     "result": 1,
+     "pages": 3,
+     "checkIn": "2027-01-05T00:00:00",
+     "checkOut": "2027-01-12T00:00:00",
+     "nights": 7,
+     "hNights": 7,
+     "hotelName": "Mazar Resort & Spa Sharm El Sheikh",
+     "hotelLName": "Mazar Resort & Spa Sharm El Sheikh",
+     "starName": "3***",
+     "starLName": "3***",
+     "mealName": "All Inclusive",
+     "mealLName": "All Inclusive",
+     "roomName": "Standard Room",
+     "roomLName": "Standard Room",
+     "htPlaceName": "3+1(2-13,99)",
+     "htPlaceLName": "3+1(2-13,99)",
+     "priceOld": 1373.0,
+     "price": 1373.0,
+     "fullNumber": "SSH-1559WAW+ GDS",
+     "www": "/hotels/egypt/mazar-resortspa-sharm-el-sheikh",
+     "cat_Claim_Inc": 68147993,
+     "spog": 3536116,
+     "stopSaleHotel": null,
+     "stopNote": null,
+     "stopSaleDateBeg": null,
+     "stopSaleDateEnd": null,
+     "stopSaleRoom": null,
+     "stopSaleHtPlace": null,
+     "stopSaleMeal": null,
+     "stopSaleSpog": null,
+     "stopSaleCheckIn": false,
+     "stopSaleNights": null,
+     "stopSaleRDateBeg": null,
+     "stopSaleRDateEnd": null,
+     "economIn": 1,
+     "businesIn": 0,
+     "comfortIn": 0,
+     "premiumIn": 0,
+     "economOut": 1,
+     "businesOut": 0,
+     "comfortOut": 0,
+     "premiumOut": 0,
+     "frWithoutEconomIn": 0,
+     "frWithoutBusinesIn": 0,
+     "frWithoutComfortIn": 0,
+     "frWithoutPremiumIn": 0,
+     "frWithoutEconomOut": 0,
+     "frWithoutBusinesOut": 0,
+     "frWithoutComfortOut": 0,
+     "frWithoutPremiumOut": 0,
+     "tourRequest": 0,
+     "hotelInc": 2944,
+     "htPlaceInc": 121,
+     "roomInc": 4,
+     "mealInc": 6,
+     "townInc": "2661",
+     "starInc": 3,
+     "spogNote": null,
+     "spogMaxCommission": null,
+     "spogFixCommission": 10.0,
+     "spogAddCommission": null,
+     "spogEarlyBooking": 0,
+     "daynoconfirm": 0,
+     "tourInc": 623,
+     "tourName": "WARSZAWA - SHARM (REGULAR)",
+     "tourLName": "WARSZAWA - SHARM (REGULAR)",
+     "hotelTownName": "Sharks Bay",
+     "hotelTownLName": "Sharks Bay",
+     "currencyAlias": null,
+     "currencyInc": 3,
+     "enable": true,
+     "tourUrl": "",
+     "packet_Type": 0,
+     "crc_Packet": 0,
+     "programTypeInc": 1,
+     "programTypeName": "Standard",
+     "programTypeLName": null,
+     "programTypeOldInc": null,
+     "programTypeOldName": null,
+     "programTypeOldLName": null,
+     "crossTour": false,
+     "adult": 3,
+     "child": 1,
+     "infant": 0,
+     "listTime": null,
+     "programTypeUrl": null,
+     "programTypeOldUrl": null,
+     "partnerIncomingInc": 9,
+     "partnerIncomingName": "Anex Tour Egypt",
+     "partnerIncomingLName": "Anex Tour Egypt",
+     "the_best": false,
+     "mealNote": null,
+     "mealUrl": null,
+     "validDate": "2027-01-05T00:00:00",
+     "spogDateEnd": "2027-05-29T23:59:00",
+     "paymentschedule": null,
+     "bsurcharge_arrival": null,
+     "bsurcharge_departure": null,
+     "csurcharge_arrival": null,
+     "csurcharge_departure": null,
+     "psurcharge_arrival": null,
+     "psurcharge_departure": null,
+     "eClass": null,
+     "bClass": null,
+     "cClass": null,
+     "pClass": null,
+     "cAlias_surcharge_arrival": null,
+     "cInc_surcharge_arrival": null,
+     "cAlias_surcharge_departure": null,
+     "cInc_surcharge_departure": null,
+     "revision": null,
+     "external": 0,
+     "from_the_best": false,
+     "peopleCount": 4,
+     "agE1": 13,
+     "agE2": null,
+     "agE3": null,
+     "converted_priceold": 6315.799999999999,
+     "converted_price": 6315.799999999999,
+     "hotelAvailability": "FYYY",
+     "ufilter": null,
+     "hotelCheckIn": "2027-01-05T00:00:00",
+     "hotelCheckOut": "2027-01-12T00:00:00",
+     "grouped": true,
+     "nobedchild": 0,
+     "cat_hclaim": null,
+     "hspog": null,
+     "htour": null,
+     "hotelLatitude": null,
+     "hotelLongitude": null,
+     "gds_cache": 965,
+     "externalCancelDate": null,
+     "externalCancelPenalty": null,
+     "externalCancelPenaltyCurr": null,
+     "hotelRegistryCode": null,
+     "hotelRegistryUrl": null,
+     "hotelRegistryDate": null,
+     "flightData": null,
+     "groupStarInc": 4,
+     "groupStarName": "3*",
+     "groupMealInc": 3,
+     "groupMealName": "All Inclusive",
+     "programTypeIcon": "0",
+     "programTypeNote": null,
+     "freightExternal": 2,
+     "transportCodeKey": 1,
+     "hotelNameEx": "Mazar Resort & Spa Sharm El Sheikh",
+     "hotelLNameEx": "Mazar Resort & Spa Sharm El Sheikh",
+     "partner": "Anex Tour Egypt",
+     "partnerInc": "9",
+     "slug": "/hotels/egypt/mazar-resortspa-sharm-el-sheikh",
+     "latitude": null,
+     "longitude": null,
+     "stateInc": 10,
+     "townName": "Sharks Bay",
+     "townLName": "Sharks Bay",
+     "regionInc": "1875",
+     "regionName": "Sharm El-Sheikh",
+     "regionLName": "Sharm El-Sheikh",
+     "cashBack": "0",
+     "rating": "8",
+     "review": "228",
+     "hotelAttr": null,
+     "hotelCompAttr": null,
+     "tourType": "11",
+     "tourTypeName": "GDS Tour",
+     "tourTypeLName": "GDS Tour",
+     "ufilterObj": null,
+     "converted_bsurcharge_arrival": null,
+     "converted_bsurcharge_departure": null,
+     "converted_csurcharge_arrival": null,
+     "converted_csurcharge_departure": null,
+     "converted_psurcharge_arrival": null,
+     "converted_psurcharge_departure": null,
+     "remove": "0",
+     "priceChangePercentage": "0",
+     "townFrom": {
+      "inc": 1885,
+      "name": "Warszawa",
+      "lname": "Warszawa",
+      "invariantName": "z Warszawy"
+     }
+    },
+    {
+     "cat_Claim": "0x430A00000033000000075D0000000A0000026F00000000043E7741B53600000035F4F40700000B4D00000004000000630000000600000000000000000000000100000000B53D0000070000000000DB44D00000000304020200070C63B5360000B53D0000040000000004000000000000000000000000000000000000000000000000000003C5",
+     "result": 1,
+     "pages": 3,
+     "checkIn": "2027-01-05T00:00:00",
+     "checkOut": "2027-01-12T00:00:00",
+     "nights": 7,
+     "hNights": 7,
+     "hotelName": "Swiss Heaven Sharming Inn Hotel",
+     "hotelLName": "Swiss Heaven Sharming Inn Hotel",
+     "starName": "4****",
+     "starLName": "4****",
+     "mealName": "All Inclusive",
+     "mealLName": "All Inclusive",
+     "roomName": "Standard Room",
+     "roomLName": "Standard Room",
+     "htPlaceName": "2+2(7-13,99)(7-13,99)",
+     "htPlaceLName": "2+2(7-13,99)(7-13,99)",
+     "priceOld": 1437.0,
+     "price": 1437.0,
+     "fullNumber": "SSH-1559WAW+ GDS",
+     "www": "/hotels/egypt/swiss-heaven-sharming-inn-hotel",
+     "cat_Claim_Inc": 71202625,
+     "spog": 3536116,
+     "stopSaleHotel": null,
+     "stopNote": null,
+     "stopSaleDateBeg": null,
+     "stopSaleDateEnd": null,
+     "stopSaleRoom": null,
+     "stopSaleHtPlace": null,
+     "stopSaleMeal": null,
+     "stopSaleSpog": null,
+     "stopSaleCheckIn": false,
+     "stopSaleNights": null,
+     "stopSaleRDateBeg": null,
+     "stopSaleRDateEnd": null,
+     "economIn": 1,
+     "businesIn": 0,
+     "comfortIn": 0,
+     "premiumIn": 0,
+     "economOut": 1,
+     "businesOut": 0,
+     "comfortOut": 0,
+     "premiumOut": 0,
+     "frWithoutEconomIn": 0,
+     "frWithoutBusinesIn": 0,
+     "frWithoutComfortIn": 0,
+     "frWithoutPremiumIn": 0,
+     "frWithoutEconomOut": 0,
+     "frWithoutBusinesOut": 0,
+     "frWithoutComfortOut": 0,
+     "frWithoutPremiumOut": 0,
+     "tourRequest": 0,
+     "hotelInc": 2893,
+     "htPlaceInc": 99,
+     "roomInc": 4,
+     "mealInc": 6,
+     "townInc": "2660",
+     "starInc": 4,
+     "spogNote": null,
+     "spogMaxCommission": null,
+     "spogFixCommission": 10.0,
+     "spogAddCommission": null,
+     "spogEarlyBooking": 0,
+     "daynoconfirm": 0,
+     "tourInc": 623,
+     "tourName": "WARSZAWA - SHARM (REGULAR)",
+     "tourLName": "WARSZAWA - SHARM (REGULAR)",
+     "hotelTownName": "Hadaba",
+     "hotelTownLName": "Hadaba",
+     "currencyAlias": null,
+     "currencyInc": 3,
+     "enable": true,
+     "tourUrl": "",
+     "packet_Type": 0,
+     "crc_Packet": 0,
+     "programTypeInc": 1,
+     "programTypeName": "Standard",
+     "programTypeLName": null,
+     "programTypeOldInc": null,
+     "programTypeOldName": null,
+     "programTypeOldLName": null,
+     "crossTour": false,
+     "adult": 2,
+     "child": 2,
+     "infant": 0,
+     "listTime": null,
+     "programTypeUrl": null,
+     "programTypeOldUrl": null,
+     "partnerIncomingInc": 9,
+     "partnerIncomingName": "Anex Tour Egypt",
+     "partnerIncomingLName": "Anex Tour Egypt",
+     "the_best": false,
+     "mealNote": null,
+     "mealUrl": null,
+     "validDate": "2027-01-05T00:00:00",
+     "spogDateEnd": "2027-05-29T23:59:00",
+     "paymentschedule": null,
+     "bsurcharge_arrival": null,
+     "bsurcharge_departure": null,
+     "csurcharge_arrival": null,
+     "csurcharge_departure": null,
+     "psurcharge_arrival": null,
+     "psurcharge_departure": null,
+     "eClass": null,
+     "bClass": null,
+     "cClass": null,
+     "pClass": null,
+     "cAlias_surcharge_arrival": null,
+     "cInc_surcharge_arrival": null,
+     "cAlias_surcharge_departure": null,
+     "cInc_surcharge_departure": null,
+     "revision": null,
+     "external": 0,
+     "from_the_best": false,
+     "peopleCount": 4,
+     "agE1": 13,
+     "agE2": 13,
+     "agE3": null,
+     "converted_priceold": 6610.2,
+     "converted_price": 6610.2,
+     "hotelAvailability": "FFFF",
+     "ufilter": null,
+     "hotelCheckIn": "2027-01-05T00:00:00",
+     "hotelCheckOut": "2027-01-12T00:00:00",
+     "grouped": true,
+     "nobedchild": 0,
+     "cat_hclaim": null,
+     "hspog": null,
+     "htour": null,
+     "hotelLatitude": null,
+     "hotelLongitude": null,
+     "gds_cache": 965,
+     "externalCancelDate": null,
+     "externalCancelPenalty": null,
+     "externalCancelPenaltyCurr": null,
+     "hotelRegistryCode": null,
+     "hotelRegistryUrl": null,
+     "hotelRegistryDate": null,
+     "flightData": null,
+     "groupStarInc": 3,
+     "groupStarName": "4*",
+     "groupMealInc": 3,
+     "groupMealName": "All Inclusive",
+     "programTypeIcon": "0",
+     "programTypeNote": null,
+     "freightExternal": 2,
+     "transportCodeKey": 1,
+     "hotelNameEx": "Swiss Heaven Sharming Inn Hotel",
+     "hotelLNameEx": "Swiss Heaven Sharming Inn Hotel",
+     "partner": "Anex Tour Egypt",
+     "partnerInc": "9",
+     "slug": "/hotels/egypt/swiss-heaven-sharming-inn-hotel",
+     "latitude": null,
+     "longitude": null,
+     "stateInc": 10,
+     "townName": "Hadaba",
+     "townLName": "Hadaba",
+     "regionInc": "1875",
+     "regionName": "Sharm El-Sheikh",
+     "regionLName": "Sharm El-Sheikh",
+     "cashBack": "0",
+     "rating": "9",
+     "review": "169",
+     "hotelAttr": [
+      {
+       "inc": 13,
+       "hotel": 2893,
+       "attribute": 13,
+       "name": "Żwirowa plaża",
+       "lname": "Fine pebble beach",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 29,
+       "hotel": 2893,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 30,
+       "hotel": 2893,
+       "attribute": 30,
+       "name": "Basen podgrzewany",
+       "lname": "Heating pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 2893,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "20",
+       "state": 10
+      },
+      {
+       "inc": 52,
+       "hotel": 2893,
+       "attribute": 52,
+       "name": "Odległość od miasta",
+       "lname": "center distance (km)",
+       "note": "",
+       "value": "8",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 2893,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "2,5",
+       "state": 10
+      },
+      {
+       "inc": 59,
+       "hotel": 2893,
+       "attribute": 59,
+       "name": "Dla rodzin",
+       "lname": "Family",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 61,
+       "hotel": 2893,
+       "attribute": 61,
+       "name": "Dla aktywnych",
+       "lname": "Active",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000027,
+       "hotel": 2893,
+       "attribute": 1000027,
+       "name": "Restauracje a la carte\r\n",
+       "lname": "Restaurants A la Carte",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 1000036,
+       "hotel": 2893,
+       "attribute": 1000036,
+       "name": "White Weeks",
+       "lname": "White Weeks",
+       "note": "",
+       "value": "1",
+       "state": 10
+      }
+     ],
+     "hotelCompAttr": [
+      {
+       "inc": 29,
+       "hotel": 2893,
+       "attribute": 29,
+       "name": "Basen zewnętrzny",
+       "lname": "Outdoor pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 30,
+       "hotel": 2893,
+       "attribute": 30,
+       "name": "Basen podgrzewany",
+       "lname": "Heating pool",
+       "note": "",
+       "value": "1",
+       "state": 10
+      },
+      {
+       "inc": 51,
+       "hotel": 2893,
+       "attribute": 51,
+       "name": "Odległość od lotniska",
+       "lname": "airport distance (km)",
+       "note": "",
+       "value": "20",
+       "state": 10
+      },
+      {
+       "inc": 52,
+       "hotel": 2893,
+       "attribute": 52,
+       "name": "Odległość od miasta",
+       "lname": "center distance (km)",
+       "note": "",
+       "value": "8",
+       "state": 10
+      },
+      {
+       "inc": 53,
+       "hotel": 2893,
+       "attribute": 53,
+       "name": "Odległość od morza (m)",
+       "lname": "sea distance (m)",
+       "note": "",
+       "value": "2,5",
+       "state": 10
+      }
+     ],
+     "tourType": "11",
+     "tourTypeName": "GDS Tour",
+     "tourTypeLName": "GDS Tour",
+     "ufilterObj": null,
+     "converted_bsurcharge_arrival": null,
+     "converted_bsurcharge_departure": null,
+     "converted_csurcharge_arrival": null,
+     "converted_csurcharge_departure": null,
+     "converted_psurcharge_arrival": null,
+     "converted_psurcharge_departure": null,
+     "remove": "0",
+     "priceChangePercentage": "0",
+     "townFrom": {
+      "inc": 1885,
+      "name": "Warszawa",
+      "lname": "Warszawa",
+      "invariantName": "z Warszawy"
+     }
+    }
+   ]
+  }
+ ],
+ "_captured": "2026-12-13T20:15"
+}

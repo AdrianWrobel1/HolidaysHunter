@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useUserPreferences } from '@/lib/value';
 
 export const TUTORIAL = [
-  { icon: Search, title: 'Szukaj', text: 'Wszystkie oferty z Itaki, TUI, Rainbow i Wakacje.pl w jednym miejscu. Filtry działają naprawdę: noce, lotnisko i ocena nie są „sugestią”.' },
+  { icon: Search, title: 'Szukaj', text: 'Wszystkie oferty z Itaki, TUI, Rainbow, Wakacje.pl, Exim Tours, Grecosa i Anex Tour w jednym miejscu. Filtry działają naprawdę: noce, lotnisko i ocena nie są „sugestią”.' },
   { icon: BadgePercent, title: 'Wartość okazji', text: 'Zielone −30% znaczy: o tyle taniej niż zwykle kosztują podobne oferty (ten sam kraj, termin, długość, standard). Bez tej liczby nie ma okazji, jest tylko cena.' },
   { icon: Clock, title: 'Świeżość ceny', text: '„Sprawdzone 12 min temu” mówi, kiedy cena była potwierdzona u biura. Zbyt stare ceny blokujemy, żeby nie kusić czymś, czego już nie ma.' },
   { icon: Sparkles, title: 'Okazje dla Ciebie', text: 'Tylko oferty pasujące do Twojego profilu (lotniska, budżet, terminy, skład) i tańsze niż zwykle o Twój próg.' },

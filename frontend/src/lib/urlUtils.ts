@@ -5,6 +5,9 @@ const PROVIDER_DOMAINS: Record<string, string> = {
   tui: 'https://www.tui.pl',
   rainbow: 'https://r.pl',
   wakacje_pl: 'https://www.wakacje.pl',
+  exim: 'https://www.exim.pl',
+  grecos: 'https://www.grecos.pl',
+  anex: 'https://anextour.com.pl',
 };
 
 /**

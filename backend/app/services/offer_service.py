@@ -440,7 +440,7 @@ async def get_filter_options(session: AsyncSession) -> dict[str, Any]:
     departure_cities = list(airport_groups)
     db_providers = await _distinct_values(Offer.provider)
 
-    default_providers = ["itaka", "tui", "wakacje_pl", "rainbow"]
+    default_providers = ["itaka", "tui", "wakacje_pl", "rainbow", "exim", "grecos", "anex"]
     prov_set = set(db_providers)
     all_providers = list(db_providers)
     for dp in default_providers:

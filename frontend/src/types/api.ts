@@ -8,7 +8,7 @@ export interface PriceHistoryResponse {
 export interface OfferResponse {
   id: string;
   external_id: string;
-  provider: 'itaka' | 'tui' | 'rainbow' | 'wakacje_pl' | string;
+  provider: 'itaka' | 'tui' | 'rainbow' | 'wakacje_pl' | 'exim' | 'grecos' | 'anex' | string;
   title: string;
   country: string;
   region: string | null;
