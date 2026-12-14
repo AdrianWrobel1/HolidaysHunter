@@ -21,6 +21,7 @@ import {
   type SwipeDecision,
 } from '@/lib/discover';
 import { formatDateRange, formatNights, formatPrice, formatRating, mealLabel, placeLabel } from '@/lib/format';
+import { useSearchProfiles } from '@/lib/searchProfiles';
 import { createPlan } from '@/lib/together';
 import { cn } from '@/lib/utils';
 import { useUserPreferences } from '@/lib/value';
@@ -417,6 +418,8 @@ function TasteTab() {
 
 export function DiscoverScreen() {
   const [tab, setTab] = useState<Tab>('cards');
+  // inny profil = inny gust i inne ustawienia: talia zaczyna się od nowa
+  const { current } = useSearchProfiles();
   const liked = useQuery({ queryKey: ['discover', 'liked'], queryFn: fetchLiked });
   return (
     <div className="flex flex-col gap-3">
@@ -440,7 +443,7 @@ export function DiscoverScreen() {
           </button>
         ))}
       </div>
-      {tab === 'cards' && <CardsTab />}
+      {tab === 'cards' && <CardsTab key={current?.id ?? 'main'} />}
       {tab === 'liked' && <LikedTab />}
       {tab === 'taste' && <TasteTab />}
     </div>

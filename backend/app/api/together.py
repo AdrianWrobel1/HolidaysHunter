@@ -120,7 +120,7 @@ class PublicPlanOut(BaseModel):
 class CreatePlanIn(BaseModel):
     title: str = Field("Nasze wakacje", max_length=120)
     note: str | None = Field(None, max_length=1000)
-    owner_name: str | None = Field(None, max_length=60)
+    owner_name: str | None = Field(None, max_length=40)
     offer_ids: list[UUID] = Field(default_factory=list, max_length=svc.MAX_ITEMS)
     closes_at: datetime | None = None
 
@@ -128,7 +128,7 @@ class CreatePlanIn(BaseModel):
 class UpdatePlanIn(BaseModel):
     title: str | None = Field(None, max_length=120)
     note: str | None = Field(None, max_length=1000)
-    owner_name: str | None = Field(None, max_length=60)
+    owner_name: str | None = Field(None, max_length=40)
     status: str | None = Field(None, pattern="^(open|closed)$")
     closes_at: datetime | None = None
     clear_closes_at: bool = False
@@ -273,7 +273,7 @@ async def list_plans(session: AsyncSession = Depends(get_session)):
 
 @router.post("", response_model=PlanOut, status_code=201)
 async def create_plan(body: CreatePlanIn, session: AsyncSession = Depends(get_session)):
-    owner = body.owner_name or (await load_preferences(session)).display_name or "Organizator"
+    owner = body.owner_name or ((await load_preferences(session)).display_name or "")[:40] or "Organizator"
     try:
         plan = await svc.create_plan(
             session, title=body.title, owner_name=owner, note=body.note,
