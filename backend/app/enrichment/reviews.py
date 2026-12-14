@@ -33,6 +33,8 @@ SOURCE_LABELS = {
     "rainbow": "Rainbow",
     "wakacje_pl": "Wakacje.pl",
     "tripadvisor": "TripAdvisor (przez TUI)",
+    "trustyou": "TrustYou (przez Exim Tours)",
+    "anex": "Anex Tour",
 }
 
 # Lowercase accented letters seen in hotel names -> plain letters (same result as fold()).

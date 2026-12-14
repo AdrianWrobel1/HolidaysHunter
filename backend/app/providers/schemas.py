@@ -55,7 +55,8 @@ class NormalizedOffer(BaseModel):
 
     # Guest reviews exactly as the provider shows them; None when the page has none.
     review_count: int | None = None
-    review_source: str | None = None  # "itaka", "rainbow", "wakacje_pl", "tripadvisor"
+    # "itaka", "rainbow", "wakacje_pl", "tripadvisor", "trustyou", "anex"
+    review_source: str | None = None
     # Extra review data the provider exposes, e.g. ITAKA's per-category scores:
     # {"positive_pct": 94, "categories": {"room": 8.2, ...}} (scores on a 0-10 scale).
     review_details: dict | None = None
@@ -81,6 +82,9 @@ PROVIDER_DOMAINS: dict[str, str] = {
     "tui": "https://www.tui.pl",
     "rainbow": "https://r.pl",
     "wakacje_pl": "https://www.wakacje.pl",
+    "exim": "https://www.exim.pl",
+    "grecos": "https://www.grecos.pl",
+    "anex": "https://anextour.com.pl",
 }
 
 

@@ -388,6 +388,12 @@ def normalize_provider_name(raw_name: str | None) -> str | None:
         "itaka": "itaka",
         "tui": "tui",
         "rainbow": "rainbow",
+        "exim tours": "exim",
+        "exim": "exim",
+        "grecos": "grecos",
+        "anex": "anex",
+        "anex tour": "anex",
+        "anextour": "anex",
     }
     return alias_map.get(cleaned, cleaned.replace(".", "_").replace("-", "_").replace(" ", "_"))
 

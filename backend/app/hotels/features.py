@@ -139,3 +139,34 @@ def rainbow_features(offer: dict[str, Any]) -> list[str]:
     ]
     tags |= tags_from_text(captions)
     return ordered(tags)
+
+
+def _text_and_family(texts: Iterable[Any]) -> set[str]:
+    """Text rules plus the plain "for families" labels some agencies use."""
+    texts = [t for t in texts if isinstance(t, str)]
+    tags = tags_from_text(texts)
+    if any(re.search(r"\bdla rodzin|\brodzinn\w* hotel|\bfamily\b", fold(t)) for t in texts):
+        tags.add("dla_rodzin")
+    return tags
+
+
+def exim_features(hotel: dict[str, Any]) -> list[str]:
+    """Exim's hotel tags ("Zjeżdżalnie wodne", "Przy plaży", "Piaszczysta plaża")."""
+    return ordered(_text_and_family(hotel.get("tags") or []))
+
+
+def grecos_features(offer: dict[str, Any]) -> list[str]:
+    """Grecos card tags ("PLAŻOWY HIT") and its three highlights ("Przy plaży")."""
+    texts = [t.get("Name") for t in offer.get("Hotel_Tags") or [] if isinstance(t, dict)]
+    texts += [offer.get(f"Hotel_Teaser_Highlights_{i}") for i in (1, 2, 3)]
+    return ordered(_text_and_family(texts))
+
+
+def anex_features(offer: dict[str, Any]) -> list[str]:
+    """Anex hotel attributes ("Aquapark", "Dla rodzin", "Basen dla dzieci")."""
+    texts = [
+        a.get("name")
+        for a in offer.get("hotelAttr") or []
+        if isinstance(a, dict) and str(a.get("value") or "1") not in ("0", "")
+    ]
+    return ordered(_text_and_family(texts))

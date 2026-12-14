@@ -6,6 +6,7 @@ Nothing here guesses a default (no "today + 30 days", no "Warszawa", no "All Inc
 
 import re
 import unicodedata
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
@@ -91,3 +92,28 @@ def stars_or_none(value: Any) -> float | None:
     if number is None or number <= 0 or number > 5:
         return None
     return float(number)
+
+
+# Departure windows (days from today) for providers whose search returns the cheapest term
+# per hotel inside one date range (Exim, Grecos, Anex). Several shorter windows give a hotel
+# one price per period instead of one price for the whole year. Near dates get narrower
+# windows because last-minute prices move fastest.
+DEFAULT_WINDOWS: tuple[tuple[int, int], ...] = (
+    (2, 16),
+    (16, 30),
+    (30, 60),
+    (60, 90),
+    (90, 120),
+    (120, 150),
+    (150, 180),
+    (180, 240),
+    (240, 300),
+)
+
+
+def departure_windows(
+    today: date, windows: tuple[tuple[int, int], ...] = DEFAULT_WINDOWS
+) -> list[tuple[date, date]]:
+    from datetime import timedelta
+
+    return [(today + timedelta(days=a), today + timedelta(days=b - 1)) for a, b in windows]
