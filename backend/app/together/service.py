@@ -174,7 +174,8 @@ async def create_plan(
     plan = SharedPlan(
         token=new_token(),
         title=title.strip()[:120] or "Nasze wakacje",
-        owner_name=owner_name.strip()[:60] or "Organizator",
+        # the owner is also a voter, whose name is at most 40 characters
+        owner_name=owner_name.strip()[:40] or "Organizator",
         note=(note or "").strip() or None,
         status="open",
         closes_at=closes_at,
@@ -257,7 +258,9 @@ async def join(session: AsyncSession, plan: SharedPlan, name: str) -> SharedPlan
     taken = {v.name.lower() for v in plan.voters}
     base, n = name, 2
     while name.lower() in taken:
-        name = f"{base} {n}"[:40]
+        suffix = f" {n}"
+        # keep room for the number, or a 40-character name would never change
+        name = base[: 40 - len(suffix)].rstrip() + suffix
         n += 1
     voter = SharedPlanVoter(plan_id=plan.id, voter_key=secrets.token_urlsafe(24), name=name)
     session.add(voter)

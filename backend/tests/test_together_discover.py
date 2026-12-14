@@ -231,6 +231,23 @@ async def test_shared_plan_owner_and_guest_flow(ctx, monkeypatch):
         assert (await cl.delete(f"/api/together/{pid}")).status_code == 204
 
 
+async def test_long_names_stay_distinct_and_fit(ctx):
+    session, tag = ctx
+    long = "A" * 40
+    plan = await svc.create_plan(session, title="T", owner_name="B" * 60)  # display name may be up to 60
+    await session.commit()
+    assert len(svc.owner_voter(plan).name) <= 40
+    first = await svc.join(session, plan, long)
+    second = await svc.join(session, plan, long)
+    await session.commit()
+    assert first.name == long and second.name != long and second.name.endswith(" 2") and len(second.name) <= 40
+    async with _client() as cl:  # the UI sends the profile's display name (up to 60 characters)
+        r = await cl.post("/api/together", json={"title": "X", "owner_name": "C" * 60})
+        assert r.status_code == 201 and r.json()["owner_name"] == "C" * 40
+        r = await cl.patch(f"/api/together/{r.json()['id']}", json={"owner_name": "D" * 60})
+        assert r.status_code == 200 and r.json()["voter_list"][0]["name"] == "D" * 40
+
+
 async def test_public_link_needs_no_login_but_rest_does(ctx, monkeypatch):
     session, tag = ctx
     plan = await svc.create_plan(session, title="T", owner_name="A")
