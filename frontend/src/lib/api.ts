@@ -19,6 +19,7 @@ import type {
   WatchlistItem,
   WeatherResponse,
   OfferConditionEvent,
+  OfferSavings,
   PlanB,
   VerifyOfferResponse,
   WhyNoAlert,
@@ -601,6 +602,7 @@ export const unwatchOffer = (id: string) => sendJson<void>('DELETE', `/watchlist
 export const verifyOffer = (id: string) => sendJson<VerifyOfferResponse>('POST', `/offers/${id}/verify`);
 export const fetchOfferChanges = (id: string) => getJson<OfferConditionEvent[]>(`/offers/${id}/changes`);
 export const fetchPlanB = (id: string) => getJson<PlanB>(`/offers/${id}/plan-b`);
+export const fetchOfferSavings = (id: string) => getJson<OfferSavings>(`/offers/${id}/savings`);
 export const fetchWhyNoAlert = (profileId: string) => getJson<WhyNoAlert>(`/profiles/${profileId}/why-no-alert`);
 
 export const fetchImportSettings = () => getJson<ImportSettings>('/settings/import');
