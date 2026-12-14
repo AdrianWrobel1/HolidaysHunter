@@ -37,6 +37,10 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
     }
 )
 
+# Path prefixes reachable without a session. Only guest links whose secret is in the URL
+# (shared planning: /api/public/together/<token>); every handler there checks the token.
+PUBLIC_PREFIXES: tuple[str, ...] = ("/api/public/together/",)
+
 # Brute-force protection for /api/auth/login.
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_SECONDS = 15 * 60
@@ -148,6 +152,11 @@ def client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _public_prefix(path: str) -> bool:
+    # ".." could walk out of the public area if anything in front normalised it later
+    return path.startswith(PUBLIC_PREFIXES) and ".." not in path
+
+
 class AuthMiddleware:
     """Reject every non-public request that lacks a valid session or token."""
 
@@ -162,7 +171,7 @@ class AuthMiddleware:
         request = Request(scope)
         path = request.url.path.rstrip("/") or "/"
 
-        if request.method == "OPTIONS" or path in PUBLIC_PATHS:
+        if request.method == "OPTIONS" or path in PUBLIC_PATHS or _public_prefix(path):
             await self.app(scope, receive, send)
             return
 

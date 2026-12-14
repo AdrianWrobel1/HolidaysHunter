@@ -25,6 +25,9 @@ from app.api.qa import router as qa_router
 from app.api.telegram import router as telegram_router
 from app.api.trust import router as trust_router
 from app.api.trips import router as trips_router
+from app.api.together import public_router as together_public_router
+from app.api.together import router as together_router
+from app.api.discover import router as discover_router
 from app.api.workspace import router as workspace_router
 from app.core.auth import AuthMiddleware, log_auth_configuration
 from app.core.config import settings
@@ -102,6 +105,9 @@ app.include_router(personal_router)
 app.include_router(links_router)
 app.include_router(vacation_router)
 app.include_router(trips_router)
+app.include_router(together_router)
+app.include_router(together_public_router)
+app.include_router(discover_router)
 app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)

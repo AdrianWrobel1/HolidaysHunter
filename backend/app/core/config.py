@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # Comma-separated list of origins allowed to call the API directly (CORS).
     # Not needed when the frontend proxies /api (the default setup).
     cors_origins: str = "http://localhost:3000"
+    # Address other people use to open the app (e.g. the Tailscale Funnel https URL).
+    # Links for shared planning ("Wybierzmy razem") are built from it; empty = the
+    # address the owner's browser uses, which only works for others when it is public.
+    public_app_url: str = ""
 
     # --- Telegram -----------------------------------------------------------
     telegram_bot_token: str = ""
