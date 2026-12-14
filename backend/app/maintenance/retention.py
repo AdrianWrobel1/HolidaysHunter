@@ -16,8 +16,8 @@ What is cleaned
                        left the import scope) are marked unavailable/departed;
 2. ``legacy_ids``      Rainbow / Wakacje.pl rows from before the Dec 2026 parser fix (old
                        external_id, prices x0.5 / x2) — they are wrong and skew statistics;
-3. ``legacy_glitches`` price history rows from before that fix that differ from the corrected
-                       price by more than x1.8 / x0.55 (the old per-person/total and grosze bugs);
+3. ``legacy_glitches`` price history rows from before that fix that match a known parser bug
+                       exactly: x2 / x0.5 (±5 %) for Rainbow / Wakacje.pl, x100 grosze for any;
 4. ``history_dupes``   price history rows identical to the previous row of the same offer;
 5. ``slimmed``         offers gone for > ``retention_slim_after_days``: deal details and price
                        check details (large JSON, recomputed if the offer comes back) are cleared;
@@ -49,8 +49,14 @@ LAST_RUN_KEY = "retention_last_run"
 LEGACY_ID_RULES = {"rainbow": "rpl:%", "wakacje_pl": "wak:%"}
 # Price history recorded before this moment came from the old parsers.
 LEGACY_DATA_CUTOFF = datetime(2026, 12, 11, tzinfo=UTC)
-GLITCH_HIGH = 1.8
-GLITCH_LOW = 0.55
+# Only the exact signatures of the old parser bugs count as glitches, never a big price
+# move alone: per-person vs total (x2 / x0.5, Rainbow and Wakacje.pl) within 5 %, and
+# grosze vs złote (x100) for any agency.
+HALF_DOUBLE_PROVIDERS = ("rainbow", "wakacje_pl")
+DOUBLE_RANGE = (1.9, 2.1)
+HALF_RANGE = (0.476, 0.526)
+GROSZE_HIGH = 50.0
+GROSZE_LOW = 0.02
 # VACUUM ANALYZE a table after deleting at least this many rows from it.
 VACUUM_MIN_ROWS = 1000
 
@@ -140,24 +146,44 @@ async def delete_legacy_ids(session: AsyncSession, purchased: list[str], dry_run
 
 
 async def delete_legacy_glitches(session: AsyncSession, dry_run: bool) -> int:
-    """Pre-fix price rows that disagree wildly with the corrected price of the same offer.
+    """Pre-fix price rows that match a known parser bug against the corrected price.
 
-    Reference = first row recorded after the fix, or the offer's current price.
+    Reference = first row of the same product recorded after the fix, or the offer's current
+    price when its product did not change. A genuine price move (even -50 %) of another
+    agency, or across a product change, is never touched.
     """
-    bad = """
-        SELECT ph.id FROM price_history ph
-        JOIN offers o ON o.id = ph.offer_id
-        LEFT JOIN LATERAL (
-            SELECT p2.price_per_person FROM price_history p2
-            WHERE p2.offer_id = ph.offer_id AND p2.recorded_at >= :cutoff
-            ORDER BY p2.recorded_at LIMIT 1
-        ) ref ON true
-        WHERE ph.recorded_at < :cutoff
-          AND COALESCE(ref.price_per_person, o.price_per_person) > 0
-          AND (ph.price_per_person / COALESCE(ref.price_per_person, o.price_per_person) > :high
-               OR ph.price_per_person / COALESCE(ref.price_per_person, o.price_per_person) < :low)
+    providers = ", ".join(f"'{p}'" for p in HALF_DOUBLE_PROVIDERS)
+    bad = f"""
+        SELECT id FROM (
+            SELECT ph.id, o.provider,
+                   ph.price_per_person / NULLIF(COALESCE(ref.price_per_person,
+                       CASE WHEN ph.product_fp IS NULL OR o.product_fp IS NULL
+                                 OR ph.product_fp = o.product_fp
+                            THEN o.price_per_person END), 0) AS ratio
+            FROM price_history ph
+            JOIN offers o ON o.id = ph.offer_id
+            LEFT JOIN LATERAL (
+                SELECT p2.price_per_person FROM price_history p2
+                WHERE p2.offer_id = ph.offer_id AND p2.recorded_at >= :cutoff
+                  AND (ph.product_fp IS NULL OR p2.product_fp IS NULL OR p2.product_fp = ph.product_fp)
+                ORDER BY p2.recorded_at LIMIT 1
+            ) ref ON true
+            WHERE ph.recorded_at < :cutoff
+        ) r
+        WHERE ratio IS NOT NULL AND (
+            ratio >= :grosze_high OR ratio <= :grosze_low
+            OR (provider IN ({providers}) AND (
+                ratio BETWEEN :dbl_lo AND :dbl_hi OR ratio BETWEEN :half_lo AND :half_hi)))
     """
-    params = {"cutoff": LEGACY_DATA_CUTOFF, "high": GLITCH_HIGH, "low": GLITCH_LOW}
+    params = {
+        "cutoff": LEGACY_DATA_CUTOFF,
+        "grosze_high": GROSZE_HIGH,
+        "grosze_low": GROSZE_LOW,
+        "dbl_lo": DOUBLE_RANGE[0],
+        "dbl_hi": DOUBLE_RANGE[1],
+        "half_lo": HALF_RANGE[0],
+        "half_hi": HALF_RANGE[1],
+    }
     return await _run(
         session,
         dry_run,
