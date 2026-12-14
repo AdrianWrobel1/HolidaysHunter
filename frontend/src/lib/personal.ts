@@ -168,7 +168,7 @@ export function useBlacklist() {
   const refresh = (saved: Blacklist) => {
     qc.setQueryData(['blacklist'], saved);
     // wszystko, co pokazuje oferty, liczy się od nowa
-    for (const key of ['offers', 'deals-for-me', 'calendar', 'hotel', 'deals-top', 'deals-last', 'same-hotel', 'similar']) qc.invalidateQueries({ queryKey: [key] });
+    for (const key of ['offers', 'deals-for-me', 'calendar', 'hotel', 'deals-top', 'deals-last', 'same-hotel', 'similar', 'hotel-ranking', 'hotel-score']) qc.invalidateQueries({ queryKey: [key] });
   };
   const save = useMutation({ mutationFn: saveBlacklist, onSuccess: refresh });
   const add = useMutation({

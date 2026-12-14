@@ -62,7 +62,7 @@ export function HotelsScreen() {
 
   const set = (patch: Partial<HotelFilters>) => {
     const next = { ...f, ...patch };
-    if (patch.country !== undefined && patch.country !== f.country) next.region = undefined;
+    if ('country' in patch && patch.country !== f.country) next.region = undefined;
     const qs = serializeHotelFilters(next);
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };

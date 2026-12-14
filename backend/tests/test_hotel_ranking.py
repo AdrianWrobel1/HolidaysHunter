@@ -90,13 +90,14 @@ def test_rating_trend_detects_drop_and_recent_average():
     assert t2.recent_avg is None and not t2.dropping
 
 
-def _offer(tag, *, hotel, price=3000, rating=8.6, count=300, deal=None, seen_hours=1, beach=None, source=None):
+def _offer(tag, *, hotel, price=3000, rating=8.6, count=300, deal=None, seen_hours=1, beach=None, source=None,
+           meal="all_inclusive", provider=None):
     now = datetime.now(UTC)
     return Offer(
-        external_id=f"{tag}-{uuid.uuid4().hex}", provider=tag, title=hotel, country="Hotelandia",
+        external_id=f"{tag}-{uuid.uuid4().hex}", provider=provider or tag, title=hotel, country="Hotelandia",
         region="Zatoka", hotel_name=hotel, hotel_stars=4, hotel_rating=rating, review_count=count,
         review_source=source, departure_date=BASE, return_date=BASE + timedelta(days=7), duration_nights=7,
-        departure_city="Katowice", adults=2, children=0, meal_type="all_inclusive", transport_type="flight",
+        departure_city="Katowice", adults=2, children=0, meal_type=meal, transport_type="flight",
         price_total=Decimal(price) * 2, price_per_person=Decimal(price), offer_url="https://www.itaka.pl/x",
         is_available=True, first_seen_at=now, last_seen_at=now - timedelta(hours=seen_hours), deal_score=deal,
         beach_m=beach, hotel_tags=["brodzik"] if beach else None,
@@ -112,7 +113,7 @@ async def ctx():
     async with async_session_factory() as session:
         yield session, tag
         await session.rollback()
-        await session.execute(delete(Offer).where(Offer.provider == tag))
+        await session.execute(delete(Offer).where(Offer.country == "Hotelandia"))
         await session.execute(delete(HotelRatingSnapshot).where(HotelRatingSnapshot.country == "Hotelandia"))
         await session.commit()
     ranking.clear_cache()
@@ -175,3 +176,30 @@ async def test_snapshot_stores_only_changes(ctx):
     assert d["hotel"]["rating_dropping"] is True
     assert any(w["code"] == "rating_drop" for w in d["hotel"]["warnings"])
 
+
+
+async def test_meal_filter_uses_that_boards_price_and_blacklist_applies_first(ctx):
+    session, tag = ctx
+    other = tag + "x"
+    session.add_all([
+        _offer(tag, hotel="Mixed Board", price=2000, meal="room_only"),
+        _offer(tag, hotel="Mixed Board", price=5000),
+        _offer(other, hotel="Hidden Agency Only", price=1500),
+    ])
+    await session.commit()
+    async with _client() as c:
+        old = (await c.get("/api/settings/blacklist")).json()
+        try:
+            r = await c.get("/api/hotel-ranking", params={"country": "Hotelandia", "meal": "all_inclusive", "max_pp": 3000})
+            assert [i["name"] for i in r.json()["items"]] == ["Hidden Agency Only"]
+            r = await c.get("/api/hotel-ranking", params={"country": "Hotelandia", "meal": "all_inclusive"})
+            prices = {i["name"]: i["min_pp"] for i in r.json()["items"]}
+            assert prices["Mixed Board"] == 5000
+
+            assert (await c.put("/api/settings/blacklist", json={**old, "providers": [other]})).status_code == 200
+            r = await c.get("/api/hotel-ranking", params={"country": "Hotelandia"})
+            assert [i["name"] for i in r.json()["items"]] == ["Mixed Board"]
+            d = (await c.get("/api/hotel-ranking/hotel", params={"name": "Mixed Board", "country": "Hotelandia"})).json()
+            assert all(n["name"] != "Hidden Agency Only" for n in d["neighbours"] + d["cheaper_better"])
+        finally:
+            await c.put("/api/settings/blacklist", json=old)
