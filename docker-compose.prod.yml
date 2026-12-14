@@ -1,9 +1,17 @@
 version: '3.8'
 
+# Docker keeps container logs forever by default; cap them at 3 x 10 MB per container.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -21,6 +29,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
     # All app settings (AUTH_DISABLED / APP_PASSWORD, Telegram, countries...)
     # come from backend/.env — copy backend/.env.example to start.
     env_file:
@@ -40,6 +49,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
     environment:
       # Read at runtime by the /api proxy (src/app/api/[...path]/route.ts).
       BACKEND_URL: ${BACKEND_URL:-http://backend:8000}

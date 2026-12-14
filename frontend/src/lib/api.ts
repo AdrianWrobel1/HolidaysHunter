@@ -13,7 +13,9 @@ import type {
   ImportOptions,
   ImportSettings,
   ReviewsResponse,
+  RetentionRun,
   SettingsStatus,
+  StorageReport,
   TripCostResponse,
   TripCostSettings,
   WatchlistItem,
@@ -610,6 +612,9 @@ export const runImportNow = () => sendJson<{ started: boolean; message: string }
 export const fetchAlertSettings = () => getJson<AlertSettings>('/settings/alerts');
 export const saveAlertSettings = (s: AlertSettings) => sendJson<AlertSettings>('PUT', '/settings/alerts', s);
 export const fetchSettingsStatus = () => getJson<SettingsStatus>('/settings/status');
+export const fetchStorage = () => getJson<StorageReport>('/settings/storage');
+export const runStorageCleanup = (dryRun: boolean) =>
+  sendJson<RetentionRun>('POST', `/settings/storage/cleanup?dry_run=${dryRun}`);
 export const fetchPreferences = () => getJson<UserPreferences>('/settings/preferences');
 export const savePreferences = (p: UserPreferences) => sendJson<UserPreferences>('PUT', '/settings/preferences', p);
 export const fetchDealsForMe = (limit = 60) => getJson<ForMeResponse>(`/deals/for-me${toSearch({ limit })}`);

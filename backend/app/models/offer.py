@@ -160,6 +160,7 @@ class Offer(Base):
         Index("ix_offer_deal_score", "deal_score"),
         Index("ix_offer_is_available", "is_available"),
         Index("ix_offer_last_seen_at", "last_seen_at"),
+        Index("ix_offer_unavailable_since", "unavailable_since"),
         Index("ix_offer_variant_key", "provider", "variant_key"),
     )
 
