@@ -186,6 +186,15 @@ async def test_job_actions_with_scheduler(monkeypatch):
         assert test_sched.get_job("hot_refresh").next_run_time is None
         assert (await admin_panel.resume_job("hot_refresh"))["ok"]
         assert (await admin_panel.run_job_now("hot_refresh"))["ok"]
+        # an import requested while another import runs is queued, not dropped
+        test_sched.add_job(AsyncMock(), trigger="interval", minutes=60, id="import_tui")
+        await sched._import_lock.acquire()
+        try:
+            r = await admin_panel.run_job_now("import_tui")
+        finally:
+            sched._import_lock.release()
+        assert r["ok"] and "kolejce" in r["message"]
+        assert test_sched.get_job("import_tui").next_run_time is not None
         jobs = {j["id"]: j for j in admin_panel._jobs()}
         assert jobs["hot_refresh"]["name"] == "Szybkie odświeżanie"
         assert jobs["hot_refresh"]["paused"] is False
