@@ -169,3 +169,16 @@ def test_kids_and_transfer_sentence():
 def test_nothing_recognized():
     f, chips, *_ = _parse("coś fajnego")
     assert f == {} and chips == []
+
+
+@pytest.mark.parametrize(
+    "q", ["Grecja plaża do 500 m", "Grecja transfer do 120 min", "Grecja, do plaży max 300 metrów"]
+)
+def test_distances_are_not_budgets(q):
+    f, *_ = _parse(q)
+    assert "cena_do" not in f and "cena_calosc_do" not in f
+
+
+def test_budget_still_read_next_to_distance():
+    f, *_ = _parse("Turcja do 4000 zł, plaża do 300 m, transfer do 1 h")
+    assert f["cena_do"] == 4000 and f["plaza_do"] == 300 and f["transfer_do"] == 60

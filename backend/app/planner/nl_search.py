@@ -133,8 +133,16 @@ def _rules_extras(query: str) -> dict[str, Any]:
     return raw
 
 
+# Distances and times the planner's budget rule would read as money ("plaża do 500 m").
+_NOT_MONEY = re.compile(
+    r"\b(?:do|max|maks\w*|za)?\s*\d+(?:[.,]\d+)?\s*(?:m|km|metr\w*|min\w*|h|godz\w*)\b(?!\s*(?:zl|pln))",
+    re.I,
+)
+
+
 def parse_rules(query: str, *, today: date, countries: list[str], departure_cities: list[str]) -> dict:
-    raw = parse_with_rules(query, today=today, countries=countries, departure_cities=departure_cities)
+    money_text = _NOT_MONEY.sub(" ", _fold(query))
+    raw = parse_with_rules(money_text, today=today, countries=countries, departure_cities=departure_cities)
     extras = _rules_extras(query)
     if "budget" in extras and "budget" in raw and raw["budget"] < 1000 <= extras["budget"]:
         raw["budget"] = extras["budget"]  # "8 tys." read as 8 by the planner's rules

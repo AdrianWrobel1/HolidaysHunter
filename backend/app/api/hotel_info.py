@@ -81,6 +81,10 @@ async def offer_hotel_info(offer_id: UUID, session: AsyncSession = Depends(get_s
             place.transfer_min, place.transfer_km, place.transfer_source,
         )
         info.transfer_checked = place.transfer_checked_at is not None and place.coords_source != "none"
+        if offer.arrival_airport and place.airport_iata and offer.arrival_airport != place.airport_iata:
+            # measured from another airport than this offer flies to
+            info.airport_iata, info.airport_name = offer.arrival_airport, None
+            info.transfer_min = info.transfer_km = info.transfer_source = None
     return info
 
 

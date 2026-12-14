@@ -201,7 +201,14 @@ export function SearchScreen() {
   const tags = activeTags(filters);
 
   // Zapisane wyszukiwanie (profil w backendzie) nie zna tych filtrów; nie udajemy, że je zapisało.
-  const unsavable = [filters.query && 'nazwa', filters.dealMin && 'ocena okazji (stary filtr)'].filter(Boolean);
+  const unsavable = [
+    filters.query && 'nazwa',
+    filters.dealMin && 'ocena okazji (stary filtr)',
+    filters.priceTotalMax && 'budżet za cały wyjazd',
+    filters.beachMax && 'plaża',
+    filters.transferMax && 'transfer',
+    filters.hotelTags?.length && 'udogodnienia hotelu',
+  ].filter(Boolean);
   const saveButton = active > 0 && (
     <Button
       title={unsavable.length ? `Usuń filtry: ${unsavable.join(', ')}, żeby zapisać (zapisane wyszukiwania ich jeszcze nie obsługują)` : undefined}

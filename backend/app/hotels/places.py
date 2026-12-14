@@ -38,6 +38,13 @@ def place_key(hotel_name: str, country: str) -> str:
     return f"{hotel_norm(hotel_name)}|{country}"
 
 
+# The hotel's transfer is measured from one airport; an offer that flies to another one
+# gets no transfer time rather than a wrong one.
+TRANSFER_SQL = (
+    "CASE WHEN o.arrival_airport IS NULL OR o.arrival_airport = hp.airport_iata "
+    "THEN hp.transfer_min END"
+)
+
 # SQL twin of place_key, for joins with offers.
 KEY_SQL = "regexp_replace(lower(trim(o.hotel_name)), '\\s+', ' ', 'g') || '|' || o.country"
 
@@ -208,12 +215,12 @@ async def apply_to_offers(session: AsyncSession) -> int:
             f"""
             UPDATE offers o SET
                 beach_m = hp.beach_m,
-                transfer_min = hp.transfer_min,
+                transfer_min = {TRANSFER_SQL},
                 hotel_tags = hp.features
             FROM hotel_places hp
             WHERE hp.key = {KEY_SQL}
               AND (o.beach_m IS DISTINCT FROM hp.beach_m
-                   OR o.transfer_min IS DISTINCT FROM hp.transfer_min
+                   OR o.transfer_min IS DISTINCT FROM ({TRANSFER_SQL})
                    OR o.hotel_tags IS DISTINCT FROM hp.features)
             """
         )

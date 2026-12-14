@@ -75,10 +75,11 @@ def _offer(country, hotel, *, provider="itaka", lat=None, lon=None, feats=None, 
 async def test_sync_refresh_apply_and_filters(ctx):
     session, country = ctx
     session.add_all([
-        _offer(country, "Sea  Resort", lat=36.0, lon=22.0, feats=["animacje_dzieci"]),
+        _offer(country, "Sea  Resort", lat=36.0, lon=22.0, feats=["animacje_dzieci"], airport="CCC"),
         _offer(country, "sea resort", provider="tui", lat=36.0002, lon=22.0002, feats=["aquapark"], airport="CCC"),
         _offer(country, "Found Hotel", provider="rainbow", feats=["brodzik"]),
         _offer(country, "Lost Hotel", provider="rainbow", feats=["przy_plazy"]),
+        _offer(country, "Sea Resort", provider="tui", lat=36.0, lon=22.0, airport="ZZZ"),
     ])
     await session.commit()
 
@@ -90,7 +91,7 @@ async def test_sync_refresh_apply_and_filters(ctx):
     sea = places[place_key("Sea Resort", country)]
     assert sea.features == ["aquapark", "animacje_dzieci"]  # union over agencies, UI order
     assert sea.coords_source == "agency" and sea.arrival_airport == "CCC"
-    assert abs(sea.latitude - 36.0001) < 1e-6
+    assert abs(sea.latitude - 36.0000667) < 1e-6  # mean of the agency pins
 
     osm = FakeOsm()
     stats = await refresh_places(session, limit=50, osm=osm)
@@ -121,6 +122,9 @@ async def test_sync_refresh_apply_and_filters(ctx):
     assert by[("Sea  Resort", "itaka")].hotel_tags == ["aquapark", "animacje_dzieci"]
     assert by[("Sea  Resort", "itaka")].beach_m == 180
     assert by[("Sea  Resort", "itaka")].transfer_min == 42
+    # flies to another airport than the one measured: no transfer time instead of a wrong one
+    other = next(o for o in rows if o.arrival_airport == "ZZZ")
+    assert other.transfer_min is None and other.beach_m == 180
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
         async def names(**params):
@@ -128,11 +132,11 @@ async def test_sync_refresh_apply_and_filters(ctx):
             assert r.status_code == 200, r.text
             return sorted(o["hotel_name"] for o in r.json()["offers"])
 
-        assert await names(hotel_tag="aquapark") == ["Sea  Resort", "sea resort"]
+        assert await names(hotel_tag="aquapark") == ["Sea  Resort", "Sea Resort", "sea resort"]
         assert await names(hotel_tag=["aquapark", "brodzik"]) == []
         assert await names(hotel_tag="brodzik") == ["Found Hotel"]
         # measured 180 m, or unmeasured with the agency saying "przy plaży"
-        assert await names(beach_max_m=200) == ["Found Hotel", "Lost Hotel", "Sea  Resort", "sea resort"]
+        assert await names(beach_max_m=200) == ["Found Hotel", "Lost Hotel", "Sea  Resort", "Sea Resort", "sea resort"]
         assert await names(beach_max_m=100) == []
         assert await names(transfer_max_min=30) == []
         assert len(await names(transfer_max_min=45)) == 3
