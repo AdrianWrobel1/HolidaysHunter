@@ -232,7 +232,7 @@ export function GuestVoteScreen({ token }: { token: string }) {
             ref={deck}
             items={toVote}
             getKey={(i) => i.id}
-            className="h-[clamp(380px,calc(100dvh-260px),600px)]"
+            className="h-[clamp(380px,calc(100dvh_-_260px),600px)]"
             labels={{ left: 'NIE', right: 'TAK', up: '❤️ BARDZO' }}
             keyboard={!commentFor}
             renderCard={(item) => <GuestCard item={item} onComment={() => setCommentFor(item.id)} />}

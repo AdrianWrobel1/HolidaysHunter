@@ -72,7 +72,7 @@ function SwipeCardView({ card, learning }: { card: DiscoverCard; learning: numbe
         </p>
         {card.why.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
-            {card.why.map((w) => (
+            {card.why.slice(0, 3).map((w) => (
               <li key={w} className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium backdrop-blur">
                 {w}
               </li>
@@ -190,26 +190,27 @@ function CardsTab() {
             {m === 'surprise' ? '✨ Zaskocz mnie' : 'Moje kierunki'}
           </button>
         ))}
+        <span
+          className="ml-auto text-right text-[11px] leading-tight text-muted-foreground"
+          title={`Ocenione karty: ${meta?.swipes ?? 0}. Im więcej, tym lepiej dobieram oferty.`}
+        >
+          {learning >= 100 ? 'Znam Twój gust' : 'Uczę się gustu'}
+          <span className="block font-semibold tabular text-foreground">{learning}%</span>
+        </span>
       </div>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{learning >= 100 ? 'Znam Twój gust' : `Uczę się Twojego gustu… ${meta?.swipes ?? 0} ocen`}</span>
-          <span className="tabular">{learning}%</span>
-        </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${learning}%` }} />
-        </div>
-        {meta?.filters.length ? (
-          <p className="text-[11px] text-muted-foreground">
-            {meta.filters.join(' · ')} ·{' '}
-            <Link href="/profil" className="font-semibold text-primary hover:underline">
-              zmień w Profilu
-            </Link>
-          </p>
-        ) : null}
+      <div className="h-1 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${learning}%` }} />
       </div>
+      {meta?.filters.length ? (
+        <p className="-mt-1 hidden text-[11px] text-muted-foreground sm:block">
+          {meta.filters.join(' · ')} ·{' '}
+          <Link href="/profil" className="font-semibold text-primary hover:underline">
+            zmień w Profilu
+          </Link>
+        </p>
+      ) : null}
 
-      <div className="relative h-[clamp(340px,calc(100dvh-450px),620px)] lg:h-[clamp(420px,calc(100dvh-300px),640px)]">
+      <div className="relative h-[clamp(300px,calc(100dvh_-_290px),620px)] lg:h-[clamp(420px,calc(100dvh_-_300px),640px)]">
         {loading ? (
           <div className="size-full animate-pulse rounded-3xl bg-card" />
         ) : cards.length ? (
