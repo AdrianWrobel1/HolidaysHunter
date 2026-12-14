@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -117,23 +117,38 @@ class PublicPlanOut(BaseModel):
     me: dict[str, Any] | None = None
 
 
+def _owner_name(v: str | None) -> str | None:
+    # the profile's display name may be 60 characters; a voter name is at most 40
+    return " ".join(v.split())[:40] if v else v
+
+
 class CreatePlanIn(BaseModel):
     title: str = Field("Nasze wakacje", max_length=120)
     note: str | None = Field(None, max_length=1000)
-    owner_name: str | None = Field(None, max_length=40)
+    owner_name: str | None = Field(None, max_length=60)
     offer_ids: list[UUID] = Field(default_factory=list, max_length=svc.MAX_ITEMS)
     closes_at: datetime | None = None
+
+    @field_validator("owner_name")
+    @classmethod
+    def _fit_owner_name(cls, v: str | None) -> str | None:
+        return _owner_name(v)
 
 
 class UpdatePlanIn(BaseModel):
     title: str | None = Field(None, max_length=120)
     note: str | None = Field(None, max_length=1000)
-    owner_name: str | None = Field(None, max_length=40)
+    owner_name: str | None = Field(None, max_length=60)
     status: str | None = Field(None, pattern="^(open|closed)$")
     closes_at: datetime | None = None
     clear_closes_at: bool = False
     chosen_item_id: UUID | None = None
     clear_chosen: bool = False
+
+    @field_validator("owner_name")
+    @classmethod
+    def _fit_owner_name(cls, v: str | None) -> str | None:
+        return _owner_name(v)
 
 
 class AddItemIn(BaseModel):

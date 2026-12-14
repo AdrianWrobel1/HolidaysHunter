@@ -241,6 +241,11 @@ async def test_long_names_stay_distinct_and_fit(ctx):
     second = await svc.join(session, plan, long)
     await session.commit()
     assert first.name == long and second.name != long and second.name.endswith(" 2") and len(second.name) <= 40
+    async with _client() as cl:  # the UI sends the profile's display name (up to 60 characters)
+        r = await cl.post("/api/together", json={"title": "X", "owner_name": "C" * 60})
+        assert r.status_code == 201 and r.json()["owner_name"] == "C" * 40
+        r = await cl.patch(f"/api/together/{r.json()['id']}", json={"owner_name": "D" * 60})
+        assert r.status_code == 200 and r.json()["voter_list"][0]["name"] == "D" * 40
 
 
 async def test_public_link_needs_no_login_but_rest_does(ctx, monkeypatch):
