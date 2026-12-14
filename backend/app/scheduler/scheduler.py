@@ -355,13 +355,15 @@ async def run_data_retention() -> None:
     from app.maintenance.retention import run_retention, vacuum_after
 
     try:
-        for _ in range(30):  # up to 30 min, imports write the same rows
-            if not import_running():
-                break
-            await asyncio.sleep(60)
-        async with async_session_factory() as session:
-            report = await run_retention(session)
-        await vacuum_after(report)
+        async with activity.track("data_retention") as run:
+            for _ in range(30):  # up to 30 min, imports write the same rows
+                if not import_running():
+                    break
+                await asyncio.sleep(60)
+            async with async_session_factory() as session:
+                report = await run_retention(session)
+            await vacuum_after(report)
+            run.summary(f"uporządkowano {report.total} wpisów")
     except Exception:
         logger.exception("Scheduler: data retention failed")
 
