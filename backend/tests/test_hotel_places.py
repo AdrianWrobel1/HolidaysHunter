@@ -188,3 +188,8 @@ def test_budget_still_read_next_to_distance():
 def test_minimum_stars_keep_budget(q):
     f, *_ = _parse(q)
     assert f["cena_do"] == 4000 and f["gwiazdki"] == 4
+
+
+def test_distance_with_adjective_before_beach():
+    f, *_ = _parse("Grecja do 500 m od piaszczystej plaży")
+    assert "cena_do" not in f and f["plaza_do"] == 500
