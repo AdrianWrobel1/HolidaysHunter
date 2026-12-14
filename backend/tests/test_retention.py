@@ -88,12 +88,16 @@ async def test_legacy_rainbow_and_wakacje_rows_go_unless_watched(ctx):
 
 async def test_legacy_price_glitches_and_duplicate_history(ctx):
     session, tag = ctx
-    o = _offer(tag, price=3000)
-    session.add(o)
+    o = _offer(tag, provider="rainbow", ext=f"rpl:{tag}:x", price=3000)
+    itaka = _offer(tag, price=3000)
+    session.add_all([o, itaka])
     await session.flush()
     before = LEGACY_DATA_CUTOFF - timedelta(days=30)
     glitch = _ph(o, 6000, before)  # old "total as per person" bug
     fine_old = _ph(o, 3300, before + timedelta(days=1))
+    real_drop = _ph(itaka, 6000, before)  # another agency halving its price: a real move, stays
+    grosze = _ph(itaka, 300000, before + timedelta(days=1))  # grosze read as złote
+    session.add_all([real_drop, grosze])
     after = _ph(o, 3100, LEGACY_DATA_CUTOFF + timedelta(days=1))
     dupe = _ph(o, 3100, LEGACY_DATA_CUTOFF + timedelta(days=2))
     last = _ph(o, 3000, LEGACY_DATA_CUTOFF + timedelta(days=3))
@@ -104,6 +108,10 @@ async def test_legacy_price_glitches_and_duplicate_history(ctx):
         await session.execute(select(PriceHistory.id).where(PriceHistory.offer_id == o.id))
     ).scalars().all()
     assert set(left) == {fine_old.id, after.id, last.id}
+    left_itaka = (
+        await session.execute(select(PriceHistory.id).where(PriceHistory.offer_id == itaka.id))
+    ).scalars().all()
+    assert left_itaka == [real_drop.id]
 
 
 async def test_slims_long_gone_offers_but_not_protected_or_recent(ctx):
