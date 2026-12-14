@@ -6,6 +6,7 @@ import {
   Gauge,
   GitCompareArrows,
   Heart,
+  Hotel,
   LayoutGrid,
   Luggage,
   Map as MapIcon,
@@ -52,7 +53,7 @@ export const SEARCH = item({
   short: 'Szukaj',
   hint: 'Wszystkie oferty z filtrami',
   icon: Search,
-  match: (p) => p === '/' || p.startsWith('/oferta') || p.startsWith('/hotel'),
+  match: (p) => p === '/' || p.startsWith('/oferta'),
 });
 export const DEALS = item({
   href: '/okazje',
@@ -60,6 +61,13 @@ export const DEALS = item({
   hint: 'Tańsze niż zwykle, dla Ciebie i last minute',
   icon: Flame,
   match: (p) => p.startsWith('/okazje'),
+});
+export const HOTELS = item({
+  href: '/hotele',
+  label: 'Hotele',
+  hint: 'Ranking hoteli: opinie, cena do standardu, plaża',
+  icon: Hotel,
+  match: (p) => p.startsWith('/hotel'),
 });
 export const ANYWHERE = item({
   href: '/gdziekolwiek',
@@ -165,7 +173,7 @@ export const ADMIN = item({
  * potem planowanie terminu, potem to, co zapisane. Profil i Ustawienia są na dole.
  */
 export const NAV_GROUPS: NavGroup[] = [
-  { id: 'find', items: [TODAY, SEARCH, DEALS, MAP, DISCOVER, ANYWHERE] },
+  { id: 'find', items: [TODAY, SEARCH, DEALS, HOTELS, MAP, DISCOVER, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
   { id: 'mine', title: 'Zapisane', items: [WATCHED, TOGETHER, MY_TRIPS, COMPARE] },
 ];
@@ -176,7 +184,7 @@ export const MOBILE_TABS: NavItem[] = [TODAY, SEARCH, DEALS, WATCHED];
 
 /** Zawartość „Więcej” na telefonie, w tych samych grupach co na komputerze. */
 export const MORE_GROUPS: NavGroup[] = [
-  { id: 'find', title: 'Szukaj', items: [MAP, DISCOVER, ANYWHERE] },
+  { id: 'find', title: 'Szukaj', items: [HOTELS, MAP, DISCOVER, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
   { id: 'mine', title: 'Zapisane', items: [TOGETHER, MY_TRIPS, COMPARE] },
   { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS, ADMIN] },

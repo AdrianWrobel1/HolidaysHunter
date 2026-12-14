@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { Building2, EyeOff, RotateCcw } from 'lucide-react';
 
 import { CalendarGrid, CheapestDates } from '@/components/calendar/CalendarGrid';
+import { HotelScoreSection } from '@/components/hotels/HotelScoreSection';
 import { OfferImage } from '@/components/offers/OfferImage';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
@@ -138,6 +139,8 @@ export function HotelScreen({ name, country }: { name: string; country: string }
           </div>
         </div>
       </header>
+
+      <HotelScoreSection name={h.name} country={h.country} />
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

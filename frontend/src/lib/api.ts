@@ -28,6 +28,7 @@ import type {
   SearchProfilesResponse,
 } from '@/types/api';
 import type { MapFlightsResponse, MapRegionDetail, MapResponse } from '@/lib/dealMap';
+import type { HotelRankingResponse, HotelScoreResponse } from '@/lib/hotelRanking';
 import {
   AlertsListResponse,
   DuplicateCheckResponse,
@@ -672,3 +673,9 @@ export const fetchMapRegion = (params: URLSearchParams) =>
 
 export const fetchMapFlights = (params: URLSearchParams) =>
   getJson<MapFlightsResponse>(`/map/flights?${params.toString()}`);
+
+export const fetchHotelRanking = (params: Record<string, unknown>) =>
+  getJson<HotelRankingResponse>(`/hotel-ranking${toSearch(params)}`);
+
+export const fetchHotelScore = (name: string, country: string) =>
+  getJson<HotelScoreResponse>(`/hotel-ranking/hotel${toSearch({ name, country })}`);

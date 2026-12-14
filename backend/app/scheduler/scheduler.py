@@ -350,6 +350,18 @@ async def run_hotel_places() -> None:
         logger.exception("Scheduler: hotel places failed")
 
 
+async def run_hotel_rating_snapshot() -> None:
+    """Daily: store hotel guest ratings that changed (Hotele tab: "rating is dropping")."""
+    from app.hotels.ranking import snapshot_ratings
+
+    try:
+        async with async_session_factory() as session:
+            stats = await snapshot_ratings(session)
+        logger.info("Scheduler: hotel rating snapshot %s", stats)
+    except Exception:
+        logger.exception("Scheduler: hotel rating snapshot failed")
+
+
 async def run_data_retention() -> None:
     """Daily: tidy the database (app/maintenance/retention.py). Waits for a running import."""
     from app.maintenance.retention import run_retention, vacuum_after
@@ -415,6 +427,17 @@ def configure_scheduler() -> None:
         name="Purchases + weekly report",
         replace_existing=True,
         next_run_time=now + timedelta(minutes=5),
+        max_instances=1,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        run_hotel_rating_snapshot,
+        trigger="interval",
+        hours=24,
+        id="hotel_rating_snapshot",
+        name="Hotel rating history",
+        replace_existing=True,
+        next_run_time=now + timedelta(minutes=8),
         max_instances=1,
         coalesce=True,
     )
