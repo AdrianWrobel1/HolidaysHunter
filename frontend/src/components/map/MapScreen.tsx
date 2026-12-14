@@ -116,7 +116,8 @@ export function MapScreen() {
       p.set('nights_min', String(NIGHTS[filters.nights].min));
       p.set('nights_max', String(NIGHTS[filters.nights].max));
     }
-    if (filters.airports.length) p.set('origins', filters.airports.join(','));
+    // „Wszystkie” lotniska to naprawdę wszystkie, nie tylko te z profilu
+    p.set('origins', filters.airports.length ? filters.airports.join(',') : 'all');
     if (filters.budget) p.set('max_price', String(filters.budget));
     return p;
   }, [filters]);

@@ -199,9 +199,16 @@ async def load_rows(
         conds.append(Offer.adults == f.adults)
     if f.children is not None:
         conds.append(Offer.children == f.children)
-    if party is not None and party.children:
-        # a family sees prices for exactly its children's ages, never 2-adult prices relabelled
+    if party is not None and not party.is_default:
+        # a non-default party (1 adult, a family) sees prices for exactly that party,
+        # never 2-adult prices relabelled
         conds.extend(_party_conditions(party, today))
+    elif f.adults is not None and f.children is not None and (f.adults, f.children) != (2, 0):
+        # custom party without exact ages: the default listing for that count or prices
+        # fetched for any family of that size ("2+1:7")
+        conds.append(
+            or_(Offer.party_key == "", Offer.party_key.like(f"{f.adults}+{f.children}%"))
+        )
     elif f.children is not None or f.adults is not None:
         conds.append(Offer.party_key == "")
     if f.airports:
