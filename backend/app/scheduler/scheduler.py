@@ -8,10 +8,14 @@ the app runs on small hosting plans.
 
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from sqlalchemy import select
+
+from app.admin import activity
+from app.admin.providers import disabled_providers
 
 from app.core.config import settings
 from app.core.party import FAMILY_PRICING_PROVIDERS, Party
@@ -109,21 +113,35 @@ async def _import_once(
     provider: Provider, country: str, departure_cities: list[str] | None, party: Party | None
 ) -> bool:
     async with _import_lock:
+        t0 = time.monotonic()
+        stats: dict | None = None
+        error: str | None = None
         try:
             async with async_session_factory() as session:
-                await run_import(
+                stats = await run_import(
                     provider,
                     session,
                     filter_params=build_filter_params(country, departure_cities, party),
                 )
                 await session.commit()
-            return True
-        except Exception:
+            if isinstance(stats, dict) and stats.get("error"):
+                error = str(stats["error"])
+        except Exception as exc:
             logger.exception(
                 "Scheduler: import failed for %s / %s%s",
                 provider.value, country, f" ({party.label()})" if party else "",
             )
-            return False
+            error = f"{type(exc).__name__}: {exc}"
+        activity.record_import(
+            provider.value,
+            country,
+            party.label() if party else None,
+            ok=error is None,
+            stats=stats if isinstance(stats, dict) else None,
+            error=error,
+            duration_s=time.monotonic() - t0,
+        )
+        return error is None
 
 
 async def import_provider_country(
@@ -142,16 +160,26 @@ async def import_provider_country(
 
 async def run_provider_import(provider: Provider) -> None:
     """Scheduled job: import every configured country for one provider."""
-    cfg = await get_import_settings()
-    if cfg.paused:
-        logger.info("Scheduler: import %s skipped, paused in settings", provider.value)
-        return
-    countries = await get_import_countries(cfg)
-    logger.info("Scheduler: import %s, countries=%s", provider.value, countries)
-    ok = 0
-    for country in countries:
-        ok += await import_provider_country(provider, country, cfg.departure_cities)
-    logger.info("Scheduler: import %s done, %d/%d countries ok", provider.value, ok, len(countries))
+    async with activity.track(f"import_{provider.value}") as run:
+        cfg = await get_import_settings()
+        if cfg.paused:
+            logger.info("Scheduler: import %s skipped, paused in settings", provider.value)
+            run.skipped("Import wstrzymany w Ustawieniach")
+            return
+        if provider.value in await disabled_providers():
+            logger.info("Scheduler: import %s skipped, provider switched off in the panel", provider.value)
+            run.skipped("Biuro wyłączone w panelu")
+            return
+        countries = await get_import_countries(cfg)
+        logger.info("Scheduler: import %s, countries=%s", provider.value, countries)
+        ok = 0
+        for country in countries:
+            ok += await import_provider_country(provider, country, cfg.departure_cities)
+        logger.info("Scheduler: import %s done, %d/%d countries ok", provider.value, ok, len(countries))
+        run.summary(f"{ok}/{len(countries)} krajów OK")
+        run.details(countries_ok=ok, countries_total=len(countries))
+        if countries and ok == 0:
+            run.failed("Żaden kraj się nie zaimportował (szczegóły w „Biura” i „Błędy”)")
 
 
 async def run_hot_refresh() -> int:
@@ -160,20 +188,26 @@ async def run_hot_refresh() -> int:
     raising the global import frequency."""
     from app.deals.refresh import due_refreshes
 
-    cfg = await get_import_settings()
-    if cfg.paused:
-        return 0
-    async with async_session_factory() as session:
-        pairs = await due_refreshes(session)
-    done = 0
-    for provider_value, country in pairs:
-        try:
-            provider = Provider(provider_value)
-        except ValueError:
-            continue
-        logger.info("Scheduler: hot refresh %s / %s", provider_value, country)
-        done += await import_provider_country(provider, country, cfg.departure_cities)
-    return done
+    async with activity.track("hot_refresh") as run:
+        cfg = await get_import_settings()
+        if cfg.paused:
+            run.skipped("Import wstrzymany w Ustawieniach")
+            return 0
+        async with async_session_factory() as session:
+            pairs = await due_refreshes(session)
+        off = await disabled_providers()
+        done = 0
+        for provider_value, country in pairs:
+            if provider_value in off:
+                continue
+            try:
+                provider = Provider(provider_value)
+            except ValueError:
+                continue
+            logger.info("Scheduler: hot refresh %s / %s", provider_value, country)
+            done += await import_provider_country(provider, country, cfg.departure_cities)
+        run.summary(f"odświeżono {done}/{len(pairs)} par biuro×kraj")
+        return done
 
 
 async def run_full_import() -> dict[str, int]:
@@ -181,16 +215,38 @@ async def run_full_import() -> dict[str, int]:
 
     Returns number of successful country imports per provider.
     """
-    cfg = await get_import_settings()
-    countries = await get_import_countries(cfg)
-    results: dict[str, int] = {}
-    for provider in get_all_providers():
-        results[provider.value] = 0
-        for country in countries:
-            results[provider.value] += await import_provider_country(
-                provider, country, cfg.departure_cities
-            )
-    return results
+    async with activity.track("full_import", trigger="manual") as run:
+        cfg = await get_import_settings()
+        countries = await get_import_countries(cfg)
+        off = await disabled_providers()
+        results: dict[str, int] = {}
+        for provider in get_all_providers():
+            if provider.value in off:
+                continue
+            results[provider.value] = 0
+            for country in countries:
+                results[provider.value] += await import_provider_country(
+                    provider, country, cfg.departure_cities
+                )
+        run.summary(", ".join(f"{p}: {n}/{len(countries)}" for p, n in results.items()))
+        run.details(results=results)
+        return results
+
+
+async def run_single_provider_import(provider: Provider, country: str | None = None) -> int:
+    """Panel: import one agency now, for one country or every configured country.
+    Runs even when the agency is switched off or imports are paused (explicit request)."""
+    async with activity.track(f"import_{provider.value}", trigger="manual") as run:
+        cfg = await get_import_settings()
+        countries = [country] if country else await get_import_countries(cfg)
+        ok = 0
+        for c in countries:
+            ok += await import_provider_country(provider, c, cfg.departure_cities)
+        run.summary(f"{ok}/{len(countries)} krajów OK (ręcznie)")
+        run.details(countries_ok=ok, countries_total=len(countries))
+        if countries and ok == 0:
+            run.failed("Żaden kraj się nie zaimportował")
+        return ok
 
 
 def import_running() -> bool:
@@ -224,7 +280,7 @@ async def rescore_all_offers() -> None:
     from app.models.offer import Offer
 
     try:
-        async with async_session_factory() as session:
+        async with activity.track("rescore_all"), async_session_factory() as session:
             countries = (
                 await session.execute(
                     select(Offer.country).where(Offer.is_available.is_(True)).distinct()
@@ -247,7 +303,8 @@ async def run_flight_collection() -> None:
     from app.flights.service import collect
 
     try:
-        await collect(async_session_factory)
+        async with activity.track("flights_collect"):
+            await collect(async_session_factory)
     except Exception:
         logger.exception("Scheduler: flight collection failed")
 
@@ -257,10 +314,13 @@ async def run_link_watch_check() -> None:
     from app.linkwatch.service import check_all
 
     try:
-        async with async_session_factory() as session:
-            stats = await check_all(session)
-            await session.commit()
-        logger.info("Scheduler: link watches %s", stats)
+        async with activity.track("link_watch_check") as run:
+            async with async_session_factory() as session:
+                stats = await check_all(session)
+                await session.commit()
+            logger.info("Scheduler: link watches %s", stats)
+            if isinstance(stats, dict):
+                run.details(**{str(k): v for k, v in stats.items()})
     except Exception:
         logger.exception("Scheduler: link watch check failed")
 
@@ -270,7 +330,8 @@ async def run_trip_watch() -> None:
     from app.trips.weekly import hourly_job
 
     try:
-        await hourly_job(async_session_factory)
+        async with activity.track("trip_watch"):
+            await hourly_job(async_session_factory)
     except Exception:
         logger.exception("Scheduler: trip watch failed")
 
@@ -280,8 +341,11 @@ async def run_hotel_places() -> None:
     from app.hotels.places import run_hotel_places as job
 
     try:
-        stats = await job(async_session_factory, limit=settings.hotel_places_batch)
-        logger.info("Scheduler: hotel places %s", stats)
+        async with activity.track("hotel_places") as run:
+            stats = await job(async_session_factory, limit=settings.hotel_places_batch)
+            logger.info("Scheduler: hotel places %s", stats)
+            if isinstance(stats, dict):
+                run.details(**{str(k): v for k, v in stats.items()})
     except Exception:
         logger.exception("Scheduler: hotel places failed")
 

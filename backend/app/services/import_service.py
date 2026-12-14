@@ -26,8 +26,11 @@ async def run_import(
     provider: Provider,
     session: AsyncSession,
     filter_params: dict | None = None,
-) -> None:
+) -> dict:
     """Execute the full import pipeline for a single provider.
+
+    Returns counts for the control panel: fetched, new, updated, reappeared, skipped,
+    and "error" when the provider could not be fetched at all.
 
     Pipeline steps (per architecture doc):
     1. Fetch raw offers from provider API
@@ -50,9 +53,9 @@ async def run_import(
             raw_offers = await importer.fetch_offers(filter_params=filter_params)
         else:
             raw_offers = await importer.fetch_offers()
-    except Exception:
+    except Exception as exc:
         logger.exception("[import_service] Fetch FAILED for %s", provider.value)
-        return
+        return {"fetched": 0, "error": f"{type(exc).__name__}: {exc}"}
     finally:
         if hasattr(importer, "close"):
             await importer.close()
@@ -236,6 +239,13 @@ async def run_import(
         skipped_count,
         skipped_transport_count,
     )
+    return {
+        "fetched": len(raw_offers),
+        "new": len(new_offers),
+        "updated": len(updated_offers),
+        "reappeared": len(reappeared_offers),
+        "skipped": skipped_count,
+    }
 
 
 async def _find_existing_offer(

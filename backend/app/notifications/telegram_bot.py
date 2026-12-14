@@ -25,6 +25,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.admin.activity import record_telegram
 from app.core.config import settings
 from app.database.session import async_session_factory
 from app.models.offer import Offer
@@ -398,15 +399,18 @@ class TelegramBotListener:
             response = await client.post(url, json=payload)
             if response.status_code == 200:
                 logger.info("Telegram message sent successfully to chat %s", target_chat)
+                record_telegram(True)
                 return True
             logger.warning(
                 "Telegram sendMessage returned status %d: %s",
                 response.status_code,
                 response.text[:200],
             )
+            record_telegram(False)
             return False
         except Exception:
             logger.exception("Failed to send Telegram message to chat %s", target_chat)
+            record_telegram(False)
             return False
         finally:
             if client_created:

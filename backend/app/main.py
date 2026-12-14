@@ -5,7 +5,9 @@ from collections.abc import AsyncGenerator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.admin import activity
 from app.api.admin import router as admin_router
+from app.api.admin_panel import router as admin_panel_router
 from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.enrichment import router as enrichment_router
@@ -54,6 +56,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Application lifespan — starts scheduler and telegram bot on startup, stops on shutdown."""
     logger.info("HolidaysHunter backend starting")
+    activity.install_log_handler()
     log_auth_configuration()
     from app.database.base import Base
     from app.database.session import engine
@@ -65,6 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     except Exception as exc:
         logger.warning("Database schema creation on startup skipped or failed: %s", exc)
 
+    await activity.restore()
     start_scheduler()
     await telegram_bot_listener.start()
     yield
@@ -118,4 +122,5 @@ app.include_router(profiles_router)
 app.include_router(alerts_router)
 app.include_router(qa_router)
 app.include_router(admin_router)
+app.include_router(admin_panel_router)
 app.include_router(workspace_router)
