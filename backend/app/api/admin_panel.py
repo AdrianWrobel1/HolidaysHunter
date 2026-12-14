@@ -333,11 +333,16 @@ def _get_job(job_id: str):
 @router.post("/jobs/{job_id}/run")
 async def run_job_now(job_id: str) -> dict:
     job = _get_job(job_id)
-    if job_id.startswith("import_") and sched.import_running():
-        return {"ok": False, "message": "Inny import właśnie trwa. Ten ruszy, gdy tamten się skończy."}
+    if any(r["job_id"] == job_id for r in activity.running_jobs()):
+        return {"ok": False, "message": f"{_job_info(job_id)[0]}: już trwa."}
+    # Imports wait for each other on the import lock, so a started job simply queues.
+    waits = job_id.startswith("import_") and sched.import_running()
     activity.mark_manual(job_id)
     job.modify(next_run_time=datetime.now(UTC))
-    return {"ok": True, "message": f"{_job_info(job_id)[0]}: uruchomione."}
+    name = _job_info(job_id)[0]
+    if waits:
+        return {"ok": True, "message": f"{name}: w kolejce, ruszy po trwającym imporcie."}
+    return {"ok": True, "message": f"{name}: uruchomione."}
 
 
 @router.post("/jobs/{job_id}/pause")
