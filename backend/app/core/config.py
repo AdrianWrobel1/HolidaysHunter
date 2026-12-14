@@ -99,6 +99,22 @@ class Settings(BaseSettings):
     flights_collect_limit: int = 300
     flights_history_days: int = 180
 
+    # Data retention (app/maintenance/retention.py, runs once a day). Price history of
+    # offers that are still useful for statistics is never deleted, only summarised.
+    retention_enabled: bool = True
+    # Gone/departed offers lose their bulky computed fields (deal details, price check)
+    # after this many days; price history and core facts stay.
+    retention_slim_after_days: int = 30
+    # Offers that departed longer ago than this are summarised into offer_price_archive
+    # and deleted. Two years = this year and last year stay for "same month last year".
+    retention_offer_keep_days: int = 730
+    retention_alert_timeline_days: int = 90
+    retention_alert_events_days: int = 180
+    retention_offer_events_days: int = 365
+    # Price checks of pasted links that were switched off.
+    retention_link_prices_days: int = 365
+    retention_flight_notifications_days: int = 180
+
     @field_validator("database_url", mode="before")
     @classmethod
     def assemble_db_connection(cls, v: str | None) -> str:

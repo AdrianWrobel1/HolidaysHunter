@@ -1134,6 +1134,28 @@ export interface AlertSettings {
   price_error_my_airports_only: boolean;
 }
 
+export interface RetentionRun {
+  dry_run: boolean;
+  started_at: string;
+  finished_at: string | null;
+  counts: Record<string, number>;
+  total: number;
+  vacuumed: string[];
+  error: string | null;
+}
+
+export interface StorageReport {
+  database_bytes: number;
+  tables: { name: string; bytes: number; approx_rows: number }[];
+  offers_by_status: Record<string, number>;
+  legacy_offers: number;
+  price_history_rows: number;
+  archive_rows: number;
+  archived_offers: number;
+  last_run: RetentionRun | null;
+  policy: Record<string, number | boolean>;
+}
+
 export interface SettingsStatus {
   offers_total: number;
   offers_available: number;

@@ -6,7 +6,7 @@ import { DisplaySettings, SearchDefaults } from '@/components/settings/LocalSett
 import { SettingsSection } from '@/components/settings/parts';
 import { MyDealsSetting } from '@/components/settings/MyDealsSetting';
 import { PhoneAccess } from '@/components/settings/PhoneAccess';
-import { AlertSettingsForm, DataStatus, ImportSettingsForm, TripCostSettingsForm } from '@/components/settings/ServerSettings';
+import { AlertSettingsForm, DataStatus, ImportSettingsForm, StorageStatus, TripCostSettingsForm } from '@/components/settings/ServerSettings';
 import { TelegramSetting } from '@/components/settings/TelegramSetting';
 import { DiySettingsForm, WeeklyReportSetting } from '@/components/trips/TripSettings';
 
@@ -19,6 +19,7 @@ const SECTIONS = [
   { id: 'powiadomienia', label: 'Powiadomienia' },
   { id: 'import', label: 'Co sprawdzamy' },
   { id: 'dane', label: 'Dane' },
+  { id: 'miejsce', label: 'Miejsce na dane' },
   { id: 'koszty', label: 'Koszty wyjazdu' },
   { id: 'lot-hotel', label: 'Lot + hotel' },
   { id: 'telefon', label: 'Telefon' },
@@ -68,6 +69,10 @@ export default function SettingsPage() {
 
           <SettingsSection id="dane" title="Dane">
             <DataStatus />
+          </SettingsSection>
+
+          <SettingsSection id="miejsce" title="Miejsce na dane" description="Co zajmuje bazę i jak się sama porządkuje.">
+            <StorageStatus />
           </SettingsSection>
 
           <SettingsSection id="koszty" title="Koszty wyjazdu" description="Założenia do „prawdziwego kosztu wyjazdu” na stronie oferty i w porównaniu.">
