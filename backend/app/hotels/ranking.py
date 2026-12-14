@@ -38,7 +38,7 @@ from app.enrichment.reviews import CATEGORY_LABELS, SOURCE_LABELS
 from app.hotels.features import FEATURE_LABELS, KIDS_FEATURES
 from app.models.hotel_rating import HotelRatingSnapshot
 from app.models.offer import Offer
-from app.services.personal_service import hotel_norm_sql
+from app.services.personal_service import Blacklist, hotel_norm_sql
 
 WEIGHTS = {"guests": 45, "value": 25, "deal": 10, "location": 10, "choice": 10}
 PART_LABELS = {
@@ -63,6 +63,7 @@ RATING_DROP = 0.3
 HISTORY_DAYS = 365
 RECENT_MAX_ERROR = 0.5  # max uncertainty (points) of the "recent reviews" average we show
 CACHE_SECONDS = 600
+CACHE_MAX_ENTRIES = 8
 
 
 @dataclass
@@ -131,6 +132,7 @@ class HotelRank:
     beach_m: int | None
     transfer_min: int | None
     tags: list[str]
+    min_pp_by_meal: dict[str, float] = field(default_factory=dict)
     ratings: list[SourceRating] = field(default_factory=list)
     trends: list[RatingTrend] = field(default_factory=list)
     # filled by score_hotels()
@@ -471,10 +473,14 @@ async def _newest_ratings(session: AsyncSession) -> dict[tuple[str, str], list[S
     return out
 
 
-async def load_hotels(session: AsyncSession, today: date | None = None) -> list[HotelRank]:
+async def load_hotels(
+    session: AsyncSession, today: date | None = None, exclude: list | None = None
+) -> list[HotelRank]:
+    """``exclude``: extra SQL conditions on offers (the blacklist), applied before aggregating
+    so a hidden agency or offer never supplies a price or a Deal Score."""
     today = today or datetime.now(UTC).date()
     key = hotel_norm_sql()
-    live = and_(Offer.is_available.is_(True), Offer.departure_date >= today)
+    live = and_(Offer.is_available.is_(True), Offer.departure_date >= today, *(exclude or []))
     ppn = Offer.price_per_person / func.greatest(Offer.duration_nights, 1)
     stmt = (
         select(
@@ -508,6 +514,18 @@ async def load_hotels(session: AsyncSession, today: date | None = None) -> list[
             .distinct()
         )
     ).all()
+    meal_rows = (
+        await session.execute(
+            select(key.label("k"), Offer.country, Offer.meal_type, func.min(Offer.price_per_person).label("p"))
+            .where(live)
+            .group_by(key, Offer.country, Offer.meal_type)
+        )
+    ).all()
+    by_meal: dict[tuple[str, str], dict[str, float]] = defaultdict(dict)
+    for m in meal_rows:
+        if m.meal_type:
+            by_meal[(m.k, m.country)][m.meal_type] = float(m.p)
+
     tags: dict[tuple[str, str], set[str]] = defaultdict(set)
     for t in tag_rows:
         tags[(t.k, t.country)].add(t.tag)
@@ -550,6 +568,7 @@ async def load_hotels(session: AsyncSession, today: date | None = None) -> list[
                 beach_m=r.beach,
                 transfer_min=r.transfer,
                 tags=order,
+                min_pp_by_meal=by_meal.get(k, {}),
                 ratings=ratings.get(k, []),
                 trends=rating_trends(history.get(k, []), today),
             )
@@ -565,14 +584,19 @@ def clear_cache() -> None:
     _cache.clear()
 
 
-async def ranked_hotels(session: AsyncSession) -> list[HotelRank]:
-    """All hotels with bookable offers, best first; cached for CACHE_SECONDS."""
+async def ranked_hotels(session: AsyncSession, blacklist: Blacklist | None = None) -> list[HotelRank]:
+    """All hotels with bookable offers (minus the blacklist), best first.
+
+    Cached for CACHE_SECONDS per blacklist content, so each search profile gets its own list."""
+    cache_key = blacklist.model_dump_json() if blacklist else "-"
     async with _lock:
-        hit = _cache.get("all")
+        hit = _cache.get(cache_key)
         if hit and time.monotonic() - hit[0] < CACHE_SECONDS:
             return hit[1]
-        hotels = await load_hotels(session)
-        _cache["all"] = (time.monotonic(), hotels)
+        hotels = await load_hotels(session, exclude=blacklist.conditions() if blacklist else None)
+        if len(_cache) >= CACHE_MAX_ENTRIES:
+            _cache.clear()
+        _cache[cache_key] = (time.monotonic(), hotels)
         return hotels
 
 

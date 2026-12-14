@@ -50,13 +50,7 @@ async def hotel_ranking(
     offset: int = Query(0, ge=0),
     session: AsyncSession = Depends(get_session),
 ):
-    hotels = await ranked_hotels(session)
-    bl = await load_blacklist(session)
-    hidden = {h.key for h in bl.hotels}
-    pool = [
-        h for h in hotels
-        if (h.key, h.country) not in hidden and h.country not in bl.countries and h.region not in bl.regions
-    ]
+    pool = await ranked_hotels(session, await load_blacklist(session))
 
     # country/region overview is built before the country filter so the picker shows everything
     countries: dict[str, dict] = {}
@@ -71,8 +65,11 @@ async def hotel_ranking(
                 regions[h.region] += 1
 
     want_tags = _split(tags)
-    out: list[HotelRank] = []
+    out: list[tuple[HotelRank, float]] = []  # hotel, its "from" price for the chosen board
     for h in pool:
+        price = h.min_pp_by_meal.get(meal) if meal else h.min_pp
+        if price is None:
+            continue
         if country and h.country != country:
             continue
         if region and h.region != region:
@@ -83,9 +80,7 @@ async def hotel_ranking(
             continue
         if rating_min and (h.rating or 0) < rating_min:
             continue
-        if max_pp and h.min_pp > max_pp:
-            continue
-        if meal and meal not in h.meals:
+        if max_pp and price > max_pp:
             continue
         if want_tags and not all(t in h.tags for t in want_tags):
             continue
@@ -98,12 +93,13 @@ async def hotel_ranking(
             continue
         if hide_warnings and any(w["level"] == "warn" for w in h.warnings):
             continue
-        out.append(h)
-    out.sort(key=_SORTS[sort])
+        out.append((h, price))
+    sorter = _SORTS[sort]
+    out.sort(key=lambda hp: (hp[1], -hp[0].score) if sort == "price" else sorter(hp[0]))
 
     return {
         "total": len(out),
-        "items": [h.as_dict() for h in out[offset : offset + limit]],
+        "items": [{**h.as_dict(), "min_pp": price} for h, price in out[offset : offset + limit]],
         "countries": sorted(countries.values(), key=lambda c: -c["hotels"]),
         "regions": [{"region": r, "hotels": n} for r, n in sorted(regions.items(), key=lambda kv: -kv[1])],
         "hotels_total": len(pool),
@@ -117,22 +113,30 @@ async def hotel_score(
     session: AsyncSession = Depends(get_session),
 ):
     """One hotel's score with every part explained, its ranks and nearby alternatives."""
-    hotels = await ranked_hotels(session)
+    hotels = await ranked_hotels(session, await load_blacklist(session))
     key = hotel_norm(name)
     h = next((x for x in hotels if x.key == key and x.country == country), None)
+    ranked_in = hotels
+    if h is None:
+        # A hidden hotel still gets its own score when opened directly: ranked (and counted)
+        # without the blacklist, while alternatives below still come from the filtered list.
+        ranked_in = await ranked_hotels(session)
+        h = next((x for x in ranked_in if x.key == key and x.country == country), None)
     if h is None:
         raise HTTPException(404, "Ten hotel nie ma teraz ofert do kupienia, więc nie ma go w rankingu")
-    same_country = [x for x in hotels if x.country == country]
+    same_country = [x for x in hotels if x.country == country]  # blacklist already applied
     same_region = [x for x in same_country if h.region and x.region == h.region]
     neighbours = [x for x in (same_region or same_country) if x.key != h.key][:6]
+    rank_country_size = sum(1 for x in ranked_in if x.country == country)
+    rank_region_size = sum(1 for x in ranked_in if x.country == country and x.region == h.region)
     cheaper_better = sorted(
         (x for x in same_country if x.key != h.key and x.score > h.score and x.min_pp <= h.min_pp),
         key=lambda x: (-x.score, x.min_pp),
     )[:3]
     return {
         "hotel": h.as_dict(full=True),
-        "country_size": len(same_country),
-        "region_size": len(same_region) if h.region else None,
+        "country_size": rank_country_size,
+        "region_size": rank_region_size if h.region else None,
         "neighbours": [x.as_dict() for x in neighbours],
         "cheaper_better": [x.as_dict() for x in cheaper_better],
     }
