@@ -3,6 +3,7 @@ import {
   CalendarHeart,
   Compass,
   Flame,
+  Gauge,
   GitCompareArrows,
   Heart,
   LayoutGrid,
@@ -151,6 +152,14 @@ export const SETTINGS = item({
   match: (p) => p.startsWith('/ustawienia'),
 });
 
+export const ADMIN = item({
+  href: '/admin',
+  label: 'Panel',
+  hint: 'Importy, zadania w tle, błędy, baza',
+  icon: Gauge,
+  match: (p) => p.startsWith('/admin'),
+});
+
 /**
  * Menu boczne na komputerze. Kolejność = ważność: najpierw „Dziś” i szukanie ofert,
  * potem planowanie terminu, potem to, co zapisane. Profil i Ustawienia są na dole.
@@ -160,7 +169,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
   { id: 'mine', title: 'Zapisane', items: [WATCHED, TOGETHER, MY_TRIPS, COMPARE] },
 ];
-export const NAV_FOOTER: NavItem[] = [PROFILE, SETTINGS];
+export const NAV_FOOTER: NavItem[] = [PROFILE, SETTINGS, ADMIN];
 
 /** Dolny pasek na telefonie: 4 zakładki + „Więcej”. „Dziś” jest pierwsza. */
 export const MOBILE_TABS: NavItem[] = [TODAY, SEARCH, DEALS, WATCHED];
@@ -170,7 +179,7 @@ export const MORE_GROUPS: NavGroup[] = [
   { id: 'find', title: 'Szukaj', items: [MAP, DISCOVER, ANYWHERE] },
   { id: 'plan', title: 'Planuj', items: [FLIGHTS, CALENDAR, VACATION] },
   { id: 'mine', title: 'Zapisane', items: [TOGETHER, MY_TRIPS, COMPARE] },
-  { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS] },
+  { id: 'me', title: 'Ty', items: [PROFILE, SETTINGS, ADMIN] },
 ];
 
 export const MORE_TAB = { label: 'Więcej', icon: LayoutGrid } as const;

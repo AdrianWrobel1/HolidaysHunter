@@ -540,7 +540,7 @@ function toSearch(params: Record<string, unknown>): string {
   return qs ? `?${qs}` : '';
 }
 
-async function getJson<T>(path: string): Promise<T> {
+export async function getJson<T>(path: string): Promise<T> {
   const res = await apiFetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -549,7 +549,7 @@ async function getJson<T>(path: string): Promise<T> {
   return res.json();
 }
 
-async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function sendJson<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await apiFetch(`${API_BASE_URL}${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
